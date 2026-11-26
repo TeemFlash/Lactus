@@ -1,0 +1,1232 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import '../data/app_language.dart';
+import '../data/challenges.dart';
+import '../data/customization_catalog.dart';
+import '../data/player_profile.dart';
+
+enum MenuPage { home, pause, balls, backgrounds, records, settings, challenges }
+
+class GameMenu extends StatelessWidget {
+  const GameMenu({
+    super.key,
+    required this.page,
+    required this.profile,
+    required this.score,
+    required this.onPlay,
+    required this.onResume,
+    required this.onHome,
+    required this.onBack,
+    required this.onPickPhoto,
+    required this.onPage,
+    required this.onChallenge,
+    this.importingPhoto = false,
+  });
+
+  final MenuPage page;
+  final PlayerProfile profile;
+  final int score;
+  final VoidCallback onPlay;
+  final VoidCallback onResume;
+  final VoidCallback onHome;
+  final VoidCallback onBack;
+  final VoidCallback onPickPhoto;
+  final ValueChanged<MenuPage> onPage;
+  final ValueChanged<String> onChallenge;
+  final bool importingPhoto;
+
+  static const _ink = Color(0xFF606060);
+  static const _muted = Color(0xFFA4A4A4);
+  static const _orange = Color(0xFFFF8C00);
+  static const _blue = Color(0xFF12AFEC);
+  static const _paper = Color(0xFFE8E8E8);
+
+  String _t(String ru, String en) => profile.language.text(ru, en);
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: profile,
+    builder: (menuContext, child) => GestureDetector(
+      key: page == MenuPage.home ? const Key('home-empty-space') : null,
+      behavior: HitTestBehavior.opaque,
+      onTap: page == MenuPage.home ? onPlay : null,
+      child: Material(
+        key: Key('menu-${page.name}'),
+        color: page == MenuPage.home
+            ? Colors.transparent
+            : (page == MenuPage.settings ? const Color(0xFFF3F1EE) : _paper)
+                  .withValues(alpha: page == MenuPage.pause ? 0.90 : 0.98),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: DefaultTextStyle(
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontFamily: 'Roboto',
+                      fontWeight: FontWeight.w700,
+                    ),
+                    child: switch (page) {
+                      MenuPage.home => _home(context, constraints.biggest),
+                      MenuPage.pause => _pause(constraints.maxHeight - 32),
+                      MenuPage.balls => _balls(context),
+                      MenuPage.backgrounds => _backgrounds(context),
+                      MenuPage.records => _records(),
+                      MenuPage.settings => _settings(context),
+                      MenuPage.challenges => _challenges(context),
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _home(BuildContext context, Size safeViewport) {
+    final height = safeViewport.height - 32;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 23;
+    final tiles = Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _tile(
+                key: 'open-balls',
+                label: _t('МЯЧ', 'BALL'),
+                icon: Icons.sports_basketball_rounded,
+                onTap: () => onPage(MenuPage.balls),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _tile(
+                key: 'open-challenges',
+                label: _t('ИСПЫТАНИЯ', 'CHALLENGES'),
+                icon: Icons.workspace_premium_rounded,
+                onTap: () => onPage(MenuPage.challenges),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _tile(
+          key: 'open-backgrounds',
+          label: _t('ФОН', 'BACKGROUND'),
+          icon: Icons.wallpaper_rounded,
+          horizontal: true,
+          onTap: () => onPage(MenuPage.backgrounds),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _iconButton(
+              key: 'open-settings',
+              icon: Icons.settings_rounded,
+              label: _t('Настройки', 'Settings'),
+              onTap: () => onPage(MenuPage.settings),
+            ),
+            _iconButton(
+              key: 'open-records',
+              icon: Icons.leaderboard_rounded,
+              label: _t('Таблица рекордов', 'High scores'),
+              onTap: () => onPage(MenuPage.records),
+            ),
+            Expanded(child: _bestScore()),
+          ],
+        ),
+        SizedBox(height: (height * .095).clamp(30, 88)),
+        const _Wordmark(),
+        SizedBox(height: largeText ? 28 : (height * .25).clamp(90, 190)),
+        if (largeText)
+          tiles
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(flex: 4, child: SizedBox.shrink()),
+              const SizedBox(width: 7),
+              Expanded(
+                flex: 6,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: tiles,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _bestScore() => Row(
+    mainAxisAlignment: MainAxisAlignment.end,
+    children: [
+      Flexible(
+        child: Text(
+          '${profile.bestScore}',
+          semanticsLabel: _t(
+            'Рекорд ${profile.bestScore}',
+            'Best ${profile.bestScore}',
+          ),
+          style: const TextStyle(color: _muted, fontSize: 25),
+        ),
+      ),
+      const SizedBox(width: 5),
+      const Icon(Icons.emoji_events_outlined, color: _orange, size: 30),
+    ],
+  );
+
+  Widget _pause(double height) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          _iconButton(
+            key: 'open-settings',
+            icon: Icons.settings_rounded,
+            label: _t('Настройки', 'Settings'),
+            onTap: () => onPage(MenuPage.settings),
+          ),
+          Expanded(
+            child: Text(
+              _t('СЧЁТ  $score', 'SCORE  $score'),
+              key: const Key('pause-score'),
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: _muted, fontSize: 22),
+            ),
+          ),
+        ],
+      ),
+      SizedBox(height: (height * .11).clamp(38, 96)),
+      Text(
+        _t('ПАУЗА', 'PAUSED'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: _muted,
+          fontSize: 46,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      SizedBox(height: (height * .085).clamp(30, 68)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _pill(
+              key: 'go-home',
+              label: _t('ГЛАВНОЕ МЕНЮ', 'MAIN MENU'),
+              icon: Icons.home_rounded,
+              color: _orange,
+              onTap: onHome,
+            ),
+            const SizedBox(height: 23),
+            _pill(
+              key: 'open-balls',
+              label: _t('МОЙ МЯЧ', 'MY BALL'),
+              icon: Icons.sports_basketball_rounded,
+              color: _orange,
+              onTap: () => onPage(MenuPage.balls),
+            ),
+            const SizedBox(height: 23),
+            _pill(
+              key: 'open-records',
+              label: _t('РЕКОРДЫ', 'HIGH SCORES'),
+              icon: Icons.leaderboard_rounded,
+              color: _orange,
+              onTap: () => onPage(MenuPage.records),
+            ),
+            const SizedBox(height: 38),
+            _pill(
+              key: 'resume-game',
+              label: _t('ПРОДОЛЖИТЬ', 'RESUME'),
+              icon: Icons.play_arrow_rounded,
+              color: _blue,
+              onTap: onResume,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _balls(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _header(_t('МОЙ МЯЧ', 'MY BALL')),
+      const SizedBox(height: 28),
+      _adaptiveTiles([
+        for (final ball in ballStyles)
+          _choice(
+            key: 'ball-${ball.id}',
+            name: ball.nameFor(profile.language),
+            selected: profile.selectedBall == ball.id,
+            onTap: () => _save(context, () => profile.selectBall(ball.id)),
+            preview: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Image.asset(ball.asset, cacheWidth: 192),
+            ),
+          ),
+      ]),
+    ],
+  );
+
+  Widget _backgrounds(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _header(_t('ФОН ИГРЫ', 'BACKGROUND')),
+      const SizedBox(height: 28),
+      _adaptiveTiles([
+        for (final background in backgroundStyles)
+          _choice(
+            key: 'background-${background.id}',
+            name: background.nameFor(profile.language),
+            selected: profile.selectedBackground == background.id,
+            onTap: () =>
+                _save(context, () => profile.selectBackground(background.id)),
+            preview: ColoredBox(
+              color: Color(background.color),
+              child: background.asset == null
+                  ? const Center(
+                      child: Icon(
+                        Icons.wallpaper_rounded,
+                        color: _muted,
+                        size: 42,
+                      ),
+                    )
+                  : Image.asset(
+                      background.asset!,
+                      cacheWidth: 256,
+                      fit: BoxFit.cover,
+                      color: background.id == 'night'
+                          ? const Color(0xFF66718C)
+                          : null,
+                      colorBlendMode: BlendMode.modulate,
+                    ),
+            ),
+          ),
+        if (profile.photoPath case final path?)
+          _choice(
+            key: 'background-photo',
+            name: _t('Ваше фото', 'Your photo'),
+            selected: profile.selectedBackground == 'photo',
+            onTap: () =>
+                _save(context, () => profile.selectBackground('photo')),
+            preview: Image.file(
+              File(path),
+              cacheWidth: 256,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => const Center(
+                child: Icon(Icons.photo_outlined, color: _muted, size: 36),
+              ),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 24),
+      _pill(
+        key: 'gallery-background',
+        label: importingPhoto
+            ? _t('ЗАГРУЗКА…', 'LOADING…')
+            : _t('ИЗ ГАЛЕРЕИ', 'FROM GALLERY'),
+        icon: Icons.add_photo_alternate_outlined,
+        color: _blue,
+        onTap: importingPhoto ? null : onPickPhoto,
+      ),
+    ],
+  );
+
+  Widget _records() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _header(_t('РЕКОРДЫ', 'HIGH SCORES')),
+      const SizedBox(height: 28),
+      Text(
+        _t('НА ЭТОМ ТЕЛЕФОНЕ', 'ON THIS PHONE'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: _muted, fontSize: 13),
+      ),
+      const SizedBox(height: 24),
+      if (profile.highScores.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Column(
+            children: [
+              const Icon(Icons.emoji_events_outlined, size: 64, color: _orange),
+              const SizedBox(height: 20),
+              Text(
+                _t('Первый рекорд впереди', 'Your first record awaits'),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        )
+      else
+        for (var index = 0; index < profile.highScores.length; index++)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 19),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFD3D3D3))),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  '${index + 1}',
+                  style: TextStyle(
+                    color: index == 0 ? _orange : _muted,
+                    fontSize: 22,
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Text(
+                    '${profile.highScores[index]}',
+                    key: Key('record-$index'),
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    _t('ОЧКОВ', 'POINTS'),
+                    style: const TextStyle(color: _muted, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+    ],
+  );
+
+  Widget _settings(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          _iconButton(
+            key: 'menu-back',
+            icon: Icons.arrow_back_rounded,
+            label: _t('Назад', 'Back'),
+            onTap: onBack,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _t('Настройки', 'Settings'),
+              style: const TextStyle(
+                color: Color(0xFF383642),
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 34),
+      _toggle(
+        key: 'sound-switch',
+        label: _t('Звуки', 'Sound'),
+        icon: Icons.volume_up_rounded,
+        value: profile.soundEnabled,
+        onChanged: (value) =>
+            _save(context, () => profile.setSoundEnabled(value)),
+      ),
+      const SizedBox(height: 16),
+      _toggle(
+        key: 'vibration-switch',
+        label: _t('Вибрация', 'Vibration'),
+        icon: Icons.vibration_rounded,
+        value: profile.vibrationEnabled,
+        onChanged: (value) =>
+            _save(context, () => profile.setVibrationEnabled(value)),
+      ),
+      const SizedBox(height: 16),
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.language_rounded, color: Color(0xFF85818B)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _t('Язык', 'Language'),
+                      style: const TextStyle(
+                        color: Color(0xFF85818B),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    DropdownButton<AppLanguage>(
+                      key: const Key('language-selector'),
+                      value: profile.language,
+                      isExpanded: true,
+                      underline: const SizedBox.shrink(),
+                      borderRadius: BorderRadius.circular(18),
+                      style: const TextStyle(color: _ink, fontSize: 17),
+                      items: const [
+                        DropdownMenuItem(
+                          value: AppLanguage.ru,
+                          child: Text('Русский', key: Key('language-ru')),
+                        ),
+                        DropdownMenuItem(
+                          value: AppLanguage.en,
+                          child: Text('English', key: Key('language-en')),
+                        ),
+                      ],
+                      onChanged: (language) {
+                        if (language != null) {
+                          _save(context, () => profile.setLanguage(language));
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _challenges(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _header(_t('ИСПЫТАНИЯ', 'CHALLENGES')),
+      const SizedBox(height: 18),
+      for (final challenge in nbaChallenges)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Semantics(
+            button: true,
+            child: Material(
+              color: Color(challenge.color),
+              borderRadius: BorderRadius.circular(5),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('challenge-${challenge.id}'),
+                onTap: () => onChallenge(challenge.id),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height:
+                          146 * MediaQuery.textScalerOf(context).scale(16) / 16,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: SizedBox(
+                              width: 180,
+                              child: ShaderMask(
+                                blendMode: BlendMode.dstIn,
+                                shaderCallback: (bounds) =>
+                                    const LinearGradient(
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.white,
+                                      ],
+                                      stops: [0, .65],
+                                    ).createShader(bounds),
+                                child: ShaderMask(
+                                  blendMode: BlendMode.dstIn,
+                                  shaderCallback: (bounds) =>
+                                      const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.white,
+                                          Colors.white,
+                                          Colors.transparent,
+                                        ],
+                                        stops: [0, .6, 1],
+                                      ).createShader(bounds),
+                                  child: Image.asset(
+                                    challenge.portraitAsset,
+                                    cacheWidth: 360,
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.topCenter,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 12,
+                            left: 17,
+                            child: Text(
+                              challenge.jerseyNumber,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .18),
+                                fontSize: 96,
+                                height: 1,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.all(17),
+                              child: Text(
+                                challenge
+                                    .playerNameFor(profile.language)
+                                    .toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 25,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(17, 8, 17, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            challenge.titleFor(profile.language).toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            challenge.descriptionFor(profile.language),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 25,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  _t('ПРИНЯТЬ ВЫЗОВ', 'ACCEPT CHALLENGE'),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      TextButton(
+        key: const Key('photo-credits'),
+        onPressed: () => _showPhotoCredits(context),
+        child: Text(
+          _t('Авторы фото', 'Photo credits'),
+          style: const TextStyle(color: _ink, fontSize: 13),
+        ),
+      ),
+    ],
+  );
+
+  Widget _header(String title) => Row(
+    children: [
+      _iconButton(
+        key: 'menu-back',
+        icon: Icons.arrow_left_rounded,
+        label: _t('Назад', 'Back'),
+        onTap: onBack,
+      ),
+      Expanded(
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF929292),
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+      const SizedBox(width: 48),
+    ],
+  );
+
+  Widget _iconButton({
+    required String key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) => IconButton(
+    key: Key(key),
+    tooltip: label,
+    onPressed: onTap,
+    icon: Icon(icon, color: _muted, size: 32),
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+  );
+
+  Widget _tile({
+    required String key,
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+    bool horizontal = false,
+  }) => Semantics(
+    button: true,
+    child: PhysicalShape(
+      clipper: const _TileClipper(),
+      clipBehavior: Clip.antiAlias,
+      color: _blue,
+      elevation: 3,
+      shadowColor: const Color(0x55375664),
+      child: Material(
+        color: _blue,
+        child: InkWell(
+          key: Key(key),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: horizontal ? 12 : 14,
+            ),
+            child: horizontal
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, color: Colors.white, size: 34),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      Icon(icon, color: Colors.white, size: 43),
+                      const SizedBox(height: 8),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _pill({
+    required String key,
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback? onTap,
+  }) => _PillButton(
+    controlKey: key,
+    label: label,
+    icon: icon,
+    color: color,
+    onTap: onTap,
+  );
+
+  Widget _adaptiveTiles(List<Widget> children) => LayoutBuilder(
+    builder: (context, constraints) {
+      final singleColumn = MediaQuery.textScalerOf(context).scale(16) > 23;
+      final width = singleColumn
+          ? constraints.maxWidth
+          : (constraints.maxWidth - 12) / 2;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final child in children) SizedBox(width: width, child: child),
+        ],
+      );
+    },
+  );
+
+  Widget _choice({
+    required String key,
+    required String name,
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget preview,
+  }) => Semantics(
+    button: true,
+    selected: selected,
+    label: name,
+    child: Material(
+      color: selected ? const Color(0xFFFFE9CD) : const Color(0xFFF1F1F1),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(5),
+        side: BorderSide(
+          color: selected ? _orange : const Color(0xFFD5D5D5),
+          width: selected ? 3 : 1,
+        ),
+      ),
+      child: InkWell(
+        key: Key(key),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: 126, child: preview),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 21,
+                      color: _orange,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _toggle({
+    required String key,
+    required String label,
+    required IconData icon,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(24),
+    clipBehavior: Clip.antiAlias,
+    child: SwitchListTile(
+      key: Key(key),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      secondary: Icon(icon, color: const Color(0xFF85818B)),
+      title: Text(
+        label,
+        style: const TextStyle(
+          color: Color(0xFF85818B),
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      activeThumbColor: const Color(0xFFFF762E),
+      activeTrackColor: const Color(0xFFFFBE98),
+      inactiveThumbColor: Colors.white,
+      inactiveTrackColor: const Color(0xFFB5B2B5),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      value: value,
+      onChanged: onChanged,
+    ),
+  );
+
+  Future<void> _showPhotoCredits(BuildContext context) async {
+    try {
+      final credits = await rootBundle.loadString(
+        'assets/players/LICENSES.txt',
+      );
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(_t('Авторы фото', 'Photo credits')),
+          content: SingleChildScrollView(child: SelectableText(credits)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(_t('Закрыть', 'Close')),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              'Не удалось открыть сведения о фото.',
+              'Could not open photo credits.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _save(
+    BuildContext context,
+    Future<void> Function() change,
+  ) async {
+    try {
+      await change();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t('Не удалось сохранить изменение.', 'Could not save the change.'),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+class _TileClipper extends CustomClipper<Path> {
+  const _TileClipper();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(20, 0)
+    ..lineTo(size.width - 8, 0)
+    ..quadraticBezierTo(size.width, 0, size.width - 1, 8)
+    ..lineTo(size.width - 11, size.height - 8)
+    ..quadraticBezierTo(
+      size.width - 12,
+      size.height,
+      size.width - 20,
+      size.height,
+    )
+    ..lineTo(8, size.height)
+    ..quadraticBezierTo(0, size.height, 1, size.height - 8)
+    ..lineTo(11, 8)
+    ..quadraticBezierTo(12, 0, 20, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(_TileClipper oldClipper) => false;
+}
+
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Lactus',
+    image: true,
+    child: ExcludeSemantics(
+      child: SizedBox(
+        height: 190,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: Column(
+            children: [
+              Image.asset(
+                'assets/branding/lactus-logo.png',
+                width: 114,
+                height: 114,
+                cacheWidth: 384,
+              ),
+              const SizedBox(height: 6),
+              Transform.rotate(
+                angle: -math.pi / 48,
+                child: Stack(
+                  children: [
+                    Text(
+                      'LACTUS',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 64,
+                        height: 1,
+                        letterSpacing: -2,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w900,
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 10
+                          ..strokeJoin = StrokeJoin.round
+                          ..color = Colors.white,
+                      ),
+                    ),
+                    const Text(
+                      'LACTUS',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 64,
+                        height: 1,
+                        letterSpacing: -2,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFF8C00),
+                        shadows: [
+                          Shadow(
+                            offset: Offset(0, 3),
+                            blurRadius: 8,
+                            color: Color(0x22745435),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.controlKey,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+  final String controlKey;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.lerp(color, Colors.black, .16),
+        borderRadius: BorderRadius.circular(48),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Material(
+          color: onTap == null ? color.withValues(alpha: .55) : color,
+          borderRadius: BorderRadius.circular(48),
+          child: InkWell(
+            key: Key(controlKey),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(48),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 55),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 17,
+                  vertical: 13,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, color: Colors.white, size: 31),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class ChallengeResultPanel extends StatelessWidget {
+  const ChallengeResultPanel({
+    super.key,
+    required this.definition,
+    required this.success,
+    required this.score,
+    required this.onRetry,
+    required this.onHome,
+    this.failureReason,
+    this.language = AppLanguage.ru,
+  });
+
+  final ChallengeDefinition definition;
+  final AppLanguage language;
+  final bool success;
+  final String? failureReason;
+  final int score;
+  final VoidCallback onRetry;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    key: const Key('challenge-result'),
+    color: const Color(0xFFE8E8E8).withValues(alpha: .96),
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(30, 36, 30, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  success
+                      ? language.text('ПРОЙДЕНО!', 'COMPLETED!')
+                      : failureReason ??
+                            language.text('ЕЩЁ ПОПЫТКА', 'TRY AGAIN'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFA4A4A4),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 36,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Center(
+                  child: ClipOval(
+                    child: Image.asset(
+                      definition.portraitAsset,
+                      cacheWidth: 300,
+                      width: 150,
+                      height: 150,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  definition.playerNameFor(language).toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(definition.color),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 23,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  definition.titleFor(language),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF606060),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                Text(
+                  '$score',
+                  key: const Key('challenge-result-score'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFA4A4A4),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 64,
+                    height: 1,
+                  ),
+                ),
+                Text(
+                  language.text('ОЧКОВ', 'POINTS'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFA4A4A4),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 30),
+                _PillButton(
+                  controlKey: 'challenge-retry',
+                  label: language.text('ПОВТОРИТЬ', 'RETRY'),
+                  icon: Icons.replay_rounded,
+                  color: const Color(0xFF12AFEC),
+                  onTap: onRetry,
+                ),
+                const SizedBox(height: 18),
+                _PillButton(
+                  controlKey: 'challenge-home',
+                  label: language.text('ГЛАВНОЕ МЕНЮ', 'MAIN MENU'),
+                  icon: Icons.home_rounded,
+                  color: const Color(0xFFFF8C00),
+                  onTap: onHome,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

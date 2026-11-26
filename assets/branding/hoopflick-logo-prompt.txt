@@ -1,0 +1,11 @@
+Generated with built-in imagegen. The local reference could not be read by the tool; this prompt describes its visible subject and style.
+
+Use case: logo-brand.
+Asset type: a single finished square app logo / icon master for HoopFlick, an original mobile basketball flick game.
+Visual direction: create an original compact logo based on a flat illustration of a pink hand lifting an orange basketball. The subject and gesture are fully described below.
+Subject: one expressive bubblegum-pink hand holding or flicking one vivid orange basketball. Use this recognizable gesture: palm facing the viewer, four fingers fanning diagonally toward the upper left behind the ball, thumb at the left, basketball overlapping the palm toward the upper right, curved pink wrist below. Correct, simplified five-finger hand anatomy.
+Style: crisp flat vector-like illustration, confident smooth contours, bold simple shapes, a restrained consistent near-black outline and only a few basketball seam curves. No shading, gradients, textures, 3D effects or shadows.
+Composition: compact balanced square mark, use a short, simplified curved forearm so the hand and ball dominate; rounded wrist end entirely within the composition. Center the silhouette and keep the entire mark within the central 75% of the square, with generous even negative space. Readable at small app-icon size.
+Palette: bright orange ball, pastel hot-pink hand, near-black seams and outlines, solid very light neutral gray background matching a minimalist mobile game. Full-bleed background; no pre-rounded corners or drawn icon border.
+Text: none. No letters, wordmark, watermark, secondary symbols, hoops, sparkles or extra objects.
+Deliver one polished 1024 by 1024 PNG image, the standalone app icon artwork only, no mockup, no presentation sheet.

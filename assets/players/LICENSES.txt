@@ -1,0 +1,53 @@
+Lactus player portraits
+
+kobe.jpg
+Kobe Bryant 2014.jpg. Photo: Keith Allison, 3 December 2014.
+https://commons.wikimedia.org/wiki/File:Kobe_Bryant_2014.jpg
+License: Creative Commons Attribution-ShareAlike 2.0 Generic.
+https://creativecommons.org/licenses/by-sa/2.0/
+Downloaded original Commons file without changes. The Commons file already has adjusted color/brightness by its contributors. Display may be clipped to a card by the app. The photo and any adaptations retain CC BY-SA 2.0.
+
+curry.jpg
+Steph Curry P20230117AS-1347 (cropped).jpg. Photo: Adam Schultz / The White House, 17 January 2023. Commons crop by Indopug.
+https://commons.wikimedia.org/wiki/File:Steph_Curry_P20230117AS-1347_(cropped).jpg
+Public domain: official work of the U.S. federal government (White House).
+https://commons.wikimedia.org/wiki/Template:PD-USGov-POTUS
+Downloaded original Commons file without changes; may be clipped to the app card.
+
+jordan.jpg
+Michael Jordan at the White House (cropped).jpg. Photo: Pete Souza / The White House, 23 November 2016. Commons crop by Nick.mon.
+https://commons.wikimedia.org/wiki/File:Michael_Jordan_at_the_White_House_(cropped).jpg
+Public domain: official work of the U.S. federal government (White House).
+https://commons.wikimedia.org/wiki/Template:PD-USGov-POTUS
+Downloaded original Commons file without changes; may be clipped to the app card.
+
+lebron.jpg
+Lebron James 2022small.jpg. Photo: Erik Drost, 21 March 2022.
+https://commons.wikimedia.org/wiki/File:Lebron_James_2022small.jpg
+License: Creative Commons Attribution 2.0 Generic.
+https://creativecommons.org/licenses/by/2.0/
+Downloaded original Commons file without changes; may be clipped to the app card.
+
+shaq.jpg
+Shaquille O'Neal (cropped).jpg. Photo: Keith Allison, 26 January 2009. Commons crop by Nick.mon.
+https://commons.wikimedia.org/wiki/File:Shaquille_O%27Neal_(cropped).jpg
+License: Creative Commons Attribution-ShareAlike 2.0 Generic.
+https://creativecommons.org/licenses/by-sa/2.0/
+Downloaded the Commons 500px thumbnail without further file changes (500 x 691, 81510 bytes):
+https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Shaquille_O%27Neal_%28cropped%29.jpg/500px-Shaquille_O%27Neal_%28cropped%29.jpg
+SHA-256: e1a7b4722e069e220371eb37162e45c31acf805e4b406b1869be369b2a116a2f
+The photo and any adaptations retain CC BY-SA 2.0.
+
+dirk.jpg
+Dirk Nowitzki 2 (cropped).jpg. Photo: Keith Allison, 21 December 2008. Commons crop by Wcamp9.
+https://commons.wikimedia.org/wiki/File:Dirk_Nowitzki_2_(cropped).jpg
+License: Creative Commons Attribution-ShareAlike 2.0 Generic.
+https://creativecommons.org/licenses/by-sa/2.0/
+Downloaded the Commons 500px thumbnail without further file changes (500 x 656, 70600 bytes):
+https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Dirk_Nowitzki_2_%28cropped%29.jpg/500px-Dirk_Nowitzki_2_%28cropped%29.jpg
+SHA-256: 381f8903517f178a6606aa05093ee0625418b9eccb2ac2b8eddbc237eaf30474
+The photo and any adaptations retain CC BY-SA 2.0.
+
+App display changes: challenge cards crop the portraits and apply a transparency gradient at the left and bottom edges to blend them into the card. Result screens may show a circular crop. Source image files remain unchanged. CC BY-SA photos and these display adaptations retain CC BY-SA 2.0.
+
+These fan challenges are inspired by basketball history. They are not official player quotes, endorsements, or an NBA partnership.

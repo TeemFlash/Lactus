@@ -1,0 +1,7 @@
+Use case: logo-brand
+Asset type: original emblem for Lactus, a mobile basketball arcade; the same emblem will appear beside the app name in its light-gray main menu and as the app launcher icon.
+Primary request: invent a distinctive new logo for Lactus. A bold forward-leaning capital L fused with the curved motion of one basketball, forming one compact, immediately recognizable sports emblem. Integrate the ball with the upper-right of the L; confident simple silhouette, not a generic separate letter and clipart.
+Style: polished flat vector-like sports identity, thick clean contours, very few shapes, subtle depth only through overlapping flat shapes. Vivid basketball orange and amber with deep charcoal details and a narrow clean ivory outer keyline. These colors must work on the existing light-gray menu and on a solid charcoal app-icon background.
+Composition: square canvas, one centered freestanding emblem occupying approximately 75 percent of the canvas, ample equal clear margin. Transparent background with actual alpha. No enclosing square tile, no rounded-square mask, no shadow outside the emblem.
+Text: only the letter L incorporated into the emblem. No wordmark or other letters.
+Constraints: original artwork, no NBA/team/manufacturer marks, no existing game logos, no hands, no crown, no tiny details, no mockup, no watermark. Readable at 48px.
