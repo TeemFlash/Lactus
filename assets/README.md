@@ -1,15 +1,15 @@
-# assets
+# Assets
 
-Корзины и сетка рисуются геометрическими примитивами в Canvas. Реалистичный мяч загружается один раз из assets/images/basketball.png и используется офлайн. Реальные записи звуков входят в assets/audio/. Происхождение ассетов указано в ../LICENSES.md.
+Hoops and nets are drawn with geometric primitives on a Canvas. The realistic basketball is loaded once from `assets/images/basketball.png` and works offline. Recorded sound effects are included in `assets/audio/`. Asset sources are documented in [LICENSES.md](../LICENSES.md).
 
-## Логотип Lactus
+## Lactus logo
 
-[lactus-logo.png](branding/lactus-logo.png) - неизменённый master PNG 1254×1254 с alpha, создан встроенным imagegen. [Точный запрос](branding/lactus-logo-prompt.txt), происхождение - в [LICENSES.md](../LICENSES.md).
+[lactus-logo.png](branding/lactus-logo.png) is an unchanged 1254×1254 master PNG with alpha, created using the built-in imagegen tool. See the [exact prompt](branding/lactus-logo-prompt.txt) and the source information in [LICENSES.md](../LICENSES.md).
 
-Знак используется в главном меню. Из него экспортированы Android legacy/adaptive и iOS иконки на фоне #252831. Android foreground имеет прозрачный фон и отступы под маску; iOS экспорт без alpha. Старый логотип сохранён только как история и не включён в pubspec.
+The mark appears in the main menu. Android legacy/adaptive icons and iOS icons were exported from it on a #252831 background. The Android foreground has a transparent background and margins for the icon mask; the iOS export has no alpha channel. The old logo is retained only for historical reference and is not included in pubspec.
 
-## Игровой мяч
+## Game ball
 
-[Изображение](images/basketball.png) - оригинальный PNG 1254×1254 с прозрачным фоном, созданный встроенным imagegen. [Промпт](images/basketball-prompt.txt). Рисунок загружается один раз, вращается в полёте и рисуется позади нитей сетки.
+The [image](images/basketball.png) is an original 1254×1254 PNG with a transparent background, created using the built-in imagegen tool. See the [prompt](images/basketball-prompt.txt). The image is loaded once, rotates in flight, and is drawn behind the net strands.
 
-Визуальный референс найден в [Pinterest](https://www.pinterest.com/pin/1108659633313960667/). Чужой PNG не включён в проект.
+The visual reference was found on [Pinterest](https://www.pinterest.com/pin/1108659633313960667/). The third-party PNG is not included in the project.

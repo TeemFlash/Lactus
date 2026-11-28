@@ -1,132 +1,132 @@
 <div align="center">
-  <img src="assets/branding/lactus-logo.png" width="130" alt="Логотип Lactus: буква L и баскетбольный мяч">
+  <img src="assets/branding/lactus-logo.png" width="130" alt="Lactus logo: the letter L and a basketball">
   <h1>Lactus</h1>
-  <p><strong>Натяни сетку. Поймай траекторию. Продолжи серию.</strong></p>
-  <p>Баскетбольная аркада на один палец для Android и iOS.</p>
+  <p><strong>Stretch the net. Find your arc. Keep the streak.</strong></p>
+  <p>A one-finger basketball arcade for Android and iOS.</p>
   <p>
     <img src="https://img.shields.io/badge/Flutter-3.50.1-12AFEC?style=flat-square" alt="Flutter 3.50.1">
     <img src="https://img.shields.io/badge/Flame-1.38.2-FF8C00?style=flat-square" alt="Flame 1.38.2">
-    <img src="https://img.shields.io/badge/Offline-Ready-606060?style=flat-square" alt="Работает без интернета">
-    <img src="https://img.shields.io/badge/Language-RU%20%2F%20EN-606060?style=flat-square" alt="Русский и английский">
+    <img src="https://img.shields.io/badge/Offline-Ready-606060?style=flat-square" alt="Works offline">
+    <img src="https://img.shields.io/badge/Language-RU%20%2F%20EN-606060?style=flat-square" alt="Russian and English">
   </p>
   <p>
-    <a href="#как-играть">Как играть</a> ·
-    <a href="#испытания-звёзд">Испытания</a> ·
-    <a href="#свой-мяч-своя-площадка">Кастомизация</a> ·
-    <a href="#запуск">Запуск</a>
+    <a href="#how-to-play">How to play</a> ·
+    <a href="#star-challenges">Challenges</a> ·
+    <a href="#your-ball-your-court">Customization</a> ·
+    <a href="#run-it">Run it</a>
   </p>
 </div>
 
-Мяч лежит в сетке. Потяни пальцем назад, выбери силу по пунктирной траектории и отпусти. Следующее кольцо можно поймать прямым броском или отскоком от стены. Чистые попадания продолжают серию и приносят всё больше очков.
+The ball rests in the net. Pull back, use the dotted arc to judge your shot, and release. Reach the next hoop with a direct shot or a bounce off the wall. Clean baskets keep your streak alive and earn more points with every shot.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/home.png" width="230" alt="Главное меню Lactus с логотипом, мячом и кнопками кастомизации"><br><b>01 / Выйди на площадку</b></td>
-    <td align="center"><img src="docs/screenshots/gameplay.png" width="230" alt="Игровое поле Lactus после попадания: счёт 2 и следующая корзина"><br><b>02 / Продолжи серию</b></td>
-    <td align="center"><img src="docs/screenshots/challenges.png" width="230" alt="Испытания Коби Брайанта и Стефена Карри с портретами"><br><b>03 / Прими вызов</b></td>
+    <td align="center"><img src="docs/screenshots/home.png" width="230" alt="Lactus main menu with its logo, ball, and customization buttons"><br><b>01 / Step onto the court</b></td>
+    <td align="center"><img src="docs/screenshots/gameplay.png" width="230" alt="Lactus after a successful shot: a score of 2 and the next hoop"><br><b>02 / Keep the streak</b></td>
+    <td align="center"><img src="docs/screenshots/challenges.png" width="230" alt="Kobe Bryant and Stephen Curry challenge cards with portraits"><br><b>03 / Accept the challenge</b></td>
   </tr>
 </table>
 
-## Как играть
+## How to play
 
-| Шаг | Действие | Что происходит |
+| Step | Action | What happens |
 | --- | --- | --- |
-| Вход | Коснись свободного места главного меню | Начинается Classic, без отдельной кнопки «Играть» |
-| Прицеливание | Нажми в любом месте поля и тяни назад | Сетка растягивается, пунктир показывает полёт и рикошеты |
-| Бросок | Отпусти палец | Мяч летит в противоположную сторону; сила зависит от длины протяжки |
-| Попадание | Зайди в оранжевое кольцо сверху | Сетка ловит мяч, камера поднимается, появляется следующая цель |
-| Промах | Мяч падает ниже поля | Раунд заканчивается; новая протяжка начинает следующую попытку |
+| Start | Tap an empty area of the main menu | Classic begins, with no separate Play button |
+| Aim | Touch anywhere on the court and pull back | The net stretches; the dotted arc previews the flight and bounces |
+| Shoot | Release your finger | The ball launches in the opposite direction; drag distance sets the power |
+| Score | Enter the orange hoop from above | The net catches the ball, the camera moves up, and the next target appears |
+| Miss | The ball falls below the court | The round ends; a new drag starts another attempt |
 
-В поле есть корзина под мячом, оранжевая цель и серое превью следующей. Поймавшая корзина остаётся: из её сетки начинается следующий бросок. Вернувшийся в свою корзину мяч удерживается без очков.
+The court contains the hoop holding your ball, an orange target, and a gray preview of the next hoop. The hoop that catches the ball stays in place: its net launches your next shot. Returning to the launch hoop holds the ball without awarding points.
 
-### Цена чистого броска
+### What a clean shot is worth
 
 ```text
 PERFECT    +2  →  +3  →  +4  →  +5  →  …
-BOUNCE     +1 к результату броска
+BOUNCE     +1 added to the shot's score
 ```
 
-| Попадание | Очки |
+| Basket | Points |
 | --- | --- |
-| С касанием обода | 1 базовое очко + 1 BOUNCE; серия PERFECT сбрасывается |
-| Без касания обода | 2 за первое, 3 за второе подряд, затем 4, 5… |
-| После стены или обода | Ещё +1 за бросок, независимо от числа отскоков |
-| Возврат в стартовую корзину | 0, мяч готовится к повторному броску |
+| Rim contact | 1 base point + 1 BOUNCE; the PERFECT streak resets |
+| No rim contact | 2 for the first, 3 for the next in a row, then 4, 5… |
+| After a wall or rim bounce | A +1 bonus per shot, regardless of the number of bounces |
+| Return to the launch hoop | 0; the ball settles for another shot |
 
-Чистый бросок от стены получает и PERFECT, и BOUNCE. Например, первый такой бросок даёт 3 очка. Лучший результат и десять лучших завершённых раундов хранятся на устройстве.
+A clean shot off the wall earns both PERFECT and BOUNCE. The first such shot, for example, scores 3 points. Your best score and ten best completed rounds are saved on the device.
 
-## Испытания звёзд
+## Star challenges
 
-Шесть заданий по мотивам разных стилей баскетбола. У каждого игрока своя цель; у Коби и Дирка есть таймер. Пауза и открытые меню не расходуют игровое время.
+Six challenges inspired by different styles of basketball. Each player has a goal; Kobe's and Dirk's challenges also have a timer. Pausing or opening a menu does not use up game time.
 
-| Игрок | Испытание | Условие |
+| Player | Challenge | Goal |
 | --- | --- | --- |
-| Коби Брайант | Гонка за очками | 24 очка за 90 секунд |
-| Стефен Карри | Точная рука | 5 PERFECT за раунд |
-| Майкл Джордан | Три подряд | 3 PERFECT подряд |
-| Леброн Джеймс | Универсал | 3 PERFECT и 2 BOUNCE за раунд |
-| Шакил О’Нил | Давление на кольцо | 18 очков и 3 BOUNCE за раунд |
-| Дирк Новицки | Точность под давлением | 4 PERFECT за 60 секунд |
+| Kobe Bryant | Race for Points | Score 24 points in 90 seconds |
+| Stephen Curry | Sharp Shooter | Make 5 PERFECT baskets in one round |
+| Michael Jordan | Three in a Row | Make 3 PERFECT baskets in a row |
+| LeBron James | All-Rounder | Make 3 PERFECT and 2 BOUNCE baskets in one round |
+| Shaquille O'Neal | Rim Pressure | Score 18 points and make 3 BOUNCE baskets in one round |
+| Dirk Nowitzki | Precision Under Pressure | Make 4 PERFECT baskets in 60 seconds |
 
 <p align="center">
-  <img src="docs/screenshots/challenges-more.png" width="280" alt="Испытания Шакила О’Нила и Дирка Новицки: фото плавно переходят в фон карточек">
-  <img src="docs/screenshots/challenge-play.png" width="280" alt="Испытание Дирка в игре: 1 из 4 PERFECT и 55 секунд на таймере">
+  <img src="docs/screenshots/challenges-more.png" width="280" alt="Shaquille O'Neal and Dirk Nowitzki challenges with portraits fading into the card backgrounds">
+  <img src="docs/screenshots/challenge-play.png" width="280" alt="Dirk's challenge in play: 1 of 4 PERFECT baskets and 55 seconds remaining">
 </p>
 
-Условия придуманы для Lactus и не являются реальными рекордами или заданиями от спортсменов. Проект не связан с NBA или игроками. [Источники фотографий и атрибуция](assets/players/LICENSES.txt).
+These goals were designed for Lactus. They are not real records or challenges issued by the athletes. The project is not affiliated with the NBA or the players. [Photo sources and attribution](assets/players/LICENSES.txt).
 
-## Свой мяч, своя площадка
+## Your ball, your court
 
-Девять отдельных дизайнов мяча: классика, граффити, космос, лава, лёд, хром, змеиная кожа, соты и ретро. Рисунок и материал меняются, правила полёта остаются общими.
+Nine distinct ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, and Retro. The patterns and materials change; the physics stays the same.
 
-Для фона доступны светлое поле, баскетбольная площадка и вечерний вариант. Можно выбрать своё фото из галереи: оно хранится только на устройстве.
+Choose a light background, an indoor court, or its evening variant. You can also pick a photo from your gallery: it stays on your device.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Каталог мячей: классика, граффити, космос, лава, лёд и хром"><br><b>Твой стиль броска</b></td>
-    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Настройки Lactus: звуки, вибрация и выбор русского или английского языка"><br><b>Твои настройки</b></td>
+    <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Ball catalog: Classic, Graffiti, Galaxy, Lava, Ice, and Chrome"><br><b>Your shot, your style</b></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Lactus settings: sound, vibration, and Russian or English language selection"><br><b>Your settings</b></td>
   </tr>
 </table>
 
-Русский и английский переключаются сразу, в том числе через паузу, без потери текущего броска и счёта. Звуки и вибрация отключаются отдельно. Чистая сетка и попадание с ободом звучат по-разному.
+Switch between Russian and English instantly, including from the pause menu, without losing the current shot or score. Sound and vibration have separate controls. A clean swish and a basket with rim contact use different sounds.
 
-## Без подключения
+## No connection needed
 
-Игра работает офлайн. Нет регистрации, рекламы, покупок или аналитики. Рекорды, выбранный мяч, фон и настройки сохраняются локально. Интернет нужен разработчику для первого получения Flutter и зависимостей, но не игроку для запуска собранного приложения.
+The game works offline. There is no registration, advertising, in-app purchasing, or analytics. Scores, ball selection, backgrounds, and settings are stored locally. Developers need internet access to download Flutter and dependencies for the first time; players do not need it to run the built app.
 
-## Что внутри
+## Under the hood
 
-| Слой | Задача |
+| Layer | Responsibility |
 | --- | --- |
-| Dart / `game_core` | Физика, состояния, столкновения, генерация колец и очки без зависимостей от Flutter и Flame |
-| Flame / `game` | Отрисовка, сетка, эффекты, звуки и связь с игровым циклом |
-| Flutter / `ui` | Меню, касания, HUD, пауза, настройки и кастомизация |
-| `data` | Профиль, каталог мячей, языки и условия испытаний |
-| `config` | Числовые параметры физики и оформления |
+| Dart / `game_core` | Physics, states, collisions, hoop generation, and scoring without Flutter or Flame dependencies |
+| Flame / `game` | Rendering, net animation, effects, sound, and the game loop integration |
+| Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
+| `data` | Player profile, ball catalog, languages, and challenge rules |
+| `config` | Numeric parameters for physics and visuals |
 
-Физика обновляется фиксированным шагом **1/120 секунды**. Превью броска использует тот же расчёт столкновений, что и полёт. Это шаг симуляции, а не обещание 120 FPS на любом устройстве.
+Physics runs at a fixed step of **1/120 second**. The shot preview uses the same collision calculations as the actual flight. This is the simulation step, not a promise of 120 FPS on every device.
 
 ```text
 Lactus/
 ├── lib/
-│   ├── main.dart             Запуск приложения
-│   ├── game_core/            Чистое Dart-ядро
-│   ├── game/                 Flame и обратная связь
-│   ├── ui/                   Экраны Flutter и ввод
-│   ├── data/                 Профиль и каталоги
-│   └── config/               Параметры игры
-├── assets/                   Логотип, мячи, площадка, портреты и аудио
-├── android/                  Android-проект
-├── ios/                      iOS-проект
-├── test/                     Юнит- и widget-тесты
-├── integration_test/         Проверка попаданий и времени кадра
-├── scripts/                  Команды анализа и тестов
-└── docs/                     Скриншоты и происхождение материалов
+│   ├── main.dart             App entry point
+│   ├── game_core/            Pure Dart game logic
+│   ├── game/                 Flame and feedback
+│   ├── ui/                   Flutter screens and input
+│   ├── data/                 Profile and catalogs
+│   └── config/               Game parameters
+├── assets/                   Logo, balls, court, portraits, and audio
+├── android/                  Android project
+├── ios/                      iOS project
+├── test/                     Unit and widget tests
+├── integration_test/         Basket and frame timing checks
+├── scripts/                  Analysis and test commands
+└── docs/                     Screenshots and asset provenance
 ```
 
-## Запуск
+## Run it
 
-Требуются **Flutter 3.50.1+** и **Dart 3.14+**. Проверенная конфигурация: Flutter 3.50.1, Dart 3.14.0, Flame 1.38.2. Версии зависимостей закреплены в `pubspec.lock`.
+Requires **Flutter 3.50.1+** and **Dart 3.14+**. Verified configuration: Flutter 3.50.1, Dart 3.14.0, Flame 1.38.2. Dependency versions are pinned in `pubspec.lock`.
 
 ```bash
 git clone https://github.com/TeemFlash/Lactus.git
@@ -136,18 +136,18 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-Для Android нужны Android SDK и настроенный эмулятор либо телефон с USB-отладкой. Для iOS нужны macOS, Xcode и настройка подписи в `ios/Runner.xcworkspace`.
+For Android, install the Android SDK and set up an emulator or a phone with USB debugging. For iOS, use macOS and Xcode, then configure signing in `ios/Runner.xcworkspace`.
 
-### Проверки
+### Checks
 
 ```bash
 flutter analyze
 flutter test
 ```
 
-Перед публикацией выполнены оба шага: анализатор без замечаний, **132 теста пройдены**. Покрыты физика и рикошеты, вход в корзину сверху, очки, жест запуска, сохранения, условия испытаний и смена языка без сброса раунда.
+Both checks were run before publication: no analyzer issues and **132 tests passed**. Coverage includes physics and bounces, entry into a hoop from above, scoring, launch gestures, persistence, challenge rules, and language changes without resetting the round.
 
-### Сборка Android
+### Build for Android
 
 ```bash
 flutter build apk --release \
@@ -155,27 +155,27 @@ flutter build apk --release \
   --dart-define=HOOPFLICK_DEBUG=false
 ```
 
-Готовый файл: `build/app/outputs/flutter-apk/app-release.apk`. Текущая конфигурация использует локальную debug-подпись; для публикации в магазине нужна собственная release-подпись. Техническое имя пакета `com.hoopflick.hoop_flick` сохранено, чтобы обновления не сбрасывали существующий профиль.
+Output: `build/app/outputs/flutter-apk/app-release.apk`. The current configuration uses local debug signing; store publication requires your own release signing setup. The technical package name `com.hoopflick.hoop_flick` is retained so updates preserve existing player profiles.
 
-Для диагностики ввода:
+To diagnose touch input:
 
 ```bash
 flutter run -d <device-id> --dart-define=HOOPFLICK_DEBUG=true
 ```
 
-В обычной сборке диагностический оверлей выключен.
+The diagnostic overlay is off in normal builds.
 
-## Состояние проекта
+## Project status
 
-| Платформа | Что проверено |
+| Platform | Verified |
 | --- | --- |
-| Android | Release APK, интерфейс и броски на эмуляторе API 34; сборка установлена на Galaxy S23 |
-| iOS | Проект и иконки подготовлены; сборка и запуск ещё не проверены |
+| Android | Release APK, interface, and shots on an API 34 emulator; the build was installed on a Galaxy S23 |
+| iOS | Project and icons prepared; build and launch have not been verified |
 
-Пока нет непрерывного движения корзин, препятствий, миссий с наградами и сетевой таблицы рекордов. Публикация в Google Play и App Store не выполнена.
+Continuous hoop movement, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
 
-## Материалы и права
+## Assets and rights
 
-Логотип, мячи и площадка созданы для проекта; корзины и сетка рисуются кодом. Для портретов сохранены лицензии Wikimedia Commons, для звуков используются записи CC0. [Все источники и условия](LICENSES.md).
+The logo, balls, and court were created for the project; hoops and nets are drawn in code. Portraits retain their Wikimedia Commons licenses, and the sound recordings are CC0. [All sources and terms](LICENSES.md).
 
-Отдельная лицензия на повторное использование собственного кода пока не выбрана. Публичность репозитория не меняет лицензии сторонних материалов.
+A separate license for reusing the project's own code has not been selected. Making this repository public does not change the licenses of third-party assets.

@@ -1,43 +1,43 @@
-# Лицензии и происхождение материалов
+# Licenses and Asset Sources
 
-## Ассеты M0
+## M0 assets
 
-Корзины и сетка рисуются собственными геометрическими примитивами, мяч использует оригинальный спрайт, описанный ниже. Портреты игроков и реальные записи звуков указаны ниже; музыка не добавлена. Платформенные значки Android/iOS экспортированы из логотипа Lactus, описанного ниже. Splash пока из шаблона Flutter (BSD 3-Clause); его замена запланирована на M8. Используется стандартный шрифт платформы. Название, иконка, графика, интерфейсные ассеты и аудио исходной игры не используются.
+Hoops and nets are drawn using original geometric primitives. The ball uses the original sprite described below. Player portraits and recorded sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font. The original game's name, icon, graphics, interface assets, and audio are not used.
 
-При добавлении ассета нужно записать его локальный путь, автора, ссылку на исходный материал, точную лицензию и требуемую атрибуцию. Наличие файла в открытом доступе не заменяет разрешение на использование.
+When adding an asset, record its local path, creator, source URL, exact license, and required attribution. A publicly accessible file is not a substitute for permission to use it.
 
-## Логотип Lactus
+## Lactus logo
 
-- `assets/branding/lactus-logo.png`: оригинальный PNG 1254×1254 с прозрачным фоном, создан встроенным imagegen для Lactus. Знак объединяет букву L и баскетбольный мяч.
-- Точный запрос: `assets/branding/lactus-logo-prompt.txt`. Master скопирован без изменений. Чужие логотипы и изображения в генерацию не передавались; CC0 не заявляется.
-- Android legacy/adaptive и iOS AppIcon экспортированы техническим масштабированием. Фон значка #252831, передний слой Android прозрачный с безопасными отступами; iOS без alpha.
-- Прежний `hoopflick-logo.png` и его запрос сохранены как история, в сборку не включены.
+- `assets/branding/lactus-logo.png`: an original 1254×1254 PNG with a transparent background, created for Lactus using the built-in imagegen tool. The mark combines the letter L and a basketball.
+- Exact prompt: `assets/branding/lactus-logo-prompt.txt`. The master was copied without changes. No third-party logos or images were supplied to the generator; no CC0 claim is made.
+- Android legacy/adaptive icons and the iOS AppIcon were exported by resizing the master. The icon background is #252831. The Android foreground is transparent with safe margins; the iOS icon has no alpha channel.
+- The previous `hoopflick-logo.png` and its prompt are retained for historical reference and are not included in the build.
 
-## Реалистичный мяч
+## Realistic basketball
 
-- Файл: `assets/images/basketball.png`, PNG 1254×1254 с alpha; оригинальный результат встроенного imagegen, без логотипов и надписей.
-- Точный запрос: `assets/images/basketball-prompt.txt`. Файл генератора скопирован без изменений; отображение масштабируется в игре.
-- Визуальный референс: [пин Pinterest](https://www.pinterest.com/pin/1108659633313960667/), который ссылается на [Pngtree](https://pngtree.com/freepng/classic-orange-textured-leather-basketball-sphere_24619011.html). Изображение Pngtree не скачивалось и не встраивалось: разрешение на использование в игре не установлено; см. [лицензию источника](https://pngtree.com/content-license-agreement).
-- Генерации не приписывается CC0 или авторство стороннего художника.
+- File: `assets/images/basketball.png`, a 1254×1254 PNG with alpha; an original output from the built-in imagegen tool, without logos or text.
+- Exact prompt: `assets/images/basketball-prompt.txt`. The generator's output was copied without changes and is scaled when rendered in the game.
+- Visual reference: a [Pinterest pin](https://www.pinterest.com/pin/1108659633313960667/) linking to [Pngtree](https://pngtree.com/freepng/classic-orange-textured-leather-basketball-sphere_24619011.html). The Pngtree image was neither downloaded nor included: permission to use it in the game has not been established. See the [source license](https://pngtree.com/content-license-agreement).
+- The generated image is not claimed to be CC0 or attributed to a third-party artist.
 
-## Код зависимостей
+## Dependency code
 
-- Flutter: [BSD 3-Clause, официальный файл лицензии](https://github.com/flutter/flutter/blob/master/LICENSE).
-- Flame: [MIT, официальный файл лицензии](https://github.com/flame-engine/flame/blob/main/LICENSE).
+- Flutter: [BSD 3-Clause, official license file](https://github.com/flutter/flutter/blob/master/LICENSE).
+- Flame: [MIT, official license file](https://github.com/flame-engine/flame/blob/main/LICENSE).
 
-Полный набор зависимостей и их версии фиксируются в `pubspec.lock` после разрешения пакетов. У зависимостей могут быть собственные уведомления о лицензиях. Flutter предоставляет `LicenseRegistry` и `showLicensePage` для отображения зарегистрированных лицензий; доступ к этой странице следует добавить при реализации настроек. Этот документ не утверждает, что такой экран уже реализован.
+The complete dependency list and versions are recorded in `pubspec.lock` after package resolution. Dependencies may have their own license notices. Flutter provides `LicenseRegistry` and `showLicensePage` to display registered licenses; access to that page should be added when implementing settings. This document does not claim that such a screen has already been implemented.
 
-Лицензия пользовательского кода Lactus этим файлом не устанавливается. Условия его распространения определяет правообладатель.
+This file does not set a license for the Lactus application code. Its distribution terms are determined by the rights holder.
 
-## Меню, площадка и звуки
+## Menus, court, and sounds
 
-- `assets/backgrounds/court.png`: оригинальное изображение пустой баскетбольной площадки, созданное встроенным imagegen по текстовому запросу. Master скопирован без изменений. Запрос и режим генерации: `assets/backgrounds/court-prompt.txt`. Лицензия CC0 не заявляется; логотипов NBA и сторонних фотографий нет.
-- `assets/audio/swish_recorded.wav` и `assets/audio/rim_recorded.wav`: реальные записи CC0 с Freesound, авторы vhschool2019 и reedhos. Исходные ссылки, обработка и контрольные суммы: [AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md).
-- Значки меню: Material Icons, поставляются с Flutter, [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE).
-- `material_ui`, `shared_preferences`, `image_picker`, `path_provider`: официальные пакеты Flutter, BSD 3-Clause; лицензии поставляются в пакете приложения. `flame_audio`: MIT, `audioplayers`: MIT. Полные версии и транзитивные зависимости - `pubspec.lock`.
-- Пользовательское фото выбирается системной галереей и копируется только в локальные данные приложения. Сеть и облачный сервис для фонов не используются.
+- `assets/backgrounds/court.png`: an original image of an empty basketball court, created from a text prompt using the built-in imagegen tool. The master was copied without changes. Prompt and generation mode: `assets/backgrounds/court-prompt.txt`. No CC0 claim is made; it contains no NBA logos or third-party photographs.
+- `assets/audio/swish_recorded.wav` and `assets/audio/rim_recorded.wav`: real CC0 recordings from Freesound by vhschool2019 and reedhos. Source links, processing details, and checksums: [AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md).
+- Menu icons: Material Icons, bundled with Flutter, [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE).
+- `material_ui`, `shared_preferences`, `image_picker`, `path_provider`: official Flutter packages under BSD 3-Clause; their licenses are included in the app package. `flame_audio`: MIT; `audioplayers`: MIT. Exact versions and transitive dependencies are listed in `pubspec.lock`.
+- User photos are selected through the system gallery and copied only to the app's local storage. Backgrounds do not use the network or a cloud service.
 
-## Новые дизайны мячей и NBA-портреты
+## Additional ball designs and NBA portraits
 
-- `assets/images/balls/*.png`: восемь оригинальных отдельных изображений, созданных imagegen для HoopFlick. Запросы, исходные master-файлы и визуальные ориентиры: [BALL_ART.md](docs/BALL_ART.md). Чужие изображения коллекционных мячей не встроены.
-- `assets/players/*.jpg`: шесть реальных портретов игроков, включая Шакила О’Нила и Дирка Новицки (Keith Allison, CC BY-SA 2.0); каждый источник, автор и лицензия указаны в [LICENSES.txt](assets/players/LICENSES.txt), доступном также через «Авторы фото» на экране испытаний. CC BY / CC BY-SA / public domain в зависимости от фотографии. Для двух новых портретов сохранены готовые миниатюры Commons шириной 500 px; источники и SHA-256 указаны в атрибуции. Кадрирование и градиент прозрачности при отображении отмечены как адаптация; CC BY-SA 2.0 сохраняется для соответствующих фотографий и их адаптаций. Правила испытаний придуманы для игры по мотивам известных достижений, не являются цитатами игроков или официальным продуктом NBA. См. [NBA_CHALLENGES.md](docs/NBA_CHALLENGES.md).
+- `assets/images/balls/*.png`: eight separate original images created for HoopFlick using imagegen. Prompts, source masters, and visual references: [BALL_ART.md](docs/BALL_ART.md). Third-party images of collectible basketballs are not included.
+- `assets/players/*.jpg`: six real player portraits, including Shaquille O’Neal and Dirk Nowitzki (Keith Allison, CC BY-SA 2.0). Every source, creator, and license is listed in [LICENSES.txt](assets/players/LICENSES.txt), also available through “Photo credits” on the Challenges screen. Licenses are CC BY, CC BY-SA, or public domain, depending on the photograph. The two new portraits use existing 500 px-wide Commons thumbnails; their sources and SHA-256 hashes are included in the attribution. Cropping and the opacity gradient used when displaying them are identified as adaptations; CC BY-SA 2.0 remains applicable to the relevant photographs and their adaptations. Challenge rules were designed for the game, inspired by well-known achievements. They are neither quotes from the players nor an official NBA product. See [NBA_CHALLENGES.md](docs/NBA_CHALLENGES.md).

@@ -1,20 +1,20 @@
-# Записи звуков HoopFlick
+# HoopFlick Sound Recordings
 
-В игровой сборке используются реальные записи, синтетические эффекты заменены.
+The game build uses real recordings, replacing the synthetic effects.
 
-| Файл приложения | Запись и автор | Лицензия | Обработка |
+| App file | Recording and creator | License | Processing |
 | --- | --- | --- | --- |
-| `assets/audio/swish_recorded.wav` | [Basketball Swish - vhschool2019](https://freesound.org/people/vhschool2019/sounds/716930/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Полные 0,5 с; моно PCM16 / 44,1 кГц; фильтры 100 Гц / 12 кГц, короткие fades, -4 dB |
-| `assets/audio/rim_recorded.wav` | [basketball.wav - reedhos](https://freesound.org/people/reedhos/sounds/244348/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Первый удар: 0,11-1,01 с; моно PCM16 / 44,1 кГц; фильтры 85 Гц / 11 кГц, короткие fades, -5 dB |
+| `assets/audio/swish_recorded.wav` | [Basketball Swish - vhschool2019](https://freesound.org/people/vhschool2019/sounds/716930/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Full 0.5 s; mono PCM16 / 44.1 kHz; 100 Hz / 12 kHz filters, short fades, -4 dB |
+| `assets/audio/rim_recorded.wav` | [basketball.wav - reedhos](https://freesound.org/people/reedhos/sounds/244348/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | First impact: 0.11-1.01 s; mono PCM16 / 44.1 kHz; 85 Hz / 11 kHz filters, short fades, -5 dB |
 
-Автор первой записи описывает бросок мяча через сетку, записанный на iPad. Автор второй - несколько ударов баскетбольного мяча об обод, записанных на Samsung Galaxy S3. На обеих страницах явно указана CC0. Для подготовки использованы публичные HQ MP3-превью Freesound; это не исходные WAV без сжатия.
+The creator of the first recording describes a ball passing through a net, recorded on an iPad. The creator of the second describes several basketball impacts against a rim, recorded on a Samsung Galaxy S3. Both pages explicitly state CC0. The files were prepared from Freesound's public HQ MP3 previews, not the uncompressed source WAV files.
 
-Ссылки на использованные файлы:
+Links to the files used:
 
 - [Swish HQ](https://cdn.freesound.org/previews/716/716930_9589340-hq.mp3)
 - [Rim HQ](https://cdn.freesound.org/previews/244/244348_4468535-hq.mp3)
 
-Финальные параметры проверены программно: один канал, PCM16, 44,1 кГц, длительность 0,5 / 0,9 с, пик -5,14 / -4,52 dBFS. В игре дополнительно используется громкость 0,85. Повторной потери от MP3-кодирования нет: результат хранится в WAV.
+Final parameters were checked programmatically: one channel, PCM16, 44.1 kHz, durations of 0.5 / 0.9 s, and peaks of -5.14 / -4.52 dBFS. The game also applies a volume of 0.85. There is no additional loss from MP3 re-encoding: the results are stored as WAV files.
 
 SHA-256:
 
@@ -23,10 +23,10 @@ SHA-256:
 82f725b9996ab14b8f845bb6f7745a75049c6734ef7aa0ab0b22a130e988e1b7  rim_recorded.wav
 ```
 
-## Задержка при попадании
+## Delay on a successful shot
 
-До изменения `FlameAudio.createPool` использовал режим `MediaPlayer` по умолчанию. Обработчик попадания последовательно ожидал вибрацию и загрузку/повторную загрузку звука. При ошибке или первом незавершённом preload обработчик попадания мог создавать и подготавливать нативные аудиоплееры.
+Before the change, `FlameAudio.createPool` used the default `MediaPlayer` mode. The scoring event handler waited for haptics and audio loading or reloading in sequence. If an error occurred or the initial preload was still incomplete, the handler could create and prepare native audio players.
 
-Теперь меню предварительно загружает два плеера для каждого короткого эффекта в `PlayerMode.lowLatency` (SoundPool на Android). Обработчик попадания запускает готовый звук, не вызывает `load`, не ожидает вибрацию и не создаёт плееры при заполнении пула. Поскольку SoundPool не сообщает о завершении, таймер возвращает плеер через длительность клипа + 50 мс. Если два одинаковых эффекта уже звучат, следующий пропускается до освобождения плеера. Ошибку загрузки можно повторить только при явном preload меню.
+The menu now preloads two players for each short effect in `PlayerMode.lowLatency` (SoundPool on Android). The scoring event handler plays a ready sound, does not call `load`, does not wait for haptics, and does not create players when the pool is full. Since SoundPool does not report completion, a timer returns the player to the pool after the clip duration plus 50 ms. If two instances of the same effect are already playing, the next one is skipped until a player becomes available. A failed load can only be retried by an explicit menu preload.
 
-Это устраняет выявленный путь поздней инициализации аудио. Сильный фриз на конкретном телефоне нельзя приписать только этому пути без профилирования. Субъективную громкость и звук динамика телефона нужно проверить на устройстве; локальный инструмент не поддерживает прослушивание аудио.
+This removes the identified path that initialized audio late. A severe freeze on a particular phone cannot be attributed solely to this path without profiling. Perceived loudness and playback through the phone speaker need to be checked on the device; the local tool does not support audio playback.

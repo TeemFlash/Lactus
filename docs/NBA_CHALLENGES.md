@@ -1,47 +1,47 @@
-# Испытания звёзд NBA
+# NBA Star Challenges
 
-Шесть заданий вдохновлены реальными спортсменами. Формулировки заданий, цели и их числа - дизайн Lactus. Игроки не представлены как авторы цитат или официальные партнёры проекта.
+Six challenges are inspired by real athletes. Their wording, objectives, and numeric targets are Lactus game design choices. The players are not presented as the authors of quotes or as official project partners.
 
-| Игрок | Игровая цель | Связь с историей баскетбола |
+| Player | In-game objective | Connection to basketball history |
 | --- | --- | --- |
-| Коби Брайант | 24 очка за 90 секунд игрового времени | Гонка за очками отсылает к результативности Коби: его матч с 81 очком состоялся 22 января 2006 года. Цель 24/90 - игровое правило, не утверждение о рекорде. |
-| Стефен Карри | 5 чистых попаданий за раунд | Акцент на точности броска; 14 декабря 2021 года Карри вышел на первое место по трёхочковым попаданиям в истории NBA. В Lactus нет трёхочковой линии, поэтому задача использует существующий PERFECT. |
-| Майкл Джордан | 3 чистых попадания подряд | Серия из трёх отсылает к трём подряд чемпионствам Chicago Bulls 1991-1993. Это аналогия игрового дизайна, не статистика бросков Джордана. |
-| Леброн Джеймс | 3 PERFECT и 2 BOUNCE за один раунд | Комбинация разных действий отсылает к универсальности: в 2022 году Леброн достиг одновременно 30 000 очков, 10 000 подборов и 10 000 передач за карьеру. |
-| Шакил О’Нил | 18 очков и 3 BOUNCE за один раунд | «Давление на кольцо» - дизайнерская тема силовой игры. Числа 18/3 и рикошеты - правила Lactus, не статистика и не рекорд игрока. |
-| Дирк Новицки | 4 PERFECT за 60 секунд игрового времени | «Точность под давлением» - дизайнерская тема точного броска. Числа 4/60 - правила Lactus, не статистика и не рекорд игрока. |
+| Kobe Bryant | Score 24 points in 90 seconds of game time | The race for points draws on Kobe's scoring ability: his 81-point game took place on January 22, 2006. The 24/90 target is a game rule, not a claim about a record. |
+| Stephen Curry | Make 5 perfect baskets in one round | The focus is shooting accuracy; on December 14, 2021, Curry became the NBA's all-time leader in made three-pointers. Lactus has no three-point line, so the challenge uses the existing PERFECT mechanic. |
+| Michael Jordan | Make 3 perfect baskets in a row | The streak of three refers to the Chicago Bulls' three consecutive championships in 1991-1993. This is a game design analogy, not a statement about Jordan's shooting statistics. |
+| LeBron James | Make 3 PERFECT and 2 BOUNCE baskets in one round | Combining different actions reflects versatility: in 2022, LeBron reached career totals of 30,000 points, 10,000 rebounds, and 10,000 assists. |
+| Shaquille O’Neal | Score 18 points and make 3 BOUNCE baskets in one round | “Rim Pressure” uses power play as its design theme. The 18/3 targets and bounces are Lactus rules, not player statistics or records. |
+| Dirk Nowitzki | Make 4 PERFECT baskets in 60 seconds of game time | “Precision Under Pressure” uses accurate shooting as its design theme. The 4/60 targets are Lactus rules, not player statistics or records. |
 
-Первичные источники:
+Primary sources:
 
 - [Jr. NBA - The 81-Point Game](https://jr.nba.com/the-81-point-game/).
 - [Golden State Warriors - Stephen Curry Becomes NBA’s All-Time 3-Point Leader](https://www.nba.com/warriors/news/curry-nba-3point-leader-20211214).
 - [NBA - John Paxson’s 3-pointer seals three-peat for Bulls](https://www.nba.com/news/history-finals-moments-john-paxson-3-pointer-1993).
 - [NBA - LeBron James becomes the only member of the 30K-10K-10K club](https://api-hub.nba.com/news/lebron-james-close-to-being-the-only-member-of-the-30k-10k-10k-club).
 
-## Поведение
+## Behavior
 
-- Прогресс обновляется только после результативного захвата нового кольца.
-- Возврат в стартовое кольцо не добавляет прогресс; серия Джордана сбрасывается.
-- Время - simulationTime: пауза, меню и свёрнутое приложение не расходуют лимит.
-- Попадание ровно на границе таймера разрешено: 90 секунд у Коби, 60 у Дирка. На следующем физическом шаге невыполненное испытание завершается неудачей.
-- Успех фиксируется и не отменяется при последующем проигрыше раунда. Невыполненная задача при Game Over получает failed.
-- Чистый бросок с отскоком от стены даёт одновременно PERFECT и BOUNCE, как и в основных правилах игры.
-- Испытания не меняют физику и не требуют постоянного подключения к сети.
-- Имена, названия, условия, прогресс и результаты всех шести испытаний доступны на русском и английском. Язык выбирается в настройках приложения.
+- Progress updates only after a scoring catch in a new hoop.
+- Returning to the launch hoop does not advance progress; Jordan's streak resets.
+- Time is measured by `simulationTime`: pausing, opening a menu, or putting the app in the background does not consume the time limit.
+- A basket exactly at the deadline counts: 90 seconds for Kobe, 60 for Dirk. On the next physics step, an incomplete challenge fails.
+- Completion is final and is not revoked if the round ends in a loss afterward. An incomplete challenge is marked `failed` on Game Over.
+- A clean shot that bounces off a wall counts as both PERFECT and BOUNCE, following the main game rules.
+- Challenges do not change the physics or require a persistent internet connection.
+- Names, titles, objectives, progress, and results for all six challenges are available in Russian and English. The language is selected in the app settings.
 
-## Фото
+## Photos
 
-Портреты находятся в assets/players. Все шесть файлов скачаны из Wikimedia Commons после проверки страницы конкретного файла и его лицензии. Никакие платные NBA headshots не использованы. Атрибуция и ссылки на условия находятся в [assets/players/LICENSES.txt](../assets/players/LICENSES.txt); этот файл включается в приложение вместе с фотографиями.
+Portraits are stored in `assets/players`. All six files were downloaded from Wikimedia Commons after checking each file's page and license. No paid NBA headshots are used. Attribution and links to the license terms are in [assets/players/LICENSES.txt](../assets/players/LICENSES.txt); the file is bundled with the photos in the app.
 
-Файлы оставлены без локальных изменений. Для Шакила и Дирка используются готовые миниатюры Commons шириной 500 px. Их байты повторно сравнены с миниатюрами по ссылкам, приведённым в LICENSES.txt: совпадение полное. Портреты при отображении кадрируются, а прозрачность левого и нижнего краёв плавно переходит в цвет карточки. На экране результата используется круглая обрезка. Эти способы отображения отмечены в атрибуции; лицензия CC BY-SA 2.0 сохраняется для соответствующих фотографий и их адаптаций. Атрибуция открывается из экрана испытаний.
+The files have not been modified locally. Shaquille's and Dirk's portraits use existing Commons thumbnails at a width of 500 px. Their bytes were compared again with the thumbnails at the URLs listed in `LICENSES.txt`: they match exactly. Portraits are cropped for display, with their left and bottom edges fading smoothly into the card color. The result screen uses a circular crop. These display treatments are noted in the attribution; CC BY-SA 2.0 continues to apply to the relevant photos and their adaptations. Attribution is accessible from the challenges screen.
 
-Новые источники: [Шакил, Keith Allison, обрезка Nick.mon](https://commons.wikimedia.org/wiki/File:Shaquille_O%27Neal_(cropped).jpg) и [Дирк, Keith Allison, обрезка Wcamp9](https://commons.wikimedia.org/wiki/File:Dirk_Nowitzki_2_(cropped).jpg), оба CC BY-SA 2.0.
+New sources: [Shaquille, Keith Allison, cropped by Nick.mon](https://commons.wikimedia.org/wiki/File:Shaquille_O%27Neal_(cropped).jpg) and [Dirk, Keith Allison, cropped by Wcamp9](https://commons.wikimedia.org/wiki/File:Dirk_Nowitzki_2_(cropped).jpg), both CC BY-SA 2.0.
 
-| Файл | SHA-256 |
+| File | SHA-256 |
 | --- | --- |
 | shaq.jpg | e1a7b4722e069e220371eb37162e45c31acf805e4b406b1869be369b2a116a2f |
 | dirk.jpg | 381f8903517f178a6606aa05093ee0625418b9eccb2ac2b8eddbc237eaf30474 |
 
-## Проверки
+## Verification
 
-Модуль не импортирует Flutter или Flame. test/challenges_test.dart содержит проверки всех шести целей, сочетания очков и рикошетов Шакила, таймера Дирка, RU/EN-текста, сброса серии, завершения раунда, обеих сторон границы таймера, монотонности времени и сохранения достигнутого успеха. Запуск общего анализатора и тестов выполняет основной агент вместе с интеграцией UI.
+The module does not import Flutter or Flame. `test/challenges_test.dart` covers all six objectives, Shaquille's combined score and bounce requirements, Dirk's timer, RU/EN text, streak resets, round completion, both sides of the timer deadline, monotonic time, and preservation of completed challenges. The full analyzer and test suite are run by the main agent as part of UI integration.

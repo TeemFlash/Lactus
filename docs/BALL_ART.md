@@ -1,10 +1,10 @@
-# Оригинальные дизайны мячей
+# Original Ball Designs
 
-Восемь изображений созданы встроенным imagegen, generation (не edit), для HoopFlick. Мастера RGBA скопированы без изменений. Это отдельные материалы и рисунки, не цветовые фильтры; изображения Pinterest или NBA не скачивались и не встроены. Классический мяч остаётся девятым вариантом.
+Eight images were created for HoopFlick using the built-in imagegen tool in generation mode, not edit mode. The RGBA masters were copied without changes. Each has its own material and design, rather than a color filter; no Pinterest or NBA images were downloaded or included. The classic basketball remains the ninth option.
 
-Визуальные ориентиры типов коллекционных мячей: [Wilson collabs](https://www.wilson.com/en-us/basketball/basketballs/collabs-limited-edition), [Maker Series Tempera](https://www.wilson.com/en-us/products/maker-series-basketball-tempera-wz20262), [Airless prototype](https://www.wilson.com/en-us/explore/basketball/airless-prototype). Оригинальные изображения этих источников не использовались в генерации; логотипов нет. CC0 не заявляется.
+Visual references for types of collectible basketballs: [Wilson collabs](https://www.wilson.com/en-us/basketball/basketballs/collabs-limited-edition), [Maker Series Tempera](https://www.wilson.com/en-us/products/maker-series-basketball-tempera-wz20262), [Airless prototype](https://www.wilson.com/en-us/explore/basketball/airless-prototype). Original images from these sources were not supplied to the generator; the results contain no logos. No CC0 claim is made.
 
-Flame декодирует все варианты заранее до256px (около2.25MiB RGBA для9мячей), в UI cacheWidth=128. Полные master PNG остаются в assets.
+Flame decodes all variants in advance at up to 256 px (about 2.25 MiB of RGBA data for 9 balls); the UI uses `cacheWidth=128`. Full-resolution master PNGs remain in assets.
 
 ## graffiti
 

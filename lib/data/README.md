@@ -1,5 +1,5 @@
 # data
 
-`PlayerProfile` хранит локальный рекорд, десять лучших раундов, выбранный мяч, фон, звук, вибрацию и язык в shared_preferences. Формат JSON имеет версию 1; ключ `hoopflick.profile` сохраняется между обновлениями.
+`PlayerProfile` stores the local best score, top ten rounds, selected ball, background, sound, vibration, and language in `shared_preferences`. The JSON format is version 1; the `hoopflick.profile` key is preserved across updates.
 
-`customization_catalog.dart` содержит девять дизайнов мяча и три встроенных фона. `background_photo.dart` импортирует фото из системной галереи в локальные файлы приложения. `challenges.dart` описывает шесть испытаний и считает прогресс; этот модуль не зависит от Flutter и Flame. `app_language.dart` содержит варианты RU/EN.
+`customization_catalog.dart` contains nine ball designs and three built-in backgrounds. `background_photo.dart` imports photos from the system gallery into the app's local files. `challenges.dart` defines six challenges and tracks progress; this module has no Flutter or Flame dependencies. `app_language.dart` defines the RU/EN options.
