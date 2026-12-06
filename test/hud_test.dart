@@ -142,7 +142,7 @@ void main() {
     expect(find.byKey(const Key('round-over')), findsOneWidget);
     expect(find.text('BONK!'), findsWidgets);
     expect(find.text('SCORE 12'), findsOneWidget);
-    expect(find.text('tap to retry'), findsOneWidget);
+    expect(find.text('drag to retry'), findsOneWidget);
     expect(find.text('NEW RECORD!'), findsOneWidget);
   });
 
@@ -171,6 +171,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const Key('challenge-result')), findsOneWidget);
     expect(find.byKey(const Key('round-over')), findsNothing);
+    expect(
+      tester.widget<GlitchOverlay>(find.byType(GlitchOverlay)).active,
+      isTrue,
+    );
+  });
+
+  testWidgets('STREAK tag shows from a perfect streak of 2', (tester) async {
+    final game = await _boot(tester);
+    await startClassic(tester);
+    game.core.scoring.perfectStreak = 1;
+    game.changes.value++;
+    await tester.pump();
+    expect(find.byKey(const Key('streak-tag')), findsNothing);
+    game.core.scoring.perfectStreak = 2;
+    game.changes.value++;
+    await tester.pump();
+    expect(find.byKey(const Key('streak-tag')), findsOneWidget);
+    expect(find.text('STREAK ×2'), findsOneWidget);
   });
 
   testWidgets('power meter shows only while aiming', (tester) async {
