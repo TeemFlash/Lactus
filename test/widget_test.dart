@@ -108,14 +108,14 @@ void main() {
     final time = core.simulationTime;
     await tap('open-settings');
     await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('SETTINGS'), findsOneWidget);
     expect(
       tester.state<GameWidgetState<HoopFlickGame>>(gameFinder).currentGame,
       same(game),
     );
     await tap('menu-back');
-    expect(find.text('PAUSED'), findsOneWidget);
-    expect(find.text('SCORE  2'), findsOneWidget);
+    expect(find.bySemanticsLabel('PAUSED'), findsOneWidget);
+    expect(find.text('SCORE 2'), findsOneWidget);
     expect(game.paused, isTrue);
     expect(core.state, GameState.flying);
     expect(core.ball.position, position);
