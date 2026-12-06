@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game/hoop_flick_game.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
+import 'package:hoop_flick/ui/theme/comic_theme.dart';
 
 import 'input_widget_test.dart' show bootGame;
 
@@ -184,7 +185,99 @@ Future<double> _rimSlope(WidgetTester tester, HoopFlickGame game) async {
   }))!;
 }
 
+/// Counts pixels that read clearly against the night sky (all channels
+/// well above night #1B1F4A) inside [world] (world units), with the game
+/// drawn over a night-colored canvas.
+Future<int> _lightPixelsOnNight(
+  WidgetTester tester,
+  HoopFlickGame game,
+  Rect world,
+) async {
+  return (await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)
+      ..drawColor(ComicColors.night, BlendMode.src);
+    game.render(canvas);
+    final picture = recorder.endRecording();
+    final width = game.size.x.round();
+    final height = game.size.y.round();
+    final image = await picture.toImage(width, height);
+    final pixels = (await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    ))!;
+    final scale = game.size.x / GameConfig.worldWidth;
+    double screenY(double y) =>
+        game.size.y - (y - game.core.cameraBottom) * scale;
+    var light = 0;
+    for (
+      var y = math.max(0, screenY(world.bottom).floor());
+      y < math.min(height, screenY(world.top).ceil());
+      y++
+    ) {
+      for (
+        var x = math.max(0, (world.left * scale).floor());
+        x < math.min(width, (world.right * scale).ceil());
+        x++
+      ) {
+        final i = (y * width + x) * 4;
+        if (pixels.getUint8(i) > 90 &&
+            pixels.getUint8(i + 1) > 90 &&
+            pixels.getUint8(i + 2) > 90) {
+          light++;
+        }
+      }
+    }
+    image.dispose();
+    picture.dispose();
+    return light;
+  }))!;
+}
+
 void main() {
+  testWidgets('on Night city the net and the next hoop are drawn light', (
+    tester,
+  ) async {
+    final game = await bootGame(tester, debugInput: false);
+    game.darkBackground = true;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    const half = GameConfig.hoopOpening / 2;
+    // The active hoop's net hangs below its rim; the ball is elsewhere.
+    final active = game.core.activeHoop.position;
+    expect(
+      await _lightPixelsOnNight(
+        tester,
+        game,
+        Rect.fromLTRB(
+          active.x - half,
+          active.y - GameConfig.netDepth,
+          active.x + half,
+          active.y - 0.15,
+        ),
+      ),
+      greaterThan(20),
+      reason: 'active net must stand out from the night sky',
+    );
+    // The next hoop is pencilled in: dashed rim plus a faint net.
+    final next = game.core.nextHoop.position;
+    expect(
+      await _lightPixelsOnNight(
+        tester,
+        game,
+        Rect.fromLTRB(
+          next.x - half - 0.4,
+          next.y - 1.2,
+          next.x + half + 0.4,
+          next.y + 0.6,
+        ),
+      ),
+      greaterThan(20),
+      reason: 'next hoop must stand out from the night sky',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final direction in [-1.0, 1.0]) {
     testWidgets(
       'rim follows a sideways pull ($direction) and levels for flight',
