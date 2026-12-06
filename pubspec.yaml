@@ -10,8 +10,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
   flame: ^1.38.2
   shared_preferences: ^2.5.6
   image_picker: ^1.2.4
@@ -34,7 +32,6 @@ flutter:
     - assets/images/basketball.png
     - assets/images/balls/
     - assets/players/
-    - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png
     - assets/audio/
   fonts:
