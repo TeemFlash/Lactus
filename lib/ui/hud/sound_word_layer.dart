@@ -22,10 +22,21 @@ String? soundWordFor({
 
 /// Shows [word] in a [StarBurst] each time [serial] changes: an elastic pop
 /// (0 → 1.2 → 1 over 250 ms), then it hides after [GameConfig.feedbackTime].
+///
+/// With [calm] the word appears at full size without the pop. Its lifetime
+/// ignores the system reduce-motion speed-up, so it stays readable.
 class SoundWordLayer extends StatefulWidget {
-  const SoundWordLayer({super.key, required this.word, required this.serial});
+  const SoundWordLayer({
+    super.key,
+    required this.word,
+    required this.serial,
+    this.calm = false,
+  });
 
   final String? word;
+
+  /// Skip the scale pop (calm effects or system reduce motion).
+  final bool calm;
 
   /// Bump to replay; the same word may fire twice in a row.
   final int serial;
@@ -41,6 +52,9 @@ class _SoundWordLayerState extends State<SoundWordLayer>
   late final _controller = AnimationController(
     vsync: this,
     duration: Duration(milliseconds: (GameConfig.feedbackTime * 1000).round()),
+    // The duration is the word's on-screen life, not decoration: reduce
+    // motion would otherwise cut it to 5 % (about 50 ms).
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(_status);
 
   late final Animation<double> _scale =
@@ -96,7 +110,7 @@ class _SoundWordLayerState extends State<SoundWordLayer>
     return IgnorePointer(
       child: ScaleTransition(
         key: const Key('sound-word'),
-        scale: _scale,
+        scale: widget.calm ? kAlwaysCompleteAnimation : _scale,
         child: StarBurst(
           width: 190,
           height: 120,

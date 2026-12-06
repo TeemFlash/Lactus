@@ -15,6 +15,7 @@ import 'package:hoop_flick/ui/game_screen.dart';
 import 'package:hoop_flick/ui/hud/power_meter.dart';
 import 'package:hoop_flick/ui/hud/round_over_panel.dart';
 import 'package:hoop_flick/ui/hud/sound_word_layer.dart';
+import 'package:hoop_flick/ui/theme/comic_theme.dart';
 
 import 'input_widget_test.dart' show startClassic;
 
@@ -238,5 +239,107 @@ void main() {
     expect(find.byKey(const Key('glitch-fade')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sound words stay readable with system reduce motion', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    Widget layer(int serial) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: SoundWordLayer(word: 'SWISH!', serial: serial, calm: true),
+      ),
+    );
+    await tester.pumpWidget(layer(0));
+    await tester.pumpWidget(layer(1));
+    await tester.pump(const Duration(milliseconds: 1));
+    // Calm: full size at once, no pop.
+    expect(
+      tester
+          .widget<ScaleTransition>(find.byKey(const Key('sound-word')))
+          .scale
+          .value,
+      1,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('sound-word')), findsOneWidget);
+    await tester.pump(
+      Duration(milliseconds: (GameConfig.feedbackTime * 1000).round()),
+    );
+    expect(find.byKey(const Key('sound-word')), findsNothing);
+  });
+
+  testWidgets('system reduce motion makes the game screen calm', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final game = await _boot(tester);
+    await startClassic(tester);
+    expect(game.calmEffects, isTrue);
+    expect(
+      tester.widget<SoundWordLayer>(find.byType(SoundWordLayer)).calm,
+      isTrue,
+    );
+    expect(
+      tester.widget<GlitchOverlay>(find.byType(GlitchOverlay)).calm,
+      isTrue,
+    );
+  });
+
+  testWidgets('aiming does not rebuild the big score', (tester) async {
+    final game = await _boot(tester);
+    await startClassic(tester);
+    final before = tester.widget<Text>(find.byKey(const Key('game-score')));
+    final gesture = await tester.startGesture(const Offset(180, 400));
+    for (var i = 1; i <= 5; i++) {
+      await gesture.moveTo(Offset(180 - i * 4.0, 400 + i * 12.0));
+      await tester.pump();
+    }
+    expect(game.core.state, GameState.aiming);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('game-score'))),
+      same(before),
+    );
+    await gesture.cancel();
+    await tester.pump();
+  });
+
+  testWidgets('the screen behind a shake matches the background', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    await profile.selectBackground('night');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.view.reset();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          profile: profile,
+          feedback: _SilentFeedback(),
+          pickPhoto: () async => null,
+        ),
+      ),
+    );
+    Scaffold scaffold() => tester.widget<Scaffold>(
+      find
+          .descendant(
+            of: find.byType(GameScreen),
+            matching: find.byType(Scaffold),
+          )
+          .first,
+    );
+    expect(scaffold().backgroundColor, ComicColors.night);
+    await profile.selectBackground('plain');
+    await tester.pump();
+    expect(scaffold().backgroundColor, ComicColors.paper);
   });
 }
