@@ -66,6 +66,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _soundWord = ValueNotifier<(String?, int)>((null, 0));
   final _roundOver = ValueNotifier<bool>(false);
   final _glitch = ValueNotifier<bool>(false);
+  final _score = ValueNotifier<int>(0);
   bool _newBest = false;
 
   @override
@@ -112,6 +113,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _gameChanged() {
     final core = _game.core;
+    _score.value = core.score;
     if (core.state != _observedState) {
       if (core.state == GameState.flying) {
         _say(
@@ -291,6 +293,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _soundWord.dispose();
     _roundOver.dispose();
     _glitch.dispose();
+    _score.dispose();
     if (widget.profile == null) _profile.dispose();
     unawaited(_feedback.dispose());
     super.dispose();
@@ -315,20 +318,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ? null
       : '${_challenge!.definition.playerName}\n${_challenge!.progressLabel}';
 
+  bool get _night => _profile.selectedBackground == 'night';
+
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value:
-        (_menu == null && _profile.selectedBackground == 'night'
+        (_menu == null && _night
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark)
             .copyWith(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor:
-                  _menu == null && _profile.selectedBackground == 'night'
-                  ? const Color(0xFF172230)
-                  : const Color(GameConfig.backgroundColor),
-              systemNavigationBarIconBrightness:
-                  _menu == null && _profile.selectedBackground == 'night'
+              systemNavigationBarColor: _menu == null && _night
+                  ? ComicColors.night
+                  : ComicColors.paper,
+              systemNavigationBarIconBrightness: _menu == null && _night
                   ? Brightness.light
                   : Brightness.dark,
               systemNavigationBarContrastEnforced: false,
@@ -339,10 +342,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (!didPop) _back();
       },
       child: Scaffold(
+        // Matches the court so a screen shake never uncovers another color.
+        backgroundColor: _night ? ComicColors.night : ComicColors.paper,
         body: LayoutBuilder(
           builder: (context, constraints) {
             final viewport = constraints.biggest;
-            final night = _profile.selectedBackground == 'night';
+            final night = _night;
             final calm = comicCalm(context, _profile);
             _game.calmEffects = calm;
             return Stack(
@@ -394,7 +399,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     child: IgnorePointer(
                       child: ValueListenableBuilder<int>(
                         valueListenable: _game.changes,
-                        builder: (context, value, child) => Column(
+                        // The big score is built once here and only rebuilds
+                        // when the score itself changes, not on every move.
+                        child: RepaintBoundary(
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: _score,
+                            builder: (context, score, child) =>
+                                _ComicScore(score),
+                          ),
+                        ),
+                        builder: (context, value, score) => Column(
                           children: [
                             SizedBox(
                               height: widget.debugInput
@@ -403,7 +417,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               width: double.infinity,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: _ComicScore(_game.core.score),
+                                child: score,
                               ),
                             ),
                             if (_game.core.scoring.perfectStreak >= 2)
@@ -500,8 +514,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     child: Center(
                       child: ValueListenableBuilder<(String?, int)>(
                         valueListenable: _soundWord,
-                        builder: (context, said, child) =>
-                            SoundWordLayer(word: said.$1, serial: said.$2),
+                        builder: (context, said, child) => SoundWordLayer(
+                          word: said.$1,
+                          serial: said.$2,
+                          calm: calm,
+                        ),
                       ),
                     ),
                   ),
@@ -605,6 +622,11 @@ class _ComicScore extends StatelessWidget {
   final int score;
 
   static const _size = 120.0;
+  static final _stroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 10
+    ..strokeJoin = StrokeJoin.round
+    ..color = ComicColors.ink;
 
   @override
   Widget build(BuildContext context) {
@@ -616,14 +638,7 @@ class _ComicScore extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             text,
-            style: base.copyWith(
-              color: null,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 10
-                ..strokeJoin = StrokeJoin.round
-                ..color = ComicColors.ink,
-            ),
+            style: base.copyWith(color: null, foreground: _stroke),
           ),
         ),
         Text(

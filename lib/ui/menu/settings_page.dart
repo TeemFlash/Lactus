@@ -60,6 +60,9 @@ class SettingsPage extends StatelessWidget {
               switchKey: 'calm-switch',
               title: 'CALM EFFECTS',
               subtitle: 'Softer glitch and no screen flashes',
+              note: MediaQuery.disableAnimationsOf(context)
+                  ? 'On because your phone reduces motion'
+                  : null,
               semanticLabel: 'Calm effects',
               icon: Icons.bolt_rounded,
               rotation: -0.5,
@@ -109,11 +112,15 @@ class _SettingRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.subtitle,
+    this.note,
   });
 
   final String switchKey;
   final String title;
   final String? subtitle;
+
+  /// Extra line, e.g. why calm effects are forced on by the system.
+  final String? note;
   final String semanticLabel;
   final IconData icon;
   final double rotation;
@@ -156,6 +163,15 @@ class _SettingRow extends StatelessWidget {
                       12,
                       color: const Color(0xFF3A3A3A),
                       weight: FontWeight.w500,
+                    ).copyWith(height: 1.3),
+                  ),
+                if (note case final text?)
+                  Text(
+                    text,
+                    key: Key('$switchKey-note'),
+                    style: ComicText.label(
+                      12,
+                      color: ComicColors.blue,
                     ).copyWith(height: 1.3),
                   ),
               ],

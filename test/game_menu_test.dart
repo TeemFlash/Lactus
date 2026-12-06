@@ -320,6 +320,23 @@ void main() {
     expect(profile.calmEffects, isFalse);
   });
 
+  testWidgets('system reduce motion explains why calm effects are on', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
+    expect(find.byKey(const Key('calm-switch-note')), findsNothing);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    expect(find.text('On because your phone reduces motion'), findsOneWidget);
+    // The switch still shows the player's own choice.
+    expect(profile.calmEffects, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final page in MenuPage.values) {
     testWidgets('${page.name} meets tap target guidelines', (tester) async {
       final handle = tester.ensureSemantics();
