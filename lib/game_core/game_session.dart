@@ -20,10 +20,66 @@ class Vec2 {
 }
 
 class Ball {
-  Ball({required this.position, this.velocity = const Vec2.zero()});
+  Ball({
+    required this.position,
+    this.velocity = const Vec2.zero(),
+    this.angle = 0,
+    this.spin = 0,
+  });
 
   Vec2 position;
   Vec2 velocity;
+
+  /// Radians, world y-up, counter-clockwise positive.
+  double angle;
+
+  /// Angular velocity in rad/s, counter-clockwise positive.
+  double spin;
+}
+
+enum ContactKind { rim, underside, wall }
+
+class ContactEvent {
+  const ContactEvent({
+    required this.time,
+    required this.normal,
+    required this.speed,
+    required this.kind,
+  });
+
+  /// Simulation time of the step that resolved the contact.
+  final double time;
+
+  /// Unit normal pointing from the obstacle toward the ball's center.
+  final Vec2 normal;
+
+  /// Normal approach speed before the impulse (always positive).
+  final double speed;
+  final ContactKind kind;
+}
+
+/// Resolves a contact with unit [normal] using a restitution impulse and a
+/// Coulomb-limited friction impulse for a thin-shell ball (I = 2/3 m r²).
+/// Returns the normal approach speed, or null when the ball is separating.
+double? applyContactImpulse(
+  Ball ball,
+  Vec2 normal, {
+  required double restitution,
+  required double friction,
+}) {
+  final v = ball.velocity;
+  final vn = v.dot(normal);
+  if (!(vn < 0)) return null;
+  const r = GameConfig.ballRadius;
+  final tangent = Vec2(-normal.y, normal.x);
+  final jn = -(1 + restitution) * vn;
+  // Tangential velocity of the contact point at center - normal * r.
+  final vRel = v.dot(tangent) - ball.spin * r;
+  final limit = friction * jn;
+  final jt = (-0.4 * vRel).clamp(-limit, limit).toDouble();
+  ball.velocity = v + normal * jn + tangent * jt;
+  ball.spin -= 1.5 * jt / r;
+  return -vn;
 }
 
 class Hoop {
@@ -95,6 +151,9 @@ class GameSession {
   ShotAward? lastAward;
   double awardTime = double.negativeInfinity;
 
+  /// Latest resolved contact in the real simulation (never the preview).
+  ContactEvent? lastContact;
+
   void resize(double worldHeight) {
     if (!worldHeight.isFinite ||
         worldHeight <= 0 ||
@@ -148,6 +207,8 @@ class GameSession {
     }
     ball.position = _launchOrigin;
     ball.velocity = _launchVelocity;
+    ball.spin = _launchSpin(ball.velocity);
+    lastContact = null;
     _launchHoop.impactTime = _simulationTime;
     _launchHoop.impactVelocity = ball.velocity;
     _aimStart = null;
@@ -177,12 +238,28 @@ class GameSession {
     while (_accumulator + 1e-12 >= GameConfig.fixedDt) {
       _accumulator = math.max(0, _accumulator - GameConfig.fixedDt);
       _simulationTime += GameConfig.fixedDt;
+      if (_state == GameState.caught ||
+          _state == GameState.idle ||
+          _state == GameState.aiming) {
+        // The ball rests in a net: spin dies out quickly.
+        ball.spin *= math.exp(-GameConfig.netSpinDecay * GameConfig.fixedDt);
+        ball.angle += ball.spin * GameConfig.fixedDt;
+      }
       if (_state == GameState.caught) {
         _settleCatch();
       } else if (_state == GameState.flying) {
         final previous = ball.position;
         final result = _step(ball);
         wallBounces += result.wallBounces;
+        if (result.contact != null) {
+          final contact = result.contact!;
+          lastContact = ContactEvent(
+            time: _simulationTime,
+            normal: contact.normal,
+            speed: contact.speed,
+            kind: contact.kind,
+          );
+        }
         if (result.rimImpact != null) {
           rimTouched = true;
           result.rimHoop!.impactTime = _simulationTime;
@@ -200,7 +277,12 @@ class GameSession {
 
   List<Vec2> previewTrajectory() {
     if (_state != GameState.aiming || _dragLength == 0) return const [];
-    final preview = Ball(position: _launchOrigin, velocity: _launchVelocity);
+    final velocity = _launchVelocity;
+    final preview = Ball(
+      position: _launchOrigin,
+      velocity: velocity,
+      spin: _launchSpin(velocity),
+    );
     final points = <Vec2>[];
     var tick = 0;
     Hoop? enteredHoop;
@@ -249,6 +331,9 @@ class GameSession {
     _seat = _launchOrigin - const Vec2(0, GameConfig.ballSeatDepth);
     ball.position = _seat;
     ball.velocity = const Vec2.zero();
+    ball.angle = 0;
+    ball.spin = 0;
+    lastContact = null;
     _aimStart = null;
     _drag = const Vec2.zero();
     _dragLength = 0;
@@ -433,32 +518,55 @@ class GameSession {
 
   Vec2 get _launchVelocity => _drag * (-GameConfig.vMax / GameConfig.maxDrag);
 
-  ({int wallBounces, Vec2? rimImpact, Hoop? rimHoop}) _step(Ball target) {
-    target.velocity =
-        target.velocity -
-        const Vec2(0, GameConfig.gravity * GameConfig.fixedDt);
+  static double _launchSpin(Vec2 velocity) =>
+      velocity.x == 0 ? 0 : -velocity.x.sign * GameConfig.launchBackspin;
+
+  ({
+    int wallBounces,
+    Vec2? rimImpact,
+    Hoop? rimHoop,
+    ({Vec2 normal, double speed, ContactKind kind})? contact,
+  })
+  _step(Ball target) {
+    const dt = GameConfig.fixedDt;
+    var velocity = target.velocity - const Vec2(0, GameConfig.gravity * dt);
+    velocity =
+        velocity - velocity * (GameConfig.airDrag * velocity.length * dt);
+    target.velocity = velocity;
+    target.spin *= math.exp(-GameConfig.airSpinDecay * dt);
+    target.angle += target.spin * dt;
     final previous = target.position;
-    target.position = target.position + target.velocity * GameConfig.fixedDt;
+    target.position = target.position + target.velocity * dt;
     final left = GameConfig.ballRadius;
     final right = GameConfig.worldWidth - GameConfig.ballRadius;
     var bounces = 0;
+    ({Vec2 normal, double speed, ContactKind kind})? event;
     if (target.position.x < left || target.position.x > right) {
-      final edge = target.position.x < left ? left : right;
+      final atLeft = target.position.x < left;
+      final edge = atLeft ? left : right;
       target.position = Vec2(2 * edge - target.position.x, target.position.y);
-      target.velocity = Vec2(
-        -target.velocity.x * GameConfig.wallRestitution,
-        target.velocity.y,
+      final normal = Vec2(atLeft ? 1 : -1, 0);
+      final speed = applyContactImpulse(
+        target,
+        normal,
+        restitution: GameConfig.wallRestitution,
+        friction: GameConfig.wallFriction,
       );
+      if (speed != null) {
+        event = (normal: normal, speed: speed, kind: ContactKind.wall);
+      }
       bounces = 1;
     }
     ({double time, Vec2 normal, Vec2 position})? contact;
     Hoop? rimHoop;
+    var kind = ContactKind.rim;
     for (final hoop in [_activeHoop, _launchHoop]) {
       var candidate = _undersideContact(hoop, previous, target.position);
       if (candidate != null &&
           (contact == null || candidate.time < contact.time)) {
         contact = candidate;
         rimHoop = hoop;
+        kind = ContactKind.underside;
       }
       for (final side in [-1, 1]) {
         final rim = hoop.position + Vec2(side * GameConfig.hoopOpening / 2, 0);
@@ -467,26 +575,34 @@ class GameSession {
             (contact == null || candidate.time < contact.time)) {
           contact = candidate;
           rimHoop = hoop;
+          kind = ContactKind.rim;
         }
       }
     }
     Vec2? impact;
     if (contact != null) {
       final incoming = target.velocity;
-      final vn = incoming.dot(contact.normal);
-      final tangent = incoming - contact.normal * vn;
-      if (vn < 0) {
-        target.velocity =
-            tangent * GameConfig.rimTangentialDamping -
-            contact.normal * (vn * GameConfig.rimRestitution);
+      final speed = applyContactImpulse(
+        target,
+        contact.normal,
+        restitution: GameConfig.rimRestitution,
+        friction: GameConfig.rimFriction,
+      );
+      if (speed != null) {
+        event = (normal: contact.normal, speed: speed, kind: kind);
       }
       target.position =
           contact.position +
           contact.normal * GameConfig.collisionEpsilon +
-          target.velocity * ((1 - contact.time) * GameConfig.fixedDt);
+          target.velocity * ((1 - contact.time) * dt);
       impact = incoming;
     }
-    return (wallBounces: bounces, rimImpact: impact, rimHoop: rimHoop);
+    return (
+      wallBounces: bounces,
+      rimImpact: impact,
+      rimHoop: rimHoop,
+      contact: event,
+    );
   }
 
   ({double time, Vec2 normal, Vec2 position})? _undersideContact(
