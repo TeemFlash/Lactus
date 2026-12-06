@@ -59,6 +59,9 @@ abstract final class GameConfig {
   static const netSpringFrequency = 18.0;
   static const netSpringDecay = 7.0;
   static const feedbackTime = 1.0;
+
+  /// Release strength from which a launch says WHOOSH!.
+  static const strongLaunch = 0.8;
   static const feedbackSize = 22.0;
   static const ballSeatDepth = 0.5;
   static const netStrands = 5;

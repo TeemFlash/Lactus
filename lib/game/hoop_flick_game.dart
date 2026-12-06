@@ -50,6 +50,11 @@ class HoopFlickGame extends FlameGame {
   final bool debugInput;
   final core = GameSession();
   final changes = ValueNotifier<int>(0);
+
+  /// Fires once per running frame (never while paused); per-frame HUD bits
+  /// such as screen shake and the power meter listen here.
+  Listenable get frames => _frames;
+  final _frames = _FramePulse();
   final pointerEvents = <String>[];
   int? activePointer;
   List<Vec2> _preview = const [];
@@ -272,12 +277,14 @@ class HoopFlickGame extends FlameGame {
       _lastClockSecond = core.simulationTime.floor();
       _lastState = core.state;
       _lastFeedbackVisible = feedbackVisible;
+      _frames.tick();
     }
   }
 
   @override
   void onDispose() {
     changes.dispose();
+    _frames.dispose();
     for (final image in _ballImages.values) {
       image.dispose();
     }
@@ -600,4 +607,8 @@ class HoopFlickGame extends FlameGame {
     );
     canvas.restore();
   }
+}
+
+class _FramePulse extends ChangeNotifier {
+  void tick() => notifyListeners();
 }
