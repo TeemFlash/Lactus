@@ -143,9 +143,20 @@ void main() {
       expect(find.byKey(const Key('challenge-result')), findsNothing);
       await _basket(tester, game);
       expect(find.byKey(const Key('challenge-result')), findsOneWidget);
+      expect(find.bySemanticsLabel('COMPLETED!'), findsOneWidget);
       await _tap(tester, 'challenge-home');
       expect(find.byKey(const Key('menu-home')), findsOneWidget);
       expect(game.paused, isTrue);
+      // The stamp lives for this session only; nothing new is saved.
+      await _tap(tester, 'open-challenges');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('challenge-card-jordan')),
+          matching: find.text('COMPLETED!'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('COMPLETED!'), findsOneWidget);
     },
   );
 
@@ -177,6 +188,7 @@ void main() {
     await tester.pump(); // Build the result scheduled after the previous frame.
     expect(find.byKey(const Key('challenge-result')), findsOneWidget);
     expect(find.textContaining('Time is up'), findsWidgets);
+    expect(find.bySemanticsLabel('TRY AGAIN'), findsOneWidget);
     expect(game.paused, isTrue);
     await _tap(tester, 'challenge-retry');
     expect(game.core.score, 0);

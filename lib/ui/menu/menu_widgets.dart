@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -159,6 +161,86 @@ class ComicHeader extends StatelessWidget {
           child: FittedBox(fit: BoxFit.scaleDown, child: ComicTitle(title)),
         ),
       ),
+    ],
+  );
+}
+
+/// Tilted label box with an ink border, e.g. `ON!`, `90 SEC`, `ISSUE #24`.
+/// Decorative: callers expose the meaning through their own semantics.
+class ComicSticker extends StatelessWidget {
+  const ComicSticker(
+    this.text, {
+    super.key,
+    this.color = ComicColors.yellow,
+    this.foreground = ComicColors.ink,
+    this.size = 16,
+    this.rotation = 0,
+    this.border = 3,
+  });
+
+  final String text;
+  final Color color;
+  final Color foreground;
+  final double size;
+
+  /// Degrees.
+  final double rotation;
+  final double border;
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+    angle: rotation * math.pi / 180,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        border: border > 0
+            ? Border.all(color: ComicColors.ink, width: border)
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: size * 0.4),
+        child: Text(
+          text,
+          maxLines: 1,
+          style: ComicText.display(
+            size,
+            color: foreground,
+          ).copyWith(letterSpacing: 1, height: 1.25),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Header plus a magenta marker note under the title, as on the sub pages.
+class ComicPageHeader extends StatelessWidget {
+  const ComicPageHeader({
+    super.key,
+    required this.title,
+    required this.onBack,
+    this.note,
+    this.noteStyle,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final String? note;
+  final TextStyle? noteStyle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ComicHeader(title: title, onBack: onBack),
+      if (note case final note?)
+        Padding(
+          padding: const EdgeInsets.only(left: 64, top: 6),
+          child: Text(
+            note,
+            style:
+                noteStyle ?? ComicText.marker(15, color: ComicColors.magenta),
+          ),
+        ),
     ],
   );
 }

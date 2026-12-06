@@ -250,11 +250,16 @@ void main() {
     await tap(tester, 'open-backgrounds');
     await tap(tester, 'gallery-background');
     selection.complete(null);
+    // The first pump settles the picker future; the second draws the menu
+    // without its loading state (the comic cards have no ink animation that
+    // would keep frames scheduled).
+    await tester.pump();
     await tester.pump();
     expect(profile.selectedBackground, 'plain');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
     selection.completeError(StateError('Permission denied'));
+    await tester.pump();
     await tester.pump();
     expect(find.textContaining('Could not open this photo'), findsOneWidget);
     expect(profile.selectedBackground, 'plain');

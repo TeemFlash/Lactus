@@ -55,6 +55,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _seenBaskets = 0;
   ChallengeProgress? _challenge;
   bool _challengeResult = false;
+
+  /// Challenge ids beaten since launch. Runtime only; never saved.
+  final _completedChallenges = <String>{};
   GameState _observedState = GameState.idle;
 
   // Per-frame HUD values; they notify only when the value changes.
@@ -164,6 +167,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (!_challengeResult &&
         (_challenge?.completed == true || _challenge?.failed == true)) {
       _challengeResult = true;
+      if (_challenge!.completed) {
+        _completedChallenges.add(_challenge!.definition.id);
+      }
       _game.setMenuPaused(true);
       _recordRound();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -541,6 +547,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     onPage: _open,
                     onChallenge: (id) => _start(challenge: id),
                     importingPhoto: _importingPhoto,
+                    completedChallenges: _completedChallenges,
                   ),
                 if (_challengeResult && _challenge != null)
                   ChallengeResultPanel(
