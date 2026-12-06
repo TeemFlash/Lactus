@@ -432,12 +432,14 @@ class HoopFlickGame extends FlameGame {
         GameConfig.hoopOpening /
         2 *
         (1 + GameConfig.rimPulseAmount * impulse * strength);
-    _rim.color = ComicColors.ink.withValues(alpha: opacity * activation);
+    // Ink vanishes on the night sky (about 1.2:1), so line art turns paper.
+    final line = darkBackground ? ComicColors.paper : ComicColors.ink;
+    _rim.color = line.withValues(alpha: opacity * activation);
     _rimInner.color = Color(
       foreground ? GameConfig.rimColor : GameConfig.rimBackColor,
     ).withValues(alpha: opacity * activation);
-    _net.color = ComicColors.ink.withValues(alpha: opacity);
-    _dash.color = ComicColors.ink.withValues(alpha: opacity * (1 - activation));
+    _net.color = line.withValues(alpha: opacity);
+    _dash.color = line.withValues(alpha: opacity * (1 - activation));
     canvas.save();
     canvas.translate(hoop.position.x + offset.x, hoop.position.y + offset.y);
     canvas.rotate(tilt);
@@ -591,8 +593,7 @@ class HoopFlickGame extends FlameGame {
       final motion = stretchFor(ball.velocity);
       _deform(canvas, motion.angle, motion.stretch);
     }
-    canvas.scale(1, -1);
-    canvas.rotate(ball.angle);
+    orientBallSprite(canvas, ball.angle);
     // A missed ball loses its colour while it drops out of view.
     final fading =
         (state == GameState.flying || state == GameState.gameOver) &&
@@ -607,6 +608,18 @@ class HoopFlickGame extends FlameGame {
     );
     canvas.restore();
   }
+}
+
+/// Turns the y-up world canvas into an upright sprite space rotated by the
+/// ball's [angle] (counter-clockwise positive in the world, like the core).
+///
+/// The flip makes the sprite upright, so the net map is a plain screen-space
+/// (y-down) rotation, where a positive `rotate` turns clockwise; the angle is
+/// negated so a counter-clockwise world spin also turns counter-clockwise on
+/// screen (release backspin rolls backwards).
+void orientBallSprite(Canvas canvas, double angle) {
+  canvas.scale(1, -1);
+  canvas.rotate(-angle);
 }
 
 class _FramePulse extends ChangeNotifier {
