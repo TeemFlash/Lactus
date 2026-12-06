@@ -4,7 +4,10 @@ import 'package:flutter/rendering.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/data/challenges.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
+import 'package:hoop_flick/ui/menu/menu_widgets.dart';
+import 'package:hoop_flick/ui/comic/comic_switch.dart';
 import 'package:hoop_flick/ui/game_menu.dart';
+import 'package:hoop_flick/ui/theme/comic_theme.dart';
 
 Widget _menu({
   required PlayerProfile profile,
@@ -15,6 +18,7 @@ Widget _menu({
   ValueChanged<String>? onChallenge,
   VoidCallback? onPlay,
   VoidCallback? onResume,
+  VoidCallback? onHome,
   VoidCallback? onPickPhoto,
 }) => MaterialApp(
   home: Scaffold(
@@ -28,7 +32,7 @@ Widget _menu({
           score: score,
           onPlay: onPlay ?? () {},
           onResume: onResume ?? () {},
-          onHome: () {},
+          onHome: onHome ?? () {},
           onBack: () {},
           onPickPhoto: onPickPhoto ?? () {},
           onPage: onPage ?? (_) {},
@@ -71,16 +75,26 @@ void main() {
     expect(find.byKey(const Key('start-game')), findsNothing);
     await tester.tapAt(const Offset(20, 160));
     expect(started, isTrue);
-    expect(find.text('LACTUS'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('LACTUS'), findsOneWidget);
+    expect(find.text('HOOP-VERSE 07'), findsOneWidget);
+    expect(find.text('tap anywhere to play'), findsOneWidget);
+    expect(find.text('BEST'), findsOneWidget);
     expect(find.text('HOOP'), findsNothing);
     expect(find.textContaining('Pull.'), findsNothing);
     final backgroundButton = find.byKey(const Key('open-backgrounds'));
-    final coloredTile = tester.widget<Material>(
-      find
-          .ancestor(of: backgroundButton, matching: find.byType(Material))
-          .first,
+    final backgroundPanel = tester.widget<ComicMenuButton>(backgroundButton);
+    expect(backgroundPanel.color, ComicColors.yellow);
+    expect(backgroundPanel.secondShadow, ComicColors.cyan);
+    expect(
+      tester.widget<ComicMenuButton>(find.byKey(const Key('open-balls'))).color,
+      ComicColors.blue,
     );
-    expect(coloredTile.color, const Color(0xFF12AFEC));
+    expect(
+      tester
+          .widget<ComicMenuButton>(find.byKey(const Key('open-challenges')))
+          .color,
+      ComicColors.red,
+    );
     expect(
       find.descendant(
         of: backgroundButton,
@@ -125,15 +139,24 @@ void main() {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
     var resumed = false;
+    var wentHome = false;
+    final opened = <MenuPage>[];
     await tester.pumpWidget(
       _menu(
         profile: profile,
         page: MenuPage.pause,
         score: 27,
         onResume: () => resumed = true,
+        onHome: () => wentHome = true,
+        onPage: opened.add,
       ),
     );
-    expect(find.text('SCORE  27'), findsOneWidget);
+    expect(find.text('SCORE 27'), findsOneWidget);
+    expect(find.byKey(const Key('pause-score')), findsOneWidget);
+    expect(find.text('the multiverse can wait…'), findsOneWidget);
+    for (final label in ['RESUME', 'MY BALL', 'SCORES', 'MAIN MENU']) {
+      expect(find.text(label), findsOneWidget);
+    }
     for (final key in [
       'open-settings',
       'go-home',
@@ -147,6 +170,14 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('resume-game')));
     await tester.tap(find.byKey(const Key('resume-game')));
     expect(resumed, isTrue);
+    for (final key in ['open-balls', 'open-records', 'open-settings']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+    }
+    expect(opened, [MenuPage.balls, MenuPage.records, MenuPage.settings]);
+    await tester.ensureVisible(find.byKey(const Key('go-home')));
+    await tester.tap(find.byKey(const Key('go-home')));
+    expect(wentHome, isTrue);
   });
 
   testWidgets('ball selection and settings update the profile', (tester) async {
@@ -167,18 +198,21 @@ void main() {
     expect(profile.soundEnabled, isFalse);
     expect(profile.vibrationEnabled, isFalse);
     expect(
-      tester
-          .widget<SwitchListTile>(find.byKey(const Key('sound-switch')))
-          .value,
+      tester.widget<ComicSwitch>(find.byKey(const Key('sound-switch'))).value,
       isFalse,
     );
     expect(
       tester
-          .widget<SwitchListTile>(find.byKey(const Key('vibration-switch')))
+          .widget<ComicSwitch>(find.byKey(const Key('vibration-switch')))
           .value,
       isFalse,
     );
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(ComicSwitch), findsNWidgets(3));
+    expect(find.text('OFF'), findsNWidgets(3));
+    await tester.tap(find.byKey(const Key('sound-switch')));
+    await tester.pump();
+    expect(profile.soundEnabled, isTrue);
+    expect(find.text('ON'), findsOneWidget);
     expect(find.textContaining('Short feedback'), findsNothing);
     expect(find.textContaining('sound different'), findsNothing);
   });
@@ -218,7 +252,24 @@ void main() {
     addTearDown(profile.dispose);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
     expect(find.byKey(const Key('language-selector')), findsNothing);
-    expect(find.text('Calm effects'), findsOneWidget);
+    expect(find.text('CALM EFFECTS'), findsOneWidget);
+    expect(find.text('Softer glitch and no screen flashes'), findsOneWidget);
+    expect(find.byKey(const Key('photo-credits')), findsOneWidget);
+    expect(find.text('LACTUS v2.0'), findsOneWidget);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('calm-switch'))),
+      matchesSemantics(
+        label: 'Calm effects',
+        hasToggledState: true,
+        isToggled: false,
+        hasTapAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+    );
+    handle.dispose();
     expect(profile.calmEffects, isFalse);
     await tester.tap(find.byKey(const Key('calm-switch')));
     await tester.pumpAndSettle();
@@ -228,13 +279,25 @@ void main() {
     expect(profile.calmEffects, isFalse);
   });
 
+  for (final page in [MenuPage.home, MenuPage.pause, MenuPage.settings]) {
+    testWidgets('${page.name} meets tap target guidelines', (tester) async {
+      final handle = tester.ensureSemantics();
+      final profile = PlayerProfile();
+      addTearDown(profile.dispose);
+      await tester.pumpWidget(_menu(profile: profile, page: page, score: 7));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
+    });
+  }
+
   testWidgets('menu pages show English text', (tester) async {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Sound'), findsOneWidget);
-    expect(find.text('Vibration'), findsOneWidget);
+    expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('SOUND'), findsOneWidget);
+    expect(find.text('VIBRATION'), findsOneWidget);
     await tester.pumpWidget(_menu(profile: profile));
     expect(find.text('BALL'), findsOneWidget);
     expect(find.text('CHALLENGES'), findsOneWidget);
@@ -251,8 +314,8 @@ void main() {
     await tester.pumpWidget(
       _menu(profile: profile, page: MenuPage.pause, score: 27),
     );
-    expect(find.text('SCORE  27'), findsOneWidget);
-    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('SCORE 27'), findsOneWidget);
+    expect(find.bySemanticsLabel('PAUSED'), findsOneWidget);
     expect(find.text('RESUME'), findsOneWidget);
   });
 
