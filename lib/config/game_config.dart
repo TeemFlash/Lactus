@@ -11,7 +11,12 @@ abstract final class GameConfig {
   static const minDrag = 0.25;
   static const wallRestitution = 0.85;
   static const rimRestitution = 0.55;
-  static const rimTangentialDamping = 0.98;
+  static const rimFriction = 0.35;
+  static const wallFriction = 0.25;
+  static const launchBackspin = 8.0; // rad/s, against horizontal travel.
+  static const airDrag = 0.0015; // Quadratic, per unit speed per second.
+  static const airSpinDecay = 0.3; // 1/s in flight.
+  static const netSpinDecay = 8.0; // 1/s while held in a net.
   static const collisionEpsilon = 1e-9;
   static const fixedDt = 1 / 120;
   static const previewDots = 9;
@@ -60,7 +65,6 @@ abstract final class GameConfig {
   static const rimEllipseHeight = 0.42;
   static const rimStroke = 0.18;
   static const netStroke = 0.045;
-  static const ballSpin = 1.2;
   static const ballSpriteInset = 0.035;
   static const backgroundColor = 0xFFE8E8E8;
   static const rimColor = 0xFFD9502D;

@@ -36,7 +36,6 @@ class HoopFlickGame extends FlameGame {
 
   void restart() {
     core.reset();
-    _ballRotation = 0;
     activePointer = null;
     _preview = const [];
     changes.value++;
@@ -52,7 +51,6 @@ class HoopFlickGame extends FlameGame {
   bool _lastFeedbackVisible = false;
   final _ballImages = <String, Image>{};
   final _ballSources = <String, Rect>{};
-  double _ballRotation = 0;
 
   bool get feedbackVisible =>
       core.lastAward != null &&
@@ -105,7 +103,6 @@ class HoopFlickGame extends FlameGame {
       if (core.state == GameState.gameOver) {
         final previousCamera = core.cameraBottom;
         core.reset();
-        _ballRotation = 0;
         // The Listener converted this point before resetting the camera.
         position = Vec2(position.x, position.y - previousCamera);
       }
@@ -181,9 +178,6 @@ class HoopFlickGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     core.update(dt);
-    if (core.state == GameState.flying) {
-      _ballRotation += core.ball.velocity.x * GameConfig.ballSpin * dt;
-    }
     // Flame calls update(0) during layout; notify the HUD on a frame tick.
     if (dt > 0) {
       if (debugInput ||
@@ -422,7 +416,7 @@ class HoopFlickGame extends FlameGame {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.scale(1, -1);
-    canvas.rotate(_ballRotation);
+    canvas.rotate(core.ball.angle);
     canvas.drawImageRect(
       ballImage,
       source,
