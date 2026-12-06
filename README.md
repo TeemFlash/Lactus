@@ -32,7 +32,7 @@ The ball rests in the net. Pull back, use the dotted arc to judge your shot, and
 
 Version 2.0 redraws the game as a comic book from a basketball multiverse. The home screen carries the universe tag HOOP-VERSE 07, and menus, panels and the HUD use bold ink outlines, halftone shading and comic lettering. The game is English only.
 
-Fonts are bundled with the app (Bangers, Permanent Marker, Press Start 2P and Rubik, all under the SIL Open Font License), so no network is needed. See [LICENSES.md](LICENSES.md).
+Fonts are bundled with the app (Bangers, Press Start 2P and Rubik under the SIL Open Font License 1.1, Permanent Marker under the Apache License 2.0), so no network is needed. See [LICENSES.md](LICENSES.md).
 
 **Calm effects** in Settings tones down the glitch and screen effects for players who prefer a quieter screen.
 
@@ -156,7 +156,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks pass for v2.0: no analyzer issues and **188 tests passed**.
+Both checks pass for v2.0: no analyzer issues and **197 tests passed**.
 
 ### Build for Android
 
@@ -180,7 +180,7 @@ The diagnostic overlay is off in normal builds.
 
 | Platform | Verified |
 | --- | --- |
-| Android | Release APK built; v1 was checked on an API 34 emulator and a Galaxy S23 |
+| Android | v2.0 release APK built, but v2.0 has not yet been verified on a device; v1 was checked on an API 34 emulator and a Galaxy S23 |
 | iOS | Project and icons prepared; build and launch have not been verified |
 
 Continuous hoop movement, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.

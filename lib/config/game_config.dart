@@ -73,7 +73,6 @@ abstract final class GameConfig {
   static const rimColor = 0xFFE8322A; // ComicColors.red.
   static const rimBackColor = 0xFFE8322A; // ComicColors.red; ink depth only.
   static const textColor = 0xFF757575;
-  static const scoreColor = 0x26000000;
   static const hudPadding = 24.0;
   static const labelSize = 12.0;
   static const scoreSize = 112.0;

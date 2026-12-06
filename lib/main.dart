@@ -55,26 +55,24 @@ class _HoopFlickAppState extends State<HoopFlickApp> {
     super.dispose();
   }
 
+  // The screen listens to the profile itself; the app shell never changes.
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _profile,
-    builder: (context, child) => MaterialApp(
-      title: 'Lactus',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        fontFamily: ComicFonts.body,
-        colorScheme: ColorScheme.fromSeed(seedColor: ComicColors.red),
-        scaffoldBackgroundColor: const Color(GameConfig.backgroundColor),
-        textTheme: ThemeData.light().textTheme.apply(
-          bodyColor: const Color(GameConfig.textColor),
-          displayColor: const Color(GameConfig.textColor),
-        ),
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Lactus',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      fontFamily: ComicFonts.body,
+      colorScheme: ColorScheme.fromSeed(seedColor: ComicColors.red),
+      scaffoldBackgroundColor: ComicColors.paper,
+      textTheme: ThemeData.light().textTheme.apply(
+        bodyColor: const Color(GameConfig.textColor),
+        displayColor: const Color(GameConfig.textColor),
       ),
-      home: GameScreen(
-        debugInput: widget.debugInput,
-        profile: _profile,
-        startupMessage: widget.startupMessage,
-      ),
+    ),
+    home: GameScreen(
+      debugInput: widget.debugInput,
+      profile: _profile,
+      startupMessage: widget.startupMessage,
     ),
   );
 }
