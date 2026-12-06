@@ -29,11 +29,6 @@ class BackgroundStyle {
 
 const backgroundStyles = <BackgroundStyle>[
   BackgroundStyle('plain', 'Comic paper', null, 0xFFE8E8E8),
+  BackgroundStyle('night', 'Night city', null, 0xFF1B1F4A),
   BackgroundStyle('court', 'Court', 'assets/backgrounds/court.png', 0xFFE8E8E8),
-  BackgroundStyle(
-    'night',
-    'Night city',
-    'assets/backgrounds/court.png',
-    0xFF202936,
-  ),
 ];

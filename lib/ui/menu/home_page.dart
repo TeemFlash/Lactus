@@ -8,6 +8,7 @@ import '../comic/burst.dart';
 import '../comic/comic_panel.dart';
 import '../comic/halftone.dart';
 import '../comic/misprint_text.dart';
+import '../comic/skyline.dart';
 import '../comic/torn_paper.dart';
 import '../theme/comic_theme.dart';
 import 'menu_widgets.dart';
@@ -566,43 +567,15 @@ class _SkylinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    // Mockup drawn on a 390×230 board; stretch to fit.
-    canvas.scale(size.width / 390, size.height / 230);
-    final city = Path()
-      ..moveTo(0, 230)
-      ..lineTo(0, 140)
-      ..lineTo(34, 140)
-      ..lineTo(34, 96)
-      ..lineTo(64, 96)
-      ..lineTo(64, 166)
-      ..lineTo(98, 166)
-      ..lineTo(98, 60)
-      ..lineTo(142, 60)
-      ..lineTo(142, 160)
-      ..lineTo(168, 160)
-      ..lineTo(168, 104)
-      ..lineTo(208, 104)
-      ..lineTo(208, 230)
-      ..lineTo(236, 230)
-      ..lineTo(236, 80)
-      ..lineTo(288, 80)
-      ..lineTo(288, 150)
-      ..lineTo(322, 150)
-      ..lineTo(322, 106)
-      ..lineTo(370, 106)
-      ..lineTo(370, 230)
-      ..close();
-    canvas.drawPath(city, Paint()..color = const Color(0xE61B1F4A));
+    canvas.drawPath(
+      skylinePath(size),
+      Paint()..color = const Color(0xE61B1F4A),
+    );
     final windows = Paint()..color = ComicColors.yellow;
-    for (final (x, y) in const [
-      (44.0, 120.0),
-      (112.0, 88.0),
-      (112.0, 108.0),
-      (258.0, 104.0),
-      (290.0, 130.0),
-      (338.0, 150.0),
-    ]) {
-      canvas.drawRect(Rect.fromLTWH(x, y, 6, 6), windows);
+    final sx = size.width / 390;
+    final sy = size.height / 230;
+    for (final (x, y) in skylineWindows) {
+      canvas.drawRect(Rect.fromLTWH(x * sx, y * sy, 6 * sx, 6 * sy), windows);
     }
   }
 

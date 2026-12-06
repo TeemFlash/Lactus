@@ -17,6 +17,7 @@ class ComicPanel extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.onTap,
     this.semanticLabel,
+    this.selected,
   });
 
   final Widget child;
@@ -31,6 +32,9 @@ class ComicPanel extends StatefulWidget {
   final EdgeInsets padding;
   final VoidCallback? onTap;
   final String? semanticLabel;
+
+  /// Reported to semantics for choice panels; null for plain buttons.
+  final bool? selected;
 
   @override
   State<ComicPanel> createState() => _ComicPanelState();
@@ -74,6 +78,7 @@ class _ComicPanelState extends State<ComicPanel> {
       );
       panel = Semantics(
         button: true,
+        selected: widget.selected,
         label: widget.semanticLabel,
         excludeSemantics: widget.semanticLabel != null,
         onTap: widget.onTap,
