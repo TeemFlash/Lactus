@@ -238,23 +238,19 @@ void main() {
       final y =
           (game.size.y - (core.ball.position.y - core.cameraBottom) * scale)
               .floor();
-      var rightEdge = 0;
+      // Only opaque ink past the ball's own edge pixel can belong to the net
+      // (the sprite's outline is at or inside that edge).
+      final ballEdge = ((core.ball.position.x + GameConfig.ballRadius) * scale)
+          .ceil();
+      var netPixels = 0;
       for (
-        var x = (hoop.x * scale).floor();
+        var x = ballEdge;
         x < math.min(width, ((hoop.x + 2) * scale).ceil());
         x++
       ) {
-        final index = (y * width + x) * 4;
-        if (_isInk(pixels, index)) {
-          rightEdge = x;
-        }
+        if (_isInk(pixels, (y * width + x) * 4)) netPixels++;
       }
-      expect(
-        rightEdge,
-        greaterThanOrEqualTo(
-          ((core.ball.position.x + GameConfig.ballRadius) * scale).floor(),
-        ),
-      );
+      expect(netPixels, greaterThan(0));
       image.dispose();
       picture.dispose();
     });

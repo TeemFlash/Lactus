@@ -40,6 +40,8 @@ class HoopFlickGame extends FlameGame {
     core.reset();
     hitStopRemaining = 0;
     _shakeRemaining = 0;
+    _seenAwardTime = core.awardTime;
+    _seenContact = core.lastContact;
     activePointer = null;
     _preview = const [];
     changes.value++;
@@ -100,7 +102,18 @@ class HoopFlickGame extends FlameGame {
     ..strokeWidth = GameConfig.netStroke
     ..strokeCap = StrokeCap.round;
   final _ballPaint = Paint()..filterQuality = FilterQuality.medium;
-  final _ghostPaint = Paint()..filterQuality = FilterQuality.low;
+  // Odd ghosts are magenta, even ones cyan; filters are built once.
+  final _ghostPaints = [
+    for (final color in const [ComicColors.magenta, ComicColors.cyan])
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..colorFilter = ColorFilter.mode(
+          color.withValues(alpha: GameConfig.ghostTrailOpacity),
+          BlendMode.srcIn,
+        ),
+  ];
+  Path? _dashPath;
+  Rect? _dashBounds;
   final _dot = Paint();
 
   static const _grayscale = ColorFilter.matrix(<double>[
@@ -496,12 +509,19 @@ class HoopFlickGame extends FlameGame {
   }
 
   void _drawDashedEllipse(Canvas canvas, Rect bounds) {
-    const dash = GameConfig.dashLength;
-    for (final metric in (Path()..addOval(bounds)).computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 2 * dash) {
-        canvas.drawPath(metric.extractPath(d, d + dash), _dash);
+    // The geometry only changes while the rim pulses; rebuild on change.
+    if (_dashPath == null || _dashBounds != bounds) {
+      const dash = GameConfig.dashLength;
+      final path = Path();
+      for (final metric in (Path()..addOval(bounds)).computeMetrics()) {
+        for (var d = 0.0; d < metric.length; d += 2 * dash) {
+          path.addPath(metric.extractPath(d, d + dash), Offset.zero);
+        }
       }
+      _dashPath = path;
+      _dashBounds = bounds;
     }
+    canvas.drawPath(_dashPath!, _dash);
   }
 
   /// Magenta/cyan copies trailing the flying ball, one frame apart.
@@ -512,9 +532,6 @@ class HoopFlickGame extends FlameGame {
     final velocity = core.ball.velocity;
     for (var k = GameConfig.ghostCount; k >= 1; k--) {
       final ghost = position - velocity * (k / 60);
-      final tint = (k.isOdd ? ComicColors.magenta : ComicColors.cyan)
-          .withValues(alpha: GameConfig.ghostTrailOpacity);
-      _ghostPaint.colorFilter = ColorFilter.mode(tint, BlendMode.srcIn);
       canvas.drawImageRect(
         ballImage,
         source,
@@ -522,7 +539,7 @@ class HoopFlickGame extends FlameGame {
           center: Offset(ghost.x, ghost.y),
           radius: GameConfig.ballRadius,
         ),
-        _ghostPaint,
+        _ghostPaints[k.isOdd ? 0 : 1],
       );
     }
   }
@@ -569,10 +586,10 @@ class HoopFlickGame extends FlameGame {
     }
     canvas.scale(1, -1);
     canvas.rotate(ball.angle);
-    // A missed ball loses its colour as it drops out of view.
+    // A missed ball loses its colour while it drops out of view.
     final fading =
         (state == GameState.flying || state == GameState.gameOver) &&
-        ball.position.y < core.cameraBottom &&
+        ball.position.y < core.cameraBottom + r &&
         ball.velocity.y < 0;
     _ballPaint.colorFilter = fading ? _grayscale : null;
     canvas.drawImageRect(
