@@ -7,7 +7,6 @@
     <img src="https://img.shields.io/badge/Flutter-3.50.1-12AFEC?style=flat-square" alt="Flutter 3.50.1">
     <img src="https://img.shields.io/badge/Flame-1.38.2-FF8C00?style=flat-square" alt="Flame 1.38.2">
     <img src="https://img.shields.io/badge/Offline-Ready-606060?style=flat-square" alt="Works offline">
-    <img src="https://img.shields.io/badge/Language-RU%20%2F%20EN-606060?style=flat-square" alt="Russian and English">
   </p>
   <p>
     <a href="#how-to-play">How to play</a> ·
@@ -19,6 +18,8 @@
 
 The ball rests in the net. Pull back, use the dotted arc to judge your shot, and release. Reach the next hoop with a direct shot or a bounce off the wall. Clean baskets keep your streak alive and earn more points with every shot.
 
+> The screenshots below show the look before v2.0. New screenshots of the comic multiverse look will be added later.
+
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/home.png" width="230" alt="Lactus main menu with its logo, ball, and customization buttons"><br><b>01 / Step onto the court</b></td>
@@ -26,6 +27,16 @@ The ball rests in the net. Pull back, use the dotted arc to judge your shot, and
     <td align="center"><img src="docs/screenshots/challenges.png" width="230" alt="Kobe Bryant and Stephen Curry challenge cards with portraits"><br><b>03 / Accept the challenge</b></td>
   </tr>
 </table>
+
+## The comic multiverse look (v2.0)
+
+Version 2.0 redraws the game as a comic book from a basketball multiverse. The home screen carries the universe tag HOOP-VERSE 07, and menus, panels and the HUD use bold ink outlines, halftone shading and comic lettering. The game is English only.
+
+Fonts are bundled with the app (Bangers, Permanent Marker, Press Start 2P and Rubik, all under the SIL Open Font License), so no network is needed. See [LICENSES.md](LICENSES.md).
+
+**Calm effects** in Settings tones down the glitch and screen effects for players who prefer a quieter screen.
+
+**Physics upgrade.** The ball now has spin. A shot leaves your hand with backspin, and the ball turns in the air. Quadratic air drag slows fast shots. At the rim and the walls, contact applies a restitution impulse plus Coulomb friction, which trades sliding for spin, so bounces look and behave more like a real ball. Details are in [lib/game_core/README.md](lib/game_core/README.md).
 
 ## How to play
 
@@ -84,11 +95,11 @@ Choose a light background, an indoor court, or its evening variant. You can also
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Ball catalog: Classic, Graffiti, Galaxy, Lava, Ice, and Chrome"><br><b>Your shot, your style</b></td>
-    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Lactus settings: sound, vibration, and Russian or English language selection"><br><b>Your settings</b></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Lactus settings screen (pre-2.0 look)"><br><b>Your settings</b></td>
   </tr>
 </table>
 
-Switch between Russian and English instantly, including from the pause menu, without losing the current shot or score. Sound and vibration have separate controls. A clean swish and a basket with rim contact use different sounds.
+Sound, vibration and Calm effects have separate controls. A clean swish and a basket with rim contact use different sounds.
 
 ## No connection needed
 
@@ -101,7 +112,7 @@ The game works offline. There is no registration, advertising, in-app purchasing
 | Dart / `game_core` | Physics, states, collisions, hoop generation, and scoring without Flutter or Flame dependencies |
 | Flame / `game` | Rendering, net animation, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
-| `data` | Player profile, ball catalog, languages, and challenge rules |
+| `data` | Player profile, ball catalog, and challenge rules |
 | `config` | Numeric parameters for physics and visuals |
 
 Physics runs at a fixed step of **1/120 second**. The shot preview uses the same collision calculations as the actual flight. This is the simulation step, not a promise of 120 FPS on every device.
@@ -145,7 +156,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **132 tests passed**. Coverage includes physics and bounces, entry into a hoop from above, scoring, launch gestures, persistence, challenge rules, and language changes without resetting the round.
+Both checks pass for v2.0: no analyzer issues and **188 tests passed**.
 
 ### Build for Android
 
@@ -169,7 +180,7 @@ The diagnostic overlay is off in normal builds.
 
 | Platform | Verified |
 | --- | --- |
-| Android | Release APK, interface, and shots on an API 34 emulator; the build was installed on a Galaxy S23 |
+| Android | Release APK built; v1 was checked on an API 34 emulator and a Galaxy S23 |
 | iOS | Project and icons prepared; build and launch have not been verified |
 
 Continuous hoop movement, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
