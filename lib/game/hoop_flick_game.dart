@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
+import '../ui/theme/comic_theme.dart';
+import 'ball_motion.dart';
 
 class HoopFlickGame extends FlameGame {
   HoopFlickGame({
@@ -36,6 +38,8 @@ class HoopFlickGame extends FlameGame {
 
   void restart() {
     core.reset();
+    hitStopRemaining = 0;
+    _shakeRemaining = 0;
     activePointer = null;
     _preview = const [];
     changes.value++;
@@ -52,22 +56,59 @@ class HoopFlickGame extends FlameGame {
   final _ballImages = <String, Image>{};
   final _ballSources = <String, Rect>{};
 
+  /// Seconds left in the catch freeze; the simulation clock is paused.
+  double hitStopRemaining = 0;
+
+  /// Set by the screen: removes screen shake (hit-stop stays).
+  bool calmEffects = false;
+
+  double _shakeRemaining = 0;
+  double _seenAwardTime = double.negativeInfinity;
+  ContactEvent? _seenContact;
+
+  /// Screen-shake offset in logical pixels; the screen applies it.
+  Offset get shakeOffset {
+    if (calmEffects || _shakeRemaining <= 0) return Offset.zero;
+    final decay = _shakeRemaining / GameConfig.shakeTime;
+    final phase = _shakeRemaining * 90;
+    return Offset(math.sin(phase), math.cos(phase * 1.3)) *
+        (GameConfig.shakeAmplitude * decay);
+  }
+
   bool get feedbackVisible =>
       core.lastAward != null &&
       core.simulationTime - core.awardTime < GameConfig.feedbackTime;
 
   final _rim = Paint()
-    ..color = const Color(GameConfig.rimColor)
+    ..color = ComicColors.ink
     ..style = PaintingStyle.stroke
     ..strokeWidth = GameConfig.rimStroke
     ..strokeCap = StrokeCap.round;
+  final _rimInner = Paint()
+    ..color = const Color(GameConfig.rimColor)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = GameConfig.inkRimInnerStroke
+    ..strokeCap = StrokeCap.round;
+  final _dash = Paint()
+    ..color = ComicColors.ink
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = GameConfig.netStroke * 1.5
+    ..strokeCap = StrokeCap.round;
   final _net = Paint()
-    ..color = const Color(GameConfig.netColor)
+    ..color = ComicColors.ink
     ..style = PaintingStyle.stroke
     ..strokeWidth = GameConfig.netStroke
     ..strokeCap = StrokeCap.round;
   final _ballPaint = Paint()..filterQuality = FilterQuality.medium;
+  final _ghostPaint = Paint()..filterQuality = FilterQuality.low;
   final _dot = Paint();
+
+  static const _grayscale = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
 
   double get worldHeight =>
       hasLayout && size.x > 0 ? GameConfig.worldWidth * size.y / size.x : 0;
@@ -177,7 +218,36 @@ class HoopFlickGame extends FlameGame {
   @override
   void update(double dt) {
     super.update(dt);
-    core.update(dt);
+    if (_shakeRemaining > 0) {
+      _shakeRemaining = math.max(0, _shakeRemaining - dt);
+    }
+    // Hit-stop pauses the simulation clock; the core itself is untouched.
+    var step = dt;
+    if (hitStopRemaining > 0) {
+      if (dt >= hitStopRemaining) {
+        step = dt - hitStopRemaining;
+        hitStopRemaining = 0;
+      } else {
+        hitStopRemaining -= dt;
+        step = 0;
+      }
+    }
+    if (step > 0 || hitStopRemaining == 0) core.update(step);
+    if (core.awardTime != _seenAwardTime) {
+      _seenAwardTime = core.awardTime;
+      if (core.lastAward != null && core.awardTime.isFinite) {
+        hitStopRemaining = GameConfig.hitStopTime;
+      }
+    }
+    final contact = core.lastContact;
+    if (!identical(contact, _seenContact)) {
+      _seenContact = contact;
+      if (contact != null &&
+          contact.speed > GameConfig.shakeMinSpeed &&
+          !calmEffects) {
+        _shakeRemaining = GameConfig.shakeTime;
+      }
+    }
     // Flame calls update(0) during layout; notify the HUD on a frame tick.
     if (dt > 0) {
       if (debugInput ||
@@ -220,21 +290,36 @@ class HoopFlickGame extends FlameGame {
     canvas.translate(0, size.y);
     canvas.scale(unitsToPixels, -unitsToPixels);
     canvas.translate(0, -core.cameraBottom);
-    for (var i = 0; i < _preview.length; i++) {
-      final fade = 1 - i / GameConfig.previewDots;
-      _dot.color = Color(darkBackground ? 0xFFFFFFFF : GameConfig.textColor)
-          .withValues(alpha: GameConfig.previewOpacity * fade);
-      canvas.drawCircle(
-        Offset(_preview[i].x, _preview[i].y),
-        GameConfig.previewDotRadius * fade,
-        _dot,
-      );
-    }
+    _drawAimDots(canvas);
     _drawHoops(canvas, pull, foreground: false);
     final position = core.ball.position + pull;
+    if (core.state == GameState.flying) _drawGhosts(canvas, position);
     _drawBall(canvas, Offset(position.x, position.y));
     _drawHoops(canvas, pull, foreground: true);
     canvas.restore();
+  }
+
+  /// Misprinted dots: red and blue plates slightly off register, ink on top.
+  void _drawAimDots(Canvas canvas) {
+    const plates = [
+      (ComicColors.red, -GameConfig.aimDotOffset),
+      (ComicColors.blue, GameConfig.aimDotOffset),
+      (null, 0.0),
+    ];
+    final top = darkBackground ? ComicColors.paper : ComicColors.ink;
+    for (final (color, shift) in plates) {
+      for (var i = 0; i < _preview.length; i++) {
+        final fade = 1 - i / GameConfig.previewDots;
+        _dot.color = (color ?? top).withValues(
+          alpha: GameConfig.previewOpacity * fade,
+        );
+        canvas.drawCircle(
+          Offset(_preview[i].x + shift, _preview[i].y),
+          GameConfig.previewDotRadius * fade,
+          _dot,
+        );
+      }
+    }
   }
 
   void _drawHoops(Canvas canvas, Vec2 pull, {required bool foreground}) {
@@ -327,16 +412,12 @@ class HoopFlickGame extends FlameGame {
         GameConfig.hoopOpening /
         2 *
         (1 + GameConfig.rimPulseAmount * impulse * strength);
-    _rim.color = Color.lerp(
-      const Color(GameConfig.ghostColor),
-      Color(foreground ? GameConfig.rimColor : GameConfig.rimBackColor),
-      activation,
-    )!.withValues(alpha: opacity);
-    _net.color = Color.lerp(
-      const Color(GameConfig.ghostColor),
-      const Color(GameConfig.netColor),
-      activation,
-    )!.withValues(alpha: opacity);
+    _rim.color = ComicColors.ink.withValues(alpha: opacity * activation);
+    _rimInner.color = Color(
+      foreground ? GameConfig.rimColor : GameConfig.rimBackColor,
+    ).withValues(alpha: opacity * activation);
+    _net.color = ComicColors.ink.withValues(alpha: opacity);
+    _dash.color = ComicColors.ink.withValues(alpha: opacity * (1 - activation));
     canvas.save();
     canvas.translate(hoop.position.x + offset.x, hoop.position.y + offset.y);
     canvas.rotate(tilt);
@@ -404,8 +485,54 @@ class HoopFlickGame extends FlameGame {
       canvas.drawPath(outline, _net);
     }
     // Y points up: the upper/back semicircle is behind the ball.
-    canvas.drawArc(rimBounds, foreground ? math.pi : 0, math.pi, false, _rim);
+    if (activation > 0) {
+      final start = foreground ? math.pi : 0.0;
+      canvas.drawArc(rimBounds, start, math.pi, false, _rim);
+      canvas.drawArc(rimBounds, start, math.pi, false, _rimInner);
+    }
+    // A hoop that is not in play yet is only pencilled in.
+    if (activation < 1 && !foreground) _drawDashedEllipse(canvas, rimBounds);
     canvas.restore();
+  }
+
+  void _drawDashedEllipse(Canvas canvas, Rect bounds) {
+    const dash = GameConfig.dashLength;
+    for (final metric in (Path()..addOval(bounds)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 2 * dash) {
+        canvas.drawPath(metric.extractPath(d, d + dash), _dash);
+      }
+    }
+  }
+
+  /// Magenta/cyan copies trailing the flying ball, one frame apart.
+  void _drawGhosts(Canvas canvas, Vec2 position) {
+    final ballImage = _ballImages[selectedBallId] ?? _ballImages['classic'];
+    final source = _ballSources[selectedBallId] ?? _ballSources['classic'];
+    if (ballImage == null || source == null) return;
+    final velocity = core.ball.velocity;
+    for (var k = GameConfig.ghostCount; k >= 1; k--) {
+      final ghost = position - velocity * (k / 60);
+      final tint = (k.isOdd ? ComicColors.magenta : ComicColors.cyan)
+          .withValues(alpha: GameConfig.ghostTrailOpacity);
+      _ghostPaint.colorFilter = ColorFilter.mode(tint, BlendMode.srcIn);
+      canvas.drawImageRect(
+        ballImage,
+        source,
+        Rect.fromCircle(
+          center: Offset(ghost.x, ghost.y),
+          radius: GameConfig.ballRadius,
+        ),
+        _ghostPaint,
+      );
+    }
+  }
+
+  /// Area-preserving deformation: `1 - s` along [axis], `1 / (1 - s)` across.
+  void _deform(Canvas canvas, double axis, double along) {
+    if (along == 1) return;
+    canvas.rotate(axis);
+    canvas.scale(along, 1 / along);
+    canvas.rotate(-axis);
   }
 
   void _drawBall(Canvas canvas, Offset center) {
@@ -413,10 +540,41 @@ class HoopFlickGame extends FlameGame {
     final source = _ballSources[selectedBallId] ?? _ballSources['classic'];
     if (ballImage == null || source == null) return;
     const r = GameConfig.ballRadius;
+    final ball = core.ball;
+    final state = core.state;
     canvas.save();
     canvas.translate(center.dx, center.dy);
+    final contact = core.lastContact;
+    final squash = contact == null || state != GameState.flying
+        ? 0.0
+        : squashFor(
+            sinceContact: core.simulationTime - contact.time,
+            impactSpeed: contact.speed,
+          );
+    if (state == GameState.aiming && core.drag.length > 0) {
+      _deform(
+        canvas,
+        math.atan2(core.drag.y, core.drag.x),
+        1 - aimSquash(core.strength),
+      );
+    } else if (squash > 0) {
+      _deform(
+        canvas,
+        math.atan2(contact!.normal.y, contact.normal.x),
+        1 - squash,
+      );
+    } else if (state == GameState.flying) {
+      final motion = stretchFor(ball.velocity);
+      _deform(canvas, motion.angle, motion.stretch);
+    }
     canvas.scale(1, -1);
-    canvas.rotate(core.ball.angle);
+    canvas.rotate(ball.angle);
+    // A missed ball loses its colour as it drops out of view.
+    final fading =
+        (state == GameState.flying || state == GameState.gameOver) &&
+        ball.position.y < core.cameraBottom &&
+        ball.velocity.y < 0;
+    _ballPaint.colorFilter = fading ? _grayscale : null;
     canvas.drawImageRect(
       ballImage,
       source,
