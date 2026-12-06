@@ -340,8 +340,9 @@ void main() {
     expect(tester.widget<Text>(score).data, '2');
     final feedback = find.byKey(const Key('shot-feedback'));
     expect(feedback, findsOneWidget);
-    expect(find.textContaining('PERFECT!'), findsOneWidget);
+    expect(find.textContaining('PERFECT ×1'), findsOneWidget);
     expect(find.textContaining('+2'), findsOneWidget);
+    expect(find.text('SWISH!'), findsWidgets);
 
     final settlingTap = await tester.startGesture(tester.getCenter(feedback));
     await settlingTap.moveBy(const Offset(0, 36));

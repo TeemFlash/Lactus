@@ -28,6 +28,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/glitch.frag
   assets:
     - assets/images/basketball.png
     - assets/images/balls/

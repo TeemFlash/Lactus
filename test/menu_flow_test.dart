@@ -99,30 +99,34 @@ void main() {
   });
 
   for (final background in ['plain', 'night']) {
-    testWidgets('pause stays gray and inset from safe edges on $background', (
-      tester,
-    ) async {
-      final profile = PlayerProfile();
-      await profile.selectBackground(background);
-      tester.view.padding = const FakeViewPadding(
-        top: 44,
-        left: 12,
-        bottom: 34,
-      );
-      await boot(tester, profile);
-      await startClassic(tester);
-      final pause = find.byKey(const Key('pause-game'));
-      final icon = tester.widget<Icon>(
-        find.descendant(of: pause, matching: find.byIcon(Icons.pause_rounded)),
-      );
-      expect(icon.color, const Color(0xFFA4A4A4));
-      expect(tester.getTopLeft(pause), const Offset(32, 60));
-      expect(tester.getSize(pause).width, greaterThanOrEqualTo(48));
-      expect(tester.getSize(pause).height, greaterThanOrEqualTo(48));
-      await tap(tester, 'pause-game');
-      expect(find.byKey(const Key('menu-pause')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'pause is an ink comic button inset from safe edges on $background',
+      (tester) async {
+        final profile = PlayerProfile();
+        await profile.selectBackground(background);
+        tester.view.padding = const FakeViewPadding(
+          top: 44,
+          left: 12,
+          bottom: 34,
+        );
+        await boot(tester, profile);
+        await startClassic(tester);
+        final pause = find.byKey(const Key('pause-game'));
+        final icon = tester.widget<Icon>(
+          find.descendant(
+            of: pause,
+            matching: find.byIcon(Icons.pause_rounded),
+          ),
+        );
+        expect(icon.color, const Color(0xFF111111));
+        expect(tester.getTopLeft(pause), const Offset(32, 60));
+        expect(tester.getSize(pause).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(pause).height, greaterThanOrEqualTo(48));
+        await tap(tester, 'pause-game');
+        expect(find.byKey(const Key('menu-pause')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('home blocks game input and exposes real customization', (
