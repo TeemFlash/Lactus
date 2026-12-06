@@ -518,8 +518,9 @@ class GameSession {
 
   Vec2 get _launchVelocity => _drag * (-GameConfig.vMax / GameConfig.maxDrag);
 
+  // Backspin: CCW (positive) for rightward travel in the y-up frame.
   static double _launchSpin(Vec2 velocity) =>
-      velocity.x == 0 ? 0 : -velocity.x.sign * GameConfig.launchBackspin;
+      velocity.x == 0 ? 0 : velocity.x.sign * GameConfig.launchBackspin;
 
   ({
     int wallBounces,

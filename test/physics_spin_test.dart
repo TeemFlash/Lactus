@@ -22,11 +22,12 @@ void main() {
     return 0.5 * v.dot(v) + 0.5 * (2 / 3) * r * r * ball.spin * ball.spin;
   }
 
-  test('release adds backspin against horizontal travel', () {
+  test('release adds backspin (CCW for a rightward launch)', () {
     launch(const Vec2(-1, -2.5));
     expect(game.ball.velocity.x, greaterThan(0));
-    expect(game.ball.spin, -GameConfig.launchBackspin);
-    expect(game.ball.spin, -8);
+    // y-up, CCW positive: rolling right is negative spin, so backspin is +8.
+    expect(game.ball.spin, GameConfig.launchBackspin);
+    expect(game.ball.spin, 8);
   });
 
   test('a straight-up release adds no spin and keeps the angle', () {

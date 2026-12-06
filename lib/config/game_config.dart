@@ -13,7 +13,8 @@ abstract final class GameConfig {
   static const rimRestitution = 0.55;
   static const rimFriction = 0.35;
   static const wallFriction = 0.25;
-  static const launchBackspin = 8.0; // rad/s, against horizontal travel.
+  static const launchBackspin =
+      8.0; // rad/s backspin: +sign(v.x) in y-up, CCW-positive.
   static const airDrag = 0.0015; // Quadratic, per unit speed per second.
   static const airSpinDecay = 0.3; // 1/s in flight.
   static const netSpinDecay = 8.0; // 1/s while held in a net.
