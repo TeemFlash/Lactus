@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
-import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,7 +16,7 @@ void main() {
       final profile = PlayerProfile();
       var changes = 0;
       profile.addListener(() => changes++);
-      expect(profile.language, AppLanguage.ru);
+      expect(profile.calmEffects, isFalse);
       expect(profile.bestScore, 0);
       expect(profile.highScores, isEmpty);
       expect(profile.selectedBall, 'classic');
@@ -44,13 +43,13 @@ void main() {
     await profile.setPhoto('/app/documents/backgrounds/photo/background');
     await profile.setSoundEnabled(false);
     await profile.setVibrationEnabled(false);
-    await profile.setLanguage(AppLanguage.en);
+    await profile.setCalmEffects(true);
     await profile.recordScore(8);
     await profile.recordScore(20);
     await profile.recordScore(12);
 
     final restored = await PlayerProfile.load();
-    expect(restored.language, AppLanguage.en);
+    expect(restored.calmEffects, isTrue);
     expect(restored.selectedBall, 'airless');
     expect(restored.selectedBackground, 'photo');
     expect(restored.photoPath, '/app/documents/backgrounds/photo/background');
@@ -197,37 +196,29 @@ void main() {
     },
   );
 
-  test(
-    'missing or invalid language retains Russian and existing progress',
-    () async {
-      for (final value in [null, 'de', 42, true]) {
-        SharedPreferences.setMockInitialValues({
-          'hoopflick.profile': jsonEncode({
-            'version': 1,
-            'language': ?value,
-            'bestScore': 42,
-            'selectedBall': 'ice',
-            'soundEnabled': false,
-          }),
-        });
-        final profile = await PlayerProfile.load();
-        expect(profile.language, AppLanguage.ru);
-        expect(profile.bestScore, 42);
-        expect(profile.selectedBall, 'ice');
-        expect(profile.soundEnabled, isFalse);
-        var changes = 0;
-        profile.addListener(() => changes++);
-        await profile.setLanguage(AppLanguage.en);
-        await profile.setLanguage(AppLanguage.ru);
-        expect(changes, 2);
-        final restored = await PlayerProfile.load();
-        expect(restored.language, AppLanguage.ru);
-        expect(restored.bestScore, 42);
-        profile.dispose();
-        restored.dispose();
-      }
-    },
-  );
+  test('calm effects persist', () async {
+    final profile = await PlayerProfile.load();
+    expect(profile.calmEffects, isFalse);
+    await profile.setCalmEffects(true);
+    final restored = await PlayerProfile.load();
+    expect(restored.calmEffects, isTrue);
+    profile.dispose();
+    restored.dispose();
+  });
+
+  test('old save with language ru loads', () async {
+    SharedPreferences.setMockInitialValues({
+      'hoopflick.profile': jsonEncode({
+        'version': 1,
+        'language': 'ru',
+        'bestScore': 7,
+      }),
+    });
+    final profile = await PlayerProfile.load();
+    expect(profile.bestScore, 7);
+    expect(profile.calmEffects, isFalse);
+    profile.dispose();
+  });
 
   test('catalog ids are unique and the classic ball preserves its texture', () {
     expect(ballStyles.length, 9);

@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../data/app_language.dart';
 import '../data/challenges.dart';
 import '../data/customization_catalog.dart';
 import '../data/player_profile.dart';
@@ -44,8 +43,6 @@ class GameMenu extends StatelessWidget {
   static const _orange = Color(0xFFFF8C00);
   static const _blue = Color(0xFF12AFEC);
   static const _paper = Color(0xFFE8E8E8);
-
-  String _t(String ru, String en) => profile.language.text(ru, en);
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -104,7 +101,7 @@ class GameMenu extends StatelessWidget {
             Expanded(
               child: _tile(
                 key: 'open-balls',
-                label: _t('МЯЧ', 'BALL'),
+                label: 'BALL',
                 icon: Icons.sports_basketball_rounded,
                 onTap: () => onPage(MenuPage.balls),
               ),
@@ -113,7 +110,7 @@ class GameMenu extends StatelessWidget {
             Expanded(
               child: _tile(
                 key: 'open-challenges',
-                label: _t('ИСПЫТАНИЯ', 'CHALLENGES'),
+                label: 'CHALLENGES',
                 icon: Icons.workspace_premium_rounded,
                 onTap: () => onPage(MenuPage.challenges),
               ),
@@ -123,7 +120,7 @@ class GameMenu extends StatelessWidget {
         const SizedBox(height: 12),
         _tile(
           key: 'open-backgrounds',
-          label: _t('ФОН', 'BACKGROUND'),
+          label: 'BACKGROUND',
           icon: Icons.wallpaper_rounded,
           horizontal: true,
           onTap: () => onPage(MenuPage.backgrounds),
@@ -138,13 +135,13 @@ class GameMenu extends StatelessWidget {
             _iconButton(
               key: 'open-settings',
               icon: Icons.settings_rounded,
-              label: _t('Настройки', 'Settings'),
+              label: 'Settings',
               onTap: () => onPage(MenuPage.settings),
             ),
             _iconButton(
               key: 'open-records',
               icon: Icons.leaderboard_rounded,
-              label: _t('Таблица рекордов', 'High scores'),
+              label: 'High scores',
               onTap: () => onPage(MenuPage.records),
             ),
             Expanded(child: _bestScore()),
@@ -180,10 +177,7 @@ class GameMenu extends StatelessWidget {
       Flexible(
         child: Text(
           '${profile.bestScore}',
-          semanticsLabel: _t(
-            'Рекорд ${profile.bestScore}',
-            'Best ${profile.bestScore}',
-          ),
+          semanticsLabel: 'Best ${profile.bestScore}',
           style: const TextStyle(color: _muted, fontSize: 25),
         ),
       ),
@@ -200,12 +194,12 @@ class GameMenu extends StatelessWidget {
           _iconButton(
             key: 'open-settings',
             icon: Icons.settings_rounded,
-            label: _t('Настройки', 'Settings'),
+            label: 'Settings',
             onTap: () => onPage(MenuPage.settings),
           ),
           Expanded(
             child: Text(
-              _t('СЧЁТ  $score', 'SCORE  $score'),
+              'SCORE  $score',
               key: const Key('pause-score'),
               textAlign: TextAlign.right,
               style: const TextStyle(color: _muted, fontSize: 22),
@@ -215,7 +209,7 @@ class GameMenu extends StatelessWidget {
       ),
       SizedBox(height: (height * .11).clamp(38, 96)),
       Text(
-        _t('ПАУЗА', 'PAUSED'),
+        'PAUSED',
         textAlign: TextAlign.center,
         style: const TextStyle(
           color: _muted,
@@ -231,7 +225,7 @@ class GameMenu extends StatelessWidget {
           children: [
             _pill(
               key: 'go-home',
-              label: _t('ГЛАВНОЕ МЕНЮ', 'MAIN MENU'),
+              label: 'MAIN MENU',
               icon: Icons.home_rounded,
               color: _orange,
               onTap: onHome,
@@ -239,7 +233,7 @@ class GameMenu extends StatelessWidget {
             const SizedBox(height: 23),
             _pill(
               key: 'open-balls',
-              label: _t('МОЙ МЯЧ', 'MY BALL'),
+              label: 'MY BALL',
               icon: Icons.sports_basketball_rounded,
               color: _orange,
               onTap: () => onPage(MenuPage.balls),
@@ -247,7 +241,7 @@ class GameMenu extends StatelessWidget {
             const SizedBox(height: 23),
             _pill(
               key: 'open-records',
-              label: _t('РЕКОРДЫ', 'HIGH SCORES'),
+              label: 'HIGH SCORES',
               icon: Icons.leaderboard_rounded,
               color: _orange,
               onTap: () => onPage(MenuPage.records),
@@ -255,7 +249,7 @@ class GameMenu extends StatelessWidget {
             const SizedBox(height: 38),
             _pill(
               key: 'resume-game',
-              label: _t('ПРОДОЛЖИТЬ', 'RESUME'),
+              label: 'RESUME',
               icon: Icons.play_arrow_rounded,
               color: _blue,
               onTap: onResume,
@@ -269,13 +263,13 @@ class GameMenu extends StatelessWidget {
   Widget _balls(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _header(_t('МОЙ МЯЧ', 'MY BALL')),
+      _header('MY BALL'),
       const SizedBox(height: 28),
       _adaptiveTiles([
         for (final ball in ballStyles)
           _choice(
             key: 'ball-${ball.id}',
-            name: ball.nameFor(profile.language),
+            name: ball.name,
             selected: profile.selectedBall == ball.id,
             onTap: () => _save(context, () => profile.selectBall(ball.id)),
             preview: Padding(
@@ -290,13 +284,13 @@ class GameMenu extends StatelessWidget {
   Widget _backgrounds(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _header(_t('ФОН ИГРЫ', 'BACKGROUND')),
+      _header('BACKGROUND'),
       const SizedBox(height: 28),
       _adaptiveTiles([
         for (final background in backgroundStyles)
           _choice(
             key: 'background-${background.id}',
-            name: background.nameFor(profile.language),
+            name: background.name,
             selected: profile.selectedBackground == background.id,
             onTap: () =>
                 _save(context, () => profile.selectBackground(background.id)),
@@ -324,7 +318,7 @@ class GameMenu extends StatelessWidget {
         if (profile.photoPath case final path?)
           _choice(
             key: 'background-photo',
-            name: _t('Ваше фото', 'Your photo'),
+            name: 'Your photo',
             selected: profile.selectedBackground == 'photo',
             onTap: () =>
                 _save(context, () => profile.selectBackground('photo')),
@@ -341,9 +335,7 @@ class GameMenu extends StatelessWidget {
       const SizedBox(height: 24),
       _pill(
         key: 'gallery-background',
-        label: importingPhoto
-            ? _t('ЗАГРУЗКА…', 'LOADING…')
-            : _t('ИЗ ГАЛЕРЕИ', 'FROM GALLERY'),
+        label: importingPhoto ? 'LOADING…' : 'FROM GALLERY',
         icon: Icons.add_photo_alternate_outlined,
         color: _blue,
         onTap: importingPhoto ? null : onPickPhoto,
@@ -354,10 +346,10 @@ class GameMenu extends StatelessWidget {
   Widget _records() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _header(_t('РЕКОРДЫ', 'HIGH SCORES')),
+      _header('HIGH SCORES'),
       const SizedBox(height: 28),
       Text(
-        _t('НА ЭТОМ ТЕЛЕФОНЕ', 'ON THIS PHONE'),
+        'ON THIS PHONE',
         textAlign: TextAlign.center,
         style: const TextStyle(color: _muted, fontSize: 13),
       ),
@@ -369,10 +361,7 @@ class GameMenu extends StatelessWidget {
             children: [
               const Icon(Icons.emoji_events_outlined, size: 64, color: _orange),
               const SizedBox(height: 20),
-              Text(
-                _t('Первый рекорд впереди', 'Your first record awaits'),
-                textAlign: TextAlign.center,
-              ),
+              Text('Your first record awaits', textAlign: TextAlign.center),
             ],
           ),
         )
@@ -405,7 +394,7 @@ class GameMenu extends StatelessWidget {
                 ),
                 Flexible(
                   child: Text(
-                    _t('ОЧКОВ', 'POINTS'),
+                    'POINTS',
                     style: const TextStyle(color: _muted, fontSize: 14),
                   ),
                 ),
@@ -423,13 +412,13 @@ class GameMenu extends StatelessWidget {
           _iconButton(
             key: 'menu-back',
             icon: Icons.arrow_back_rounded,
-            label: _t('Назад', 'Back'),
+            label: 'Back',
             onTap: onBack,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              _t('Настройки', 'Settings'),
+              'Settings',
               style: const TextStyle(
                 color: Color(0xFF383642),
                 fontSize: 28,
@@ -442,7 +431,7 @@ class GameMenu extends StatelessWidget {
       const SizedBox(height: 34),
       _toggle(
         key: 'sound-switch',
-        label: _t('Звуки', 'Sound'),
+        label: 'Sound',
         icon: Icons.volume_up_rounded,
         value: profile.soundEnabled,
         onChanged: (value) =>
@@ -451,63 +440,20 @@ class GameMenu extends StatelessWidget {
       const SizedBox(height: 16),
       _toggle(
         key: 'vibration-switch',
-        label: _t('Вибрация', 'Vibration'),
+        label: 'Vibration',
         icon: Icons.vibration_rounded,
         value: profile.vibrationEnabled,
         onChanged: (value) =>
             _save(context, () => profile.setVibrationEnabled(value)),
       ),
       const SizedBox(height: 16),
-      Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Row(
-            children: [
-              const Icon(Icons.language_rounded, color: Color(0xFF85818B)),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _t('Язык', 'Language'),
-                      style: const TextStyle(
-                        color: Color(0xFF85818B),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    DropdownButton<AppLanguage>(
-                      key: const Key('language-selector'),
-                      value: profile.language,
-                      isExpanded: true,
-                      underline: const SizedBox.shrink(),
-                      borderRadius: BorderRadius.circular(18),
-                      style: const TextStyle(color: _ink, fontSize: 17),
-                      items: const [
-                        DropdownMenuItem(
-                          value: AppLanguage.ru,
-                          child: Text('Русский', key: Key('language-ru')),
-                        ),
-                        DropdownMenuItem(
-                          value: AppLanguage.en,
-                          child: Text('English', key: Key('language-en')),
-                        ),
-                      ],
-                      onChanged: (language) {
-                        if (language != null) {
-                          _save(context, () => profile.setLanguage(language));
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      _toggle(
+        key: 'calm-switch',
+        label: 'Calm effects',
+        icon: Icons.self_improvement_rounded,
+        value: profile.calmEffects,
+        onChanged: (value) =>
+            _save(context, () => profile.setCalmEffects(value)),
       ),
     ],
   );
@@ -515,7 +461,7 @@ class GameMenu extends StatelessWidget {
   Widget _challenges(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _header(_t('ИСПЫТАНИЯ', 'CHALLENGES')),
+      _header('CHALLENGES'),
       const SizedBox(height: 18),
       for (final challenge in nbaChallenges)
         Padding(
@@ -593,9 +539,7 @@ class GameMenu extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.all(17),
                               child: Text(
-                                challenge
-                                    .playerNameFor(profile.language)
-                                    .toUpperCase(),
+                                challenge.playerName.toUpperCase(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 25,
@@ -614,7 +558,7 @@ class GameMenu extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            challenge.titleFor(profile.language).toUpperCase(),
+                            challenge.title.toUpperCase(),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 18,
@@ -623,7 +567,7 @@ class GameMenu extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            challenge.descriptionFor(profile.language),
+                            challenge.description,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14,
@@ -641,7 +585,7 @@ class GameMenu extends StatelessWidget {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  _t('ПРИНЯТЬ ВЫЗОВ', 'ACCEPT CHALLENGE'),
+                                  'ACCEPT CHALLENGE',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 14,
@@ -663,7 +607,7 @@ class GameMenu extends StatelessWidget {
         key: const Key('photo-credits'),
         onPressed: () => _showPhotoCredits(context),
         child: Text(
-          _t('Авторы фото', 'Photo credits'),
+          'Photo credits',
           style: const TextStyle(color: _ink, fontSize: 13),
         ),
       ),
@@ -675,7 +619,7 @@ class GameMenu extends StatelessWidget {
       _iconButton(
         key: 'menu-back',
         icon: Icons.arrow_left_rounded,
-        label: _t('Назад', 'Back'),
+        label: 'Back',
         onTap: onBack,
       ),
       Expanded(
@@ -902,28 +846,21 @@ class GameMenu extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(_t('Авторы фото', 'Photo credits')),
+          title: Text('Photo credits'),
           content: SingleChildScrollView(child: SelectableText(credits)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(_t('Закрыть', 'Close')),
+              child: Text('Close'),
             ),
           ],
         ),
       );
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _t(
-              'Не удалось открыть сведения о фото.',
-              'Could not open photo credits.',
-            ),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not open photo credits.')));
     }
   }
 
@@ -935,13 +872,8 @@ class GameMenu extends StatelessWidget {
       await change();
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _t('Не удалось сохранить изменение.', 'Could not save the change.'),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save the change.')));
     }
   }
 }
@@ -1116,11 +1048,9 @@ class ChallengeResultPanel extends StatelessWidget {
     required this.onRetry,
     required this.onHome,
     this.failureReason,
-    this.language = AppLanguage.ru,
   });
 
   final ChallengeDefinition definition;
-  final AppLanguage language;
   final bool success;
   final String? failureReason;
   final int score;
@@ -1141,10 +1071,7 @@ class ChallengeResultPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  success
-                      ? language.text('ПРОЙДЕНО!', 'COMPLETED!')
-                      : failureReason ??
-                            language.text('ЕЩЁ ПОПЫТКА', 'TRY AGAIN'),
+                  success ? 'COMPLETED!' : failureReason ?? 'TRY AGAIN',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFFA4A4A4),
@@ -1167,7 +1094,7 @@ class ChallengeResultPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  definition.playerNameFor(language).toUpperCase(),
+                  definition.playerName.toUpperCase(),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Color(definition.color),
@@ -1177,7 +1104,7 @@ class ChallengeResultPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  definition.titleFor(language),
+                  definition.title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFF606060),
@@ -1198,7 +1125,7 @@ class ChallengeResultPanel extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  language.text('ОЧКОВ', 'POINTS'),
+                  'POINTS',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFFA4A4A4),
@@ -1209,7 +1136,7 @@ class ChallengeResultPanel extends StatelessWidget {
                 const SizedBox(height: 30),
                 _PillButton(
                   controlKey: 'challenge-retry',
-                  label: language.text('ПОВТОРИТЬ', 'RETRY'),
+                  label: 'RETRY',
                   icon: Icons.replay_rounded,
                   color: const Color(0xFF12AFEC),
                   onTap: onRetry,
@@ -1217,7 +1144,7 @@ class ChallengeResultPanel extends StatelessWidget {
                 const SizedBox(height: 18),
                 _PillButton(
                   controlKey: 'challenge-home',
-                  label: language.text('ГЛАВНОЕ МЕНЮ', 'MAIN MENU'),
+                  label: 'MAIN MENU',
                   icon: Icons.home_rounded,
                   color: const Color(0xFFFF8C00),
                   onTap: onHome,

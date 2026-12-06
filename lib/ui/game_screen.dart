@@ -115,20 +115,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
-  String _t(String ru, String en) => _profile.language.text(ru, en);
-
   void _recordRound() {
     if (_roundRecorded) return;
     _roundRecorded = true;
     unawaited(
       _profile.recordScore(_game.core.score).catchError((Object error) {
         if (mounted) {
-          _message(
-            _t(
-              'Не удалось сохранить рекорд на телефоне.',
-              'Could not save your best score on this device.',
-            ),
-          );
+          _message('Could not save your best score on this device.');
         }
       }),
     );
@@ -208,12 +201,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       if (path != null && mounted) await _profile.setPhoto(path);
     } catch (_) {
       if (mounted) {
-        _message(
-          _t(
-            'Не удалось открыть фото. Выберите другое изображение.',
-            'Could not open this photo. Choose another image.',
-          ),
-        );
+        _message('Could not open this photo. Choose another image.');
       }
     } finally {
       if (mounted) setState(() => _importingPhoto = false);
@@ -249,20 +237,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   String? get _instruction => switch (_game.core.state) {
-    GameState.idle when _game.core.baskets == 0 => _t(
-      'Потяните и отпустите',
-      'Drag and release',
-    ),
-    GameState.gameOver => _t(
-      'Потяните для нового броска',
-      'Drag to play again',
-    ),
+    GameState.idle when _game.core.baskets == 0 => 'Drag and release',
+    GameState.gameOver => 'Drag to play again',
     _ => null,
   };
 
   String? get _challengeLabel => _challenge == null
       ? null
-      : '${_challenge!.definition.playerNameFor(_profile.language)}\n${_challenge!.labelFor(_profile.language)}';
+      : '${_challenge!.definition.playerName}\n${_challenge!.progressLabel}';
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -338,8 +320,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 child: Text(
                                   '${_game.core.score}',
                                   key: const Key('game-score'),
-                                  semanticsLabel:
-                                      '${_t('Счёт', 'Score')}: ${_game.core.score}',
+                                  semanticsLabel: 'Score: ${_game.core.score}',
                                   style: TextStyle(
                                     color: night
                                         ? const Color(0x99FFFFFF)
@@ -382,7 +363,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     child: SafeArea(
                       child: IconButton(
                         key: const Key('pause-game'),
-                        tooltip: _t('Пауза', 'Pause'),
+                        tooltip: 'Pause',
                         onPressed: () => _open(MenuPage.pause),
                         icon: const Icon(
                           Icons.pause_rounded,
@@ -441,8 +422,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ChallengeResultPanel(
                     definition: _challenge!.definition,
                     success: _challenge!.completed,
-                    failureReason: _challenge!.labelFor(_profile.language),
-                    language: _profile.language,
+                    failureReason: _challenge!.progressLabel,
                     score: _game.core.score,
                     onRetry: () => _start(challenge: _challenge!.definition.id),
                     onHome: _home,

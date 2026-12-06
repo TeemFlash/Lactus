@@ -35,3 +35,19 @@ flutter:
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png
     - assets/audio/
+  fonts:
+    - family: Bangers
+      fonts:
+        - asset: assets/fonts/Bangers-Regular.ttf
+    - family: PermanentMarker
+      fonts:
+        - asset: assets/fonts/PermanentMarker-Regular.ttf
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P-Regular.ttf
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Rubik-Variable.ttf
+          weight: 800

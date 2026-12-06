@@ -2,7 +2,7 @@
 
 ## M0 assets
 
-Hoops and nets are drawn using original geometric primitives. The ball uses the original sprite described below. Player portraits and recorded sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font. The original game's name, icon, graphics, interface assets, and audio are not used.
+Hoops and nets are drawn using original geometric primitives. The ball uses the original sprite described below. Player portraits and recorded sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The original game's name, icon, graphics, interface assets, and audio are not used.
 
 When adding an asset, record its local path, creator, source URL, exact license, and required attribution. A publicly accessible file is not a substitute for permission to use it.
 
@@ -19,6 +19,15 @@ When adding an asset, record its local path, creator, source URL, exact license,
 - Exact prompt: `assets/images/basketball-prompt.txt`. The generator's output was copied without changes and is scaled when rendered in the game.
 - Visual reference: a [Pinterest pin](https://www.pinterest.com/pin/1108659633313960667/) linking to [Pngtree](https://pngtree.com/freepng/classic-orange-textured-leather-basketball-sphere_24619011.html). The Pngtree image was neither downloaded nor included: permission to use it in the game has not been established. See the [source license](https://pngtree.com/content-license-agreement).
 - The generated image is not claimed to be CC0 or attributed to a third-party artist.
+
+## Fonts
+
+All four fonts are bundled in `assets/fonts/`, each with its license text beside it.
+
+- Bangers (`Bangers-Regular.ttf`): SIL Open Font License 1.1, see `Bangers-OFL.txt`.
+- Permanent Marker (`PermanentMarker-Regular.ttf`): Apache License 2.0, see `PermanentMarker-LICENSE.txt`.
+- Press Start 2P (`PressStart2P-Regular.ttf`): SIL Open Font License 1.1, see `PressStart2P-OFL.txt`.
+- Rubik (`Rubik-Variable.ttf`): SIL Open Font License 1.1, see `Rubik-OFL.txt`.
 
 ## Dependency code
 

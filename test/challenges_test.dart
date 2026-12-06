@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/data/challenges.dart';
 import 'package:hoop_flick/game_core/shot_score.dart';
 
@@ -13,22 +12,14 @@ ChallengeProgress challenge(String id, {double startTime = 0}) =>
     );
 
 void main() {
-  test('six player challenges have distinct goals and bilingual copy', () {
+  test('six player challenges have distinct goals and English copy', () {
     expect(nbaChallenges.map((item) => item.id).toSet().length, 6);
     for (final definition in nbaChallenges) {
       expect(definition.portraitAsset, 'assets/players/${definition.id}.jpg');
-      expect(definition.playerNameFor(AppLanguage.ru), definition.playerName);
-      expect(definition.titleFor(AppLanguage.ru), definition.title);
-      expect(definition.descriptionFor(AppLanguage.ru), definition.description);
-      for (final language in AppLanguage.values) {
-        expect(definition.playerNameFor(language), isNotEmpty);
-        expect(definition.titleFor(language), isNotEmpty);
-        expect(definition.descriptionFor(language), isNotEmpty);
-      }
-      expect(
-        definition.descriptionFor(AppLanguage.en),
-        isNot(definition.description),
-      );
+      expect(definition.playerName, isNotEmpty);
+      expect(definition.title, isNotEmpty);
+      expect(definition.description, isNotEmpty);
+      expect(definition.description, matches(RegExp(r'^[ -~’]+$')));
     }
   });
 
@@ -51,7 +42,7 @@ void main() {
     progress.observe(shot(), totalScore: 24, simulationTime: 90 + 1 / 120);
     expect(progress.failed, isTrue);
     expect(progress.completed, isFalse);
-    expect(progress.progressLabel, 'Время вышло');
+    expect(progress.progressLabel, 'Time is up');
     progress.observe(shot(), totalScore: 30, simulationTime: 89);
     expect(progress.completed, isFalse);
   });
@@ -62,7 +53,7 @@ void main() {
     progress.update(110);
     progress.update(109);
     expect(progress.remainingTime, 80);
-    expect(progress.progressLabel, contains('80 с'));
+    expect(progress.progressLabel, contains('80 s'));
   });
 
   test('Curry counts clean baskets even with a rim-contact basket between', () {
@@ -83,16 +74,16 @@ void main() {
   test('Jordan streak resets on rim contact and return without score', () {
     final progress = challenge('jordan');
     progress.observe(shot(streak: 2), totalScore: 5, simulationTime: 4);
-    expect(progress.progressLabel, '2/3 подряд');
+    expect(progress.progressLabel, '2/3 in a row');
     progress.resetStreak();
-    expect(progress.progressLabel, '0/3 подряд');
+    expect(progress.progressLabel, '0/3 in a row');
     progress.observe(shot(streak: 1), totalScore: 7, simulationTime: 8);
     progress.observe(
       shot(perfect: false, bounce: true, streak: 0),
       totalScore: 9,
       simulationTime: 10,
     );
-    expect(progress.progressLabel, '0/3 подряд');
+    expect(progress.progressLabel, '0/3 in a row');
     expect(progress.completed, isFalse);
     progress.observe(shot(streak: 3), totalScore: 18, simulationTime: 20);
     expect(progress.completed, isTrue);
@@ -128,7 +119,7 @@ void main() {
       );
       expect(progress.completed, isFalse);
     }
-    expect(progress.progressLabel, '18/18 очков · 2/3 BOUNCE');
+    expect(progress.progressLabel, '18/18 points · 2/3 BOUNCE');
     progress.observe(shot(bounce: true), totalScore: 21, simulationTime: 3);
     expect(progress.completed, isTrue);
 
@@ -165,26 +156,22 @@ void main() {
     expect(late.completed, isFalse);
   });
 
-  test('progress, timers and terminal results use the selected language', () {
+  test('progress, timers and terminal results use English text', () {
     final timed = challenge('kobe');
     timed.observe(shot(), totalScore: 2, simulationTime: 10);
-    expect(timed.labelFor(AppLanguage.en), '2/24 points · 80 s');
-    expect(timed.progressLabel, '2/24 очков · 80 с');
+    expect(timed.progressLabel, '2/24 points · 80 s');
     timed.update(91);
-    expect(timed.labelFor(AppLanguage.en), 'Time is up');
+    expect(timed.progressLabel, 'Time is up');
 
     final streak = challenge('jordan');
     streak.observe(shot(streak: 2), totalScore: 5, simulationTime: 1);
-    expect(streak.labelFor(AppLanguage.en), '2/3 in a row');
+    expect(streak.progressLabel, '2/3 in a row');
     streak.observe(shot(streak: 3), totalScore: 9, simulationTime: 2);
-    expect(streak.labelFor(AppLanguage.en), 'Completed!');
+    expect(streak.progressLabel, 'Completed!');
 
     final failed = challenge('dirk')..finishRound();
-    expect(failed.labelFor(AppLanguage.en), 'Challenge failed');
-    expect(
-      challenge('lebron').labelFor(AppLanguage.en),
-      '0/3 PERFECT · 0/2 BOUNCE',
-    );
+    expect(failed.progressLabel, 'Challenge failed');
+    expect(challenge('lebron').progressLabel, '0/3 PERFECT · 0/2 BOUNCE');
   });
 
   test(
@@ -195,7 +182,7 @@ void main() {
       progress.observe(shot(), totalScore: 100, simulationTime: 0);
       expect(progress.failed, isTrue);
       expect(progress.completed, isFalse);
-      expect(progress.progressLabel, 'Испытание не пройдено');
+      expect(progress.progressLabel, 'Challenge failed');
     },
   );
 }

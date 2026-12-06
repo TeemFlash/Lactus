@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'app_language.dart';
 import 'customization_catalog.dart';
 
 class PlayerProfile extends ChangeNotifier {
@@ -46,7 +45,8 @@ class PlayerProfile extends ChangeNotifier {
       }
       final sound = data['soundEnabled'];
       if (sound is bool) _soundEnabled = sound;
-      if (data['language'] == 'en') _language = AppLanguage.en;
+      final calm = data['calmEffects'];
+      if (calm is bool) _calmEffects = calm;
       final vibration = data['vibrationEnabled'];
       if (vibration is bool) _vibrationEnabled = vibration;
     } on FormatException {
@@ -61,7 +61,7 @@ class PlayerProfile extends ChangeNotifier {
   String _selectedBall = 'classic';
   String _selectedBackground = 'plain';
   String? _photoPath;
-  AppLanguage _language = AppLanguage.ru;
+  bool _calmEffects = false;
   bool _soundEnabled = true;
   bool _vibrationEnabled = true;
 
@@ -73,7 +73,7 @@ class PlayerProfile extends ChangeNotifier {
   String get selectedBall => _selectedBall;
   String get selectedBackground => _selectedBackground;
   String? get photoPath => _photoPath;
-  AppLanguage get language => _language;
+  bool get calmEffects => _calmEffects;
   bool get soundEnabled => _soundEnabled;
   bool get vibrationEnabled => _vibrationEnabled;
 
@@ -103,8 +103,8 @@ class PlayerProfile extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> setLanguage(AppLanguage language) async {
-    _language = language;
+  Future<void> setCalmEffects(bool value) async {
+    _calmEffects = value;
     await _save();
   }
 
@@ -145,7 +145,7 @@ class PlayerProfile extends ChangeNotifier {
         'selectedBall': _selectedBall,
         'selectedBackground': _selectedBackground,
         'photoPath': _photoPath,
-        'language': _language.name,
+        'calmEffects': _calmEffects,
         'soundEnabled': _soundEnabled,
         'vibrationEnabled': _vibrationEnabled,
       }),
