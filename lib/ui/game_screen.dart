@@ -62,6 +62,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _powerSegments = ValueNotifier<int>(-1);
   final _soundWord = ValueNotifier<(String?, int)>((null, 0));
   final _roundOver = ValueNotifier<bool>(false);
+  final _glitch = ValueNotifier<bool>(false);
   bool _newBest = false;
 
   @override
@@ -130,7 +131,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         }
       }
     }
-    _roundOver.value = core.state == GameState.gameOver && _challenge == null;
+    // Every miss glitches; only Classic gets the BONK! panel.
+    _glitch.value = core.state == GameState.gameOver;
+    _roundOver.value = _glitch.value && _challenge == null;
     if (core.baskets < _seenBaskets ||
         (_roundRecorded && core.state == GameState.aiming)) {
       _roundRecorded = false;
@@ -281,6 +284,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _powerSegments.dispose();
     _soundWord.dispose();
     _roundOver.dispose();
+    _glitch.dispose();
     if (widget.profile == null) _profile.dispose();
     unawaited(_feedback.dispose());
     super.dispose();
@@ -339,7 +343,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               fit: StackFit.expand,
               children: [
                 ValueListenableBuilder<bool>(
-                  valueListenable: _roundOver,
+                  valueListenable: _glitch,
                   builder: (context, over, child) =>
                       GlitchOverlay(active: over, calm: calm, child: child!),
                   child: ValueListenableBuilder<Offset>(

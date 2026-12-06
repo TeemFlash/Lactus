@@ -70,7 +70,7 @@ class _RoundOverPanelState extends State<RoundOverPanel>
                       style: ComicText.display(34, color: ComicColors.ink),
                     ),
                     const SizedBox(height: 6),
-                    Text('tap to retry', style: ComicText.marker(16)),
+                    Text('drag to retry', style: ComicText.marker(16)),
                   ],
                 ),
               ),
