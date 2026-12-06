@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 /// Dot-grid halftone fill. The dot pattern is recorded once per
-/// (color, spacing, fraction, opacity) into a tile [ui.Picture] and reused.
+/// (color, spacing, fraction) into a tile [ui.Picture] and reused.
 class HalftoneBox extends StatelessWidget {
   const HalftoneBox({
     super.key,
@@ -40,13 +40,15 @@ class _Tile {
 const _tileCells = 8;
 final Map<String, _Tile> _tiles = {};
 
-_Tile _tileFor(Color color, double spacing, double fraction, double opacity) {
-  final key = '${color.toARGB32()}|$spacing|$fraction|$opacity';
+@visibleForTesting
+int get halftoneCacheSize => _tiles.length;
+
+_Tile _tileFor(Color color, double spacing, double fraction) {
+  final key = '${color.toARGB32()}|$spacing|$fraction';
   return _tiles.putIfAbsent(key, () {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final paint = Paint()
-      ..color = color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0));
+    final paint = Paint()..color = color;
     final r = spacing * fraction;
     for (var y = 0; y < _tileCells; y++) {
       for (var x = 0; x < _tileCells; x++) {
@@ -79,7 +81,7 @@ class _HalftonePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || !size.isFinite || spacing <= 0) return;
-    final tile = _tileFor(color, spacing, fraction, opacity);
+    final tile = _tileFor(color, spacing, fraction);
     canvas.save();
     final rect = Offset.zero & size;
     canvas.clipPath(
@@ -87,6 +89,10 @@ class _HalftonePainter extends CustomPainter {
           ? (Path()..addOval(rect))
           : (Path()..addRect(rect)),
     );
+    final a = opacity.clamp(0.0, 1.0);
+    if (a < 1) {
+      canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(0, 0, 0, a));
+    }
     for (var y = 0.0; y < size.height; y += tile.size) {
       for (var x = 0.0; x < size.width; x += tile.size) {
         canvas.save();
@@ -95,6 +101,7 @@ class _HalftonePainter extends CustomPainter {
         canvas.restore();
       }
     }
+    if (a < 1) canvas.restore();
     canvas.restore();
   }
 

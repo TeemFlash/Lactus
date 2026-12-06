@@ -98,4 +98,22 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('HalftoneBox caches one picture across opacities', (
+    tester,
+  ) async {
+    final before = halftoneCacheSize;
+    for (final o in [0.2, 0.5, 0.9]) {
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: HalftoneBox(color: ComicColors.cyan, spacing: 7, opacity: o),
+          ),
+        ),
+      );
+    }
+    expect(halftoneCacheSize - before, 1);
+  });
 }
