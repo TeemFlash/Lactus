@@ -252,7 +252,7 @@ void main() {
     await tap(tester, 'gallery-background');
     selection.completeError(StateError('Permission denied'));
     await tester.pump();
-    expect(find.textContaining('Не удалось открыть фото'), findsOneWidget);
+    expect(find.textContaining('Could not open this photo'), findsOneWidget);
     expect(profile.selectedBackground, 'plain');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
@@ -269,7 +269,7 @@ void main() {
     final game = await boot(tester, PlayerProfile());
     await tap(tester, 'open-challenges');
     await tap(tester, 'challenge-kobe');
-    expect(find.textContaining('0/24 очков'), findsOneWidget);
+    expect(find.textContaining('0/24 points'), findsOneWidget);
     final core = game.core;
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -2));
@@ -279,6 +279,6 @@ void main() {
       game.update(1 / 120);
     }
     await tester.pump();
-    expect(find.textContaining('2/24 очков'), findsOneWidget);
+    expect(find.textContaining('2/24 points'), findsOneWidget);
   });
 }
