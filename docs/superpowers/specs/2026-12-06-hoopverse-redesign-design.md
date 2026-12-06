@@ -1,7 +1,7 @@
 # Lactus: multiverse comic redesign
 
 Date: 2026-12-06
-Status: draft, waiting for owner approval
+Status: approved by the owner (2026-12-06)
 Visual reference (source of truth for the look): https://claude.ai/artifact/JUFzJm6QanADE9WTH2879K,
 section "Объединённый стиль: все экраны".
 
@@ -27,7 +27,7 @@ redesign must make that cheap.
 
 ## Non-goals
 
-- No change to game rules, scoring, hoop spawning or collision physics in `lib/game_core/`.
+- No change to game rules, scoring or hoop spawning. (Physics is upgraded, see below.)
 - No maps/worlds yet (next project).
 - No new ball art; the nine existing ball images stay.
 - No Marvel/Spider-Man names, logos, characters, costumes or the "Spider-Verse" title.
@@ -84,9 +84,32 @@ cyan #22E6FF, night ink #1B1F4A, ball orange #FF7A1A. Panel = 4 px ink border + 
 - Settings: Sound, Vibration, Calm effects (new, persisted), photo credits, version tag.
 - Challenge result: comic page with COMPLETED! or TRY AGAIN, same panels.
 
-## Animations and ball physics (render layer only)
+## Physics upgrade (owner request: build on the current physics, more detail)
 
-Physics stays in `GameSession`; the renderer derives visuals from it.
+The current core is a fixed-step (1/120 s) point simulation: gravity 28 u/s², wall
+restitution 0.85, rim restitution 0.55 with a flat 0.98 tangential damping, swept
+circle-vs-rim-point contacts, a solid rim underside, a spring settle in the net. Spin is
+purely visual (`_ballRotation += v.x * 1.2 * dt` in the renderer). Upgrade, in
+`lib/game_core/`, keeping it deterministic and pure Dart:
+
+1. Ball has angle and angular velocity (spin) as real state; the renderer reads them.
+2. Release adds backspin like a real shot: 8 rad/s, direction against horizontal travel.
+3. Contacts (rim points, rim underside, side walls) use a friction impulse for a thin-shell
+   ball (I = 2/3 m r²): sliding is reduced up to Coulomb limit μ·Jn (rim μ 0.35, wall
+   μ 0.25), which transfers spin into bounce direction and bounce into spin. This replaces
+   the flat 0.98 damping.
+4. Light quadratic air drag (0.0015 per unit speed) and spin decay in air (0.3 /s). The aim
+   preview uses the same step, so the dotted arc stays exact.
+5. In the net, spin decays fast (8 /s) while the ball settles.
+6. The core records the latest contact (time, normal, impact speed, kind: rim, underside,
+   wall) for the renderer's squash, sound words and shake.
+
+Scoring, sensors, catch rules and spawn are unchanged. Existing physics tests that pin the
+old damping are updated to the new model, with the reason in the test.
+
+## Animations (render layer)
+
+The renderer derives visuals from the core state.
 
 - Aim: net stretches with the pull (already spring-based); ball squashes up to 15 % along
   the pull axis; power meter fills by `strength`.
