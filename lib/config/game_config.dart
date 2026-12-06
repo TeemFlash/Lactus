@@ -49,7 +49,6 @@ abstract final class GameConfig {
   static const hoopTopMargin = 1.0;
   static const catchSettleTime = 0.24;
   static const catchSpringRate = 28.0;
-  static const ghostColor = 0xFFA8A8A8;
   static const ghostOpacity = 0.45;
   static const hoopAppearTime = 0.3;
   static const hoopAppearOffset = 0.6;
@@ -68,12 +67,22 @@ abstract final class GameConfig {
   static const netStroke = 0.045;
   static const ballSpriteInset = 0.035;
   static const backgroundColor = 0xFFE8E8E8;
-  static const rimColor = 0xFFD9502D;
-  static const rimBackColor = 0xFFB34227;
-  static const netColor = 0xFFFFFFFF;
+  static const rimColor = 0xFFE8322A; // ComicColors.red.
+  static const rimBackColor = 0xFFE8322A; // ComicColors.red; ink depth only.
   static const textColor = 0xFF757575;
   static const scoreColor = 0x26000000;
   static const hudPadding = 24.0;
   static const labelSize = 12.0;
   static const scoreSize = 112.0;
+
+  // Comic render layer.
+  static const hitStopTime = 0.06;
+  static const shakeAmplitude = 4.0; // Pixels.
+  static const shakeTime = 0.18;
+  static const shakeMinSpeed = 6.0;
+  static const ghostCount = 3;
+  static const ghostTrailOpacity = 0.35;
+  static const inkRimInnerStroke = 0.06;
+  static const aimDotOffset = 0.05;
+  static const dashLength = 0.22;
 }

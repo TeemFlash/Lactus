@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -63,6 +64,13 @@ Future<void> _captureFirstHoop(
   await _pumpUntil(tester, game, GameState.caught);
 }
 
+/// Net strands are drawn in comic ink.
+bool _isInk(ByteData pixels, int index) =>
+    pixels.getUint8(index + 3) > 245 &&
+    pixels.getUint8(index) < 40 &&
+    pixels.getUint8(index + 1) < 40 &&
+    pixels.getUint8(index + 2) < 40;
+
 Future<int> _netBottom(WidgetTester tester, HoopFlickGame game) async {
   final bottom = await tester.runAsync(() async {
     final recorder = ui.PictureRecorder();
@@ -89,9 +97,7 @@ Future<int> _netBottom(WidgetTester tester, HoopFlickGame game) async {
         x++
       ) {
         final index = (y * width + x) * 4;
-        if (pixels.getUint8(index) > 245 &&
-            pixels.getUint8(index + 1) > 245 &&
-            pixels.getUint8(index + 2) > 245) {
+        if (_isInk(pixels, index)) {
           lowest = y;
         }
       }
@@ -239,9 +245,7 @@ void main() {
         x++
       ) {
         final index = (y * width + x) * 4;
-        if (pixels.getUint8(index) > 245 &&
-            pixels.getUint8(index + 1) > 245 &&
-            pixels.getUint8(index + 2) > 245) {
+        if (_isInk(pixels, index)) {
           rightEdge = x;
         }
       }
