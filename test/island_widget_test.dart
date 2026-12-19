@@ -82,8 +82,9 @@ void main() {
     expect(core.islands, isNot(contains(firstIsland)));
     expect(game.islandSpriteCount, core.islands.length);
 
-    // A portal ride skips islands; the ones left below are freed too.
-    final portal = core.openPortal();
+    // A portal ride redraws every island in the new world's style; the
+    // sprites of the old style are freed.
+    final portal = core.openPortal(destination: WorldId.moon);
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -3));
     core.ball.position = Vec2(portal.x, portal.y - 1);
@@ -91,7 +92,7 @@ void main() {
     for (var frame = 0; frame < 120; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(core.lifts, 1);
+    expect(core.world, WorldId.moon);
     expect(core.state, GameState.idle);
     expect(game.islandSpriteCount, core.islands.length);
     expect(tester.takeException(), isNull);

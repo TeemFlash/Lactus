@@ -4,25 +4,30 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// The drag (from a press at the origin) that flies the ball from where it
 /// rests onto [target], [offset] half widths from the middle, coming down
 /// steeply. The lowest arc that works, so it rarely meets other islands.
+/// It follows the gravity and launch speed of the world the round is in.
 Vec2 dragOnto(GameSession core, Island target, {double offset = 0}) {
   final from = core.launchOrigin;
   final x = target.x + offset * target.halfWidth;
   final y = target.top + GameConfig.ballRadius;
-  for (var t = 0.25; t < 2; t += 0.005) {
+  final gravity = core.gravity;
+  final top = core.maxLaunchSpeed;
+  final steep = -5 * core.world.speedScale;
+  for (var t = 0.25; t < 4; t += 0.005) {
     final vx = (x - from.x) / t;
-    final vy = (y - from.y) / t + GameConfig.gravity * t / 2;
-    if (vy - GameConfig.gravity * t > -5) continue;
+    final vy = (y - from.y) / t + gravity * t / 2;
+    if (vy - gravity * t > steep) continue;
     final velocity = Vec2(vx, vy);
-    if (velocity.length > GameConfig.vMax * 0.98) continue;
-    return velocity * (-GameConfig.maxDrag / GameConfig.vMax);
+    if (velocity.length > top * 0.98) continue;
+    return velocity * (-GameConfig.maxDrag / top);
   }
   throw StateError('Island ${target.id} is out of reach');
 }
 
-/// Lets the current flight finish; returns the ticks it took.
-int settle(GameSession core, {int limit = 1200}) {
+/// Lets the current flight finish, and an ice slide after it; returns the
+/// ticks it took.
+int settle(GameSession core, {int limit = 2400}) {
   var ticks = 0;
-  while (core.state == GameState.flying && ticks < limit) {
+  while ((core.state == GameState.flying || core.sliding) && ticks < limit) {
     core.update(GameConfig.fixedDt);
     ticks++;
   }

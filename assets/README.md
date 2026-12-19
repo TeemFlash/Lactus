@@ -1,6 +1,6 @@
 # Assets
 
-The floating islands are generated in code (`lib/game/art/island_pixels.dart`) in the style of the Pixel Lands picture in `assets/worlds/`; see [WORLD_ART.md](../docs/WORLD_ART.md). The balls are pixel sprite sheets in `assets/images/pixel_balls/`, made by `tool/pixel_balls.py`; the portal is `assets/images/portal.png`, made by `tool/pixel_portal.py`. The 8-bit sound effects in `assets/audio/` are synthesized by `tool/synth_sounds.py`. Asset sources are documented in [LICENSES.md](../LICENSES.md).
+The floating islands are generated in code (`lib/game/art/island_pixels.dart`) in the style of the Pixel Lands picture in `assets/worlds/`; see [WORLD_ART.md](../docs/WORLD_ART.md). The balls are pixel sprite sheets in `assets/images/pixel_balls/`, made by `tool/pixel_balls.py`; the three portals and their marks are in `assets/images/portals/`, made by `tool/pixel_portal.py`, and the turning Earth over the Moon is `assets/images/earth.png`, made by `tool/pixel_earth.py`. The 8-bit sound effects in `assets/audio/` are synthesized by `tool/synth_sounds.py`. Asset sources are documented in [LICENSES.md](../LICENSES.md).
 
 ## Lactus logo
 

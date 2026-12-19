@@ -30,8 +30,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/pixel_balls/
-    - assets/images/portal.png
-    - assets/images/portal_arrow.png
+    - assets/images/portals/
+    - assets/images/earth.png
     - assets/players/
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png

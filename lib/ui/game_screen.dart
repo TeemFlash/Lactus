@@ -52,6 +52,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   ChallengeProgress? _challenge;
   bool _challengeResult = false;
   GameState _observedState = GameState.idle;
+  WorldId _observedWorld = WorldId.home;
 
   /// The record before this round, so the game over card can say when it
   /// was beaten.
@@ -120,6 +121,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       unawaited(_feedback.playPortal());
     }
     _observedState = core.state;
+    if (core.world != _observedWorld) {
+      // The HUD and the system bars follow the world's colours.
+      _observedWorld = core.world;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     _challenge?.update(core.simulationTime);
     if (core.state == GameState.gameOver) {
       _recordRound();
@@ -274,10 +282,71 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   /// White HUD text reads on the painted sky and dark backdrops; ink on
-  /// the light ones.
+  /// the light ones. Ice Peak and the Moon are night skies.
   bool get _lightHud =>
+      !_game.core.world.isHome ||
       _profile.selectedBackground == 'night' ||
       _profile.selectedBackground == 'islands';
+
+  String _worldName(WorldId world) => switch (world) {
+    WorldId.home => _t('Снова дома!', 'Back home!'),
+    WorldId.ice => _t('Ледяной пик', 'Ice Peak'),
+    WorldId.moon => _t('Луна', 'The Moon'),
+  };
+
+  /// What is different there, under the title on arrival.
+  String? _worldRules(WorldId world) => switch (world) {
+    WorldId.home => null,
+    WorldId.ice => _t('Очки ×2 · лёд скользкий', 'Points ×2 · slippery ice'),
+    WorldId.moon => _t(
+      'Очки ×2 · слабая гравитация',
+      'Points ×2 · low gravity',
+    ),
+  };
+
+  /// Rim and shadow colours of each world's HUD.
+  static Color _worldInk(WorldId world) => switch (world) {
+    WorldId.home => const Color(0xFF12301F),
+    WorldId.ice => const Color(0xFF152B57),
+    WorldId.moon => const Color(0xFF2A1B4F),
+  };
+
+  static Color _worldAccent(WorldId world) => switch (world) {
+    WorldId.home => const Color(0xFF5CD483),
+    WorldId.ice => const Color(0xFF8FDDF5),
+    WorldId.moon => const Color(0xFFC59BFF),
+  };
+
+  /// Under the score away from home: where the ball is and that points
+  /// count double there.
+  Widget _worldBadge() {
+    final world = _game.core.world;
+    if (world.isHome) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: DecoratedBox(
+        key: const Key('world-badge'),
+        decoration: BoxDecoration(
+          color: _worldInk(world).withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _worldAccent(world), width: 2),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Text(
+            '${_worldName(world).toUpperCase()}  ×${world.scoreMultiplier}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Small HUD text; white with a soft shadow where it sits over painted
   /// art, so it stays readable in front of busy islands.
@@ -300,14 +369,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     fontSize: GameConfig.scoreSize * 0.7,
     height: 1,
     shadows: light
-        ? const [Shadow(color: Color(0xFF12301F), offset: Offset(6, 6))]
+        ? [
+            Shadow(
+              color: _worldInk(_game.core.world),
+              offset: const Offset(6, 6),
+            ),
+          ]
         : null,
   );
 
   String? get _instruction => switch (_game.core.state) {
-    GameState.idle when _game.core.portal != null => _t(
-      'Залети в портал: он поднимет на 3 острова выше',
-      'Fly into the portal to go up 3 islands',
+    GameState.idle when _game.core.portal != null => _portalHint(
+      _game.core.portal!.destination,
     ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
@@ -320,22 +393,39 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _ => null,
   };
 
+  String _portalHint(WorldId destination) => switch (destination) {
+    WorldId.home => _t(
+      'Портал с домиком ведёт домой',
+      'The portal with the house leads home',
+    ),
+    WorldId.ice => _t(
+      'Залети в портал: он ведёт на Ледяной пик',
+      'Fly into the portal to reach Ice Peak',
+    ),
+    WorldId.moon => _t(
+      'Залети в портал: он ведёт на Луну',
+      'Fly into the portal to reach the Moon',
+    ),
+  };
+
   String? get _challengeLabel => _challenge == null
       ? null
       : '${_challenge!.definition.playerNameFor(_profile.language)}\n${_challenge!.labelFor(_profile.language)}';
 
-  /// Light system bar icons over the night court and the painted sky of
-  /// the islands while playing; dark ones over the menus.
-  bool get _lightSystemBars =>
-      _menu == null &&
-      (_profile.selectedBackground == 'night' ||
-          _profile.selectedBackground == 'islands');
+  /// Light system bar icons over the night court, the painted sky of the
+  /// islands and the other worlds while playing; dark ones over the menus.
+  bool get _lightSystemBars => _menu == null && _lightHud;
 
   Color get _navigationBarColor => !_lightSystemBars
       ? const Color(GameConfig.backgroundColor)
-      : _profile.selectedBackground == 'night'
-      ? const Color(0xFF172230)
-      : const Color(0xFF12301F);
+      : switch (_game.core.world) {
+          WorldId.ice => const Color(0xFF0F2547),
+          WorldId.moon => const Color(0xFF0B0B1E),
+          WorldId.home =>
+            _profile.selectedBackground == 'night'
+                ? const Color(0xFF172230)
+                : const Color(0xFF12301F),
+        };
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -413,6 +503,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
+                            _worldBadge(),
                             if (_challengeLabel case final label?)
                               Text(
                                 label,
@@ -485,7 +576,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           }
                           final award = _game.core.lastAward!;
                           final labels = [
-                            if (award.portal) _t('ПОРТАЛ!', 'PORTAL!'),
                             if (award.perfect) 'PERFECT! ×${award.streak}',
                             if (award.bounce) 'BOUNCE!',
                           ];
@@ -501,6 +591,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           );
                         },
                       ),
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _game.changes,
+                      builder: (context, value, child) =>
+                          _game.core.worldVisits == 0
+                          ? const SizedBox.shrink()
+                          : _WorldBanner(
+                              key: ValueKey(_game.core.worldVisits),
+                              title: _worldName(_game.core.world),
+                              rules: _worldRules(_game.core.world),
+                              ink: _worldInk(_game.core.world),
+                              accent: _worldAccent(_game.core.world),
+                            ),
                     ),
                   ),
                 ],
@@ -632,4 +737,90 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// A big title that pops in when the round arrives in a new world, with
+/// what is different there underneath.
+class _WorldBanner extends StatelessWidget {
+  const _WorldBanner({
+    super.key,
+    required this.title,
+    required this.rules,
+    required this.ink,
+    required this.accent,
+  });
+
+  final String title;
+  final String? rules;
+  final Color ink;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 2400),
+    builder: (context, t, child) {
+      final opacity = t < 0.1
+          ? t / 0.1
+          : t > 0.78
+          ? (1 - t) / 0.22
+          : 1.0;
+      final pop = t < 0.18 ? Curves.easeOutBack.transform(t / 0.18) : 1.0;
+      return Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Align(
+          alignment: const Alignment(0, -0.3),
+          child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
+        ),
+      );
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        key: const Key('world-banner'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFFFFF6C8),
+                fontFamily: 'PressStart2P',
+                fontSize: 26,
+                height: 1.4,
+                shadows: [Shadow(color: ink, offset: const Offset(4, 4))],
+              ),
+            ),
+          ),
+          if (rules case final rules?) ...[
+            const SizedBox(height: 10),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent, width: 2),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  rules,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

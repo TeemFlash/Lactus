@@ -42,16 +42,23 @@ abstract final class GameConfig {
   static const perfectBase = 2;
   static const bounceBonus = 1;
 
-  // Portals lift the ball up the sky (classic mode only).
+  // Portals lead to other worlds (classic mode only).
   static const portalRadius = 0.8;
   static const portalScoreGapMin = 3;
   static const portalScoreGapMax = 12;
   static const portalSideGap = 2.6;
-  static const portalLift = 3; // Islands climbed by one ride.
-  static const portalBonus = 3;
+  static const homePortalChance = 0.3;
+  static const homePortalChanceStep = 0.15;
+  static const homePortalChanceMax = 0.75;
   static const warpTime = 1.1;
   static const warpSwitch = 0.5;
   static const portalAppearTime = 0.45;
+
+  // Ice Peak: a landing ball keeps this share of its sideways speed and
+  // slides on until friction (u/s²) stops it.
+  static const iceKeep = 0.55;
+  static const iceFriction = 4.0;
+  static const iceStopSpeed = 0.15;
 
   static const debugInput = bool.fromEnvironment('HOOPFLICK_DEBUG');
   static const debugEventLimit = 4;

@@ -8,7 +8,7 @@ class ShotAward {
     required this.perfect,
     required this.bounce,
     required this.streak,
-    this.portal = false,
+    this.multiplier = 1,
   });
 
   final int points;
@@ -16,8 +16,8 @@ class ShotAward {
   final bool bounce;
   final int streak;
 
-  /// A ride through a portal rather than a landing.
-  final bool portal;
+  /// Points are multiplied this many times away from home.
+  final int multiplier;
 }
 
 class ShotScore {
@@ -25,33 +25,27 @@ class ShotScore {
   int perfectStreak = 0;
 
   /// Scores a first landing on an island: [perfect] when it hit the middle,
-  /// with a bonus after touching a side wall on the way.
-  ShotAward land({required bool perfect, required int wallBounces}) {
+  /// with a bonus after touching a side wall on the way, all of it times
+  /// [multiplier] in worlds away from home.
+  ShotAward land({
+    required bool perfect,
+    required int wallBounces,
+    int multiplier = 1,
+  }) {
     final bounce = wallBounces > 0;
     perfectStreak = perfect ? perfectStreak + 1 : 0;
     final base = perfect
         ? GameConfig.perfectBase +
               math.min<int>(perfectStreak - 1, GameConfig.perfectBonusMax)
         : 1;
-    final points = base + (bounce ? GameConfig.bounceBonus : 0);
+    final points = (base + (bounce ? GameConfig.bounceBonus : 0)) * multiplier;
     total += points;
     return ShotAward(
       points: points,
       perfect: perfect,
       bounce: bounce,
       streak: perfectStreak,
-    );
-  }
-
-  /// A ride through a portal: a flat bonus that leaves the streak alone.
-  ShotAward portal() {
-    total += GameConfig.portalBonus;
-    return ShotAward(
-      points: GameConfig.portalBonus,
-      perfect: false,
-      bounce: false,
-      streak: perfectStreak,
-      portal: true,
+      multiplier: multiplier,
     );
   }
 

@@ -11,6 +11,8 @@ import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
+import 'art/sky_pixels.dart';
+import 'art/world_skies.dart';
 import 'world_art.dart';
 
 class HoopFlickGame extends FlameGame {
@@ -62,9 +64,18 @@ class HoopFlickGame extends FlameGame {
   bool _lastFeedbackVisible = false;
   final _ballSheets = <String, Image>{};
   final _wingSheets = <String, Image>{};
-  Image? _portalSheet;
-  Image? _portalArrow;
+  final _portalSheets = <WorldId, Image>{};
+  final _portalMarks = <WorldId, Image>{};
   WorldPicture? _backdrop;
+  final _iceSky = IceSky();
+  final _moonSky = MoonSky();
+  Image? _groundImage;
+  String? _groundKey;
+
+  /// The world drawn last frame, and where the camera was when the ball
+  /// arrived there: far layers sink away from that height.
+  WorldId _shownWorld = WorldId.home;
+  double _arrivalCamera = 0;
   final _islandSprites = <String, IslandSprite>{};
 
   /// Where each island's grass line was drawn this frame, in screen pixels.
@@ -94,9 +105,13 @@ class HoopFlickGame extends FlameGame {
         if (style.winged)
           _load(style.wings).then((image) => _wingSheets[style.id] = image),
       ],
-      _load('assets/images/portal.png').then((image) => _portalSheet = image),
-      _load('assets/images/portal_arrow.png')
-          .then((image) => _portalArrow = image),
+      for (final world in WorldId.values) ...[
+        _load('assets/images/portals/${world.name}.png')
+            .then((image) => _portalSheets[world] = image),
+        _load('assets/images/portals/${world.name}_mark.png')
+            .then((image) => _portalMarks[world] = image),
+      ],
+      _load('assets/images/earth.png').then((image) => _moonSky.earth = image),
     ]);
   }
 
@@ -221,6 +236,24 @@ class HoopFlickGame extends FlameGame {
     } else if (core.state == GameState.warping &&
         core.warpProgress < GameConfig.warpSwitch) {
       _ballRotation += 14 * dt;
+    } else if (core.sliding) {
+      _ballRotation += core.slideSpeed * GameConfig.ballSpin * dt;
+    }
+    // On ice the throw starts wherever the sliding ball has got to.
+    if (core.state != GameState.aiming) {
+      _preview = const [];
+    } else if (core.sliding) {
+      _preview = core.previewTrajectory();
+    }
+    if (core.world != _shownWorld) {
+      _shownWorld = core.world;
+      _arrivalCamera = core.cameraBottom;
+    }
+    // The sky of the world a portal leads to is drawn before the ride.
+    if (core.portal?.destination case final destination?
+        when hasLayout && size.x > 0) {
+      _skyOf(destination)
+          ?.prepare((size.x / _pixel).ceil(), (size.y / _pixel).ceil());
     }
     // Flame calls update(0) during layout; notify the HUD on a frame tick.
     if (dt > 0) {
@@ -229,6 +262,7 @@ class HoopFlickGame extends FlameGame {
           core.state == GameState.warping ||
           core.portal?.id != _lastPortal ||
           core.touchdowns != _lastTouchdowns ||
+          (core.sliding && core.state == GameState.aiming) ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -248,8 +282,15 @@ class HoopFlickGame extends FlameGame {
     for (final image in [..._ballSheets.values, ..._wingSheets.values]) {
       image.dispose();
     }
-    _portalSheet?.dispose();
-    _portalArrow?.dispose();
+    for (final image in [..._portalSheets.values, ..._portalMarks.values]) {
+      image.dispose();
+    }
+    _moonSky.earth?.dispose();
+    _moonSky.earth = null;
+    _iceSky.dispose();
+    _moonSky.dispose();
+    _groundImage?.dispose();
+    _groundImage = null;
     _backdrop?.dispose();
     for (final sprite in _islandSprites.values) {
       sprite.dispose();
@@ -270,9 +311,17 @@ class HoopFlickGame extends FlameGame {
   /// Screen pixels per art pixel.
   double get _pixel => _unit / GameConfig.islandPixelsPerUnit;
 
-  /// Darkens the hill and the islands over the night backdrop.
-  Color? get _nightTint =>
-      darkBackground && !skyBackdrop ? const Color(0xFF66718C) : null;
+  /// Darkens the hill and the islands over the night backdrop at home.
+  Color? get _nightTint => core.world.isHome && darkBackground && !skyBackdrop
+      ? const Color(0xFF66718C)
+      : null;
+
+  /// How the islands of [world] look.
+  static IslandStyle styleOf(WorldId world) => switch (world) {
+    WorldId.home => IslandStyle.pixelLands,
+    WorldId.ice => IslandStyle.ice,
+    WorldId.moon => IslandStyle.moon,
+  };
 
   double _screenX(double x) => x * _unit;
   double _screenY(double y) => size.y - (y - core.cameraBottom) * _unit;
@@ -283,12 +332,31 @@ class HoopFlickGame extends FlameGame {
     _paintBackdrop(canvas);
     _paintIslands(canvas);
     super.renderTree(canvas);
-    if (core.state == GameState.warping) {
-      paintWarpTransition(canvas, Size(size.x, size.y), t: core.warpProgress);
-    }
   }
 
+  WorldSky? _skyOf(WorldId world) => switch (world) {
+    WorldId.home => null,
+    WorldId.ice => _iceSky,
+    WorldId.moon => _moonSky,
+  };
+
   void _paintBackdrop(Canvas canvas) {
+    final sky = _skyOf(core.world);
+    if (sky != null) {
+      sky.paint(
+        canvas,
+        SkyFrame(
+          size: Size(size.x, size.y),
+          pixel: _pixel,
+          climb:
+              math.max(0.0, core.cameraBottom - _arrivalCamera) *
+              GameConfig.islandPixelsPerUnit,
+          time: core.simulationTime,
+        ),
+      );
+      _paintFarGround(canvas);
+      return;
+    }
     final backdrop = _backdrop;
     if (backdrop == null) return;
     paintWorldPicture(
@@ -299,6 +367,46 @@ class HoopFlickGame extends FlameGame {
       unit: _unit,
       sky: skyBackdrop,
       groundTint: _nightTint,
+    );
+  }
+
+  /// The starting hill in another world: snow on Ice Peak, grey dust on the
+  /// Moon. Only seen when a portal opened low down.
+  void _paintFarGround(Canvas canvas) {
+    const ppu = GameConfig.islandPixelsPerUnit;
+    final pixel = _pixel;
+    final hillTop = core.ground.fold(
+      0.0,
+      (top, point) => math.max(top, point.y),
+    );
+    final top = (_screenY(hillTop) / pixel).round();
+    if (top * pixel >= size.y) return;
+    final width = (size.x / pixel).ceil();
+    final key = '${core.world.name}:$width';
+    if (_groundKey != key) {
+      _groundImage?.dispose();
+      final rows = (hillTop * ppu).ceil() + 2;
+      _groundImage = rasterizePixels(
+        groundFill(
+          height: rows,
+          tops: [
+            for (var x = 0; x < width; x++)
+              ((hillTop - groundHeight(core.ground, (x + 0.5) / ppu)) * ppu)
+                  .round(),
+          ],
+          colors: core.world == WorldId.ice ? snowGround : lunarSurface,
+          seed: 3,
+          craters: core.world == WorldId.moon,
+        ),
+      );
+      _groundKey = key;
+    }
+    final image = _groundImage!;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(0, top * pixel, image.width * pixel, image.height * pixel),
+      _pixelArt,
     );
   }
 
@@ -321,12 +429,13 @@ class HoopFlickGame extends FlameGame {
         ? null
         : ColorFilter.mode(tint, BlendMode.modulate);
     _surfaces.clear();
+    final style = styleOf(core.world);
     for (final island in core.islands) {
       final width = (island.halfWidth * 2 * ppu).round();
-      final key = '${island.seed}:$width';
+      final key = '${island.seed}:$width:${style.name}';
       live.add(key);
       final sprite = _islandSprites[key] ??= rasterizeIsland(
-        generateIsland(seed: island.seed, width: width),
+        generateIsland(seed: island.seed, width: width, style: style),
       );
       final left = (island.x * unit - sprite.originX * pixel).roundToDouble();
       final top =
@@ -374,6 +483,23 @@ class HoopFlickGame extends FlameGame {
     }
     _drawDust(canvas);
     _drawBall(canvas);
+    _drawWarp(canvas);
+  }
+
+  /// The ride covers everything, the ball included: it closes on the portal
+  /// and opens again around the ball in the new world.
+  void _drawWarp(Canvas canvas) {
+    final warp = core.warpPortal;
+    if (core.state != GameState.warping || warp == null) return;
+    final arriving = core.warpProgress >= GameConfig.warpSwitch;
+    final focus = arriving ? core.ball.position : Vec2(warp.x, warp.y);
+    paintWarpTransition(
+      canvas,
+      Size(size.x, size.y),
+      t: core.warpProgress,
+      to: warp.destination,
+      focus: Offset(_screenX(focus.x), _screenY(focus.y)),
+    );
   }
 
   /// Squash right after a touchdown, as if the ball were soft.
@@ -403,7 +529,11 @@ class HoopFlickGame extends FlameGame {
     final age = core.simulationTime - core.landTime;
     if (age < 0 || age > 0.35) return;
     final base = core.launchOrigin - const Vec2(0, GameConfig.ballRadius);
-    const colors = [Color(0xFF5CD483), Color(0xFF946D50)];
+    final colors = switch (core.world) {
+      WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
+      WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
+      WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
+    };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {
       final side = i.isEven ? 1.0 : -1.0;
@@ -434,7 +564,7 @@ class HoopFlickGame extends FlameGame {
   static const _portalOpening = 6;
 
   void _drawPortal(Canvas canvas, Portal portal, {required double age}) {
-    final sheet = _portalSheet;
+    final sheet = _portalSheets[portal.destination];
     if (sheet == null) return;
     final pixel = _pixel;
     final opening = age < GameConfig.portalAppearTime;
@@ -459,15 +589,16 @@ class HoopFlickGame extends FlameGame {
       rect,
       _pixelArt,
     );
-    // A double chevron bobs above it: this portal takes the ball up.
-    final arrow = _portalArrow;
-    if (opening || arrow == null || core.state == GameState.warping) return;
+    // Its mark bobs above it: a house for the way home, a snowflake for Ice
+    // Peak, a crescent for the Moon.
+    final mark = _portalMarks[portal.destination];
+    if (opening || mark == null || core.state == GameState.warping) return;
     final bob = (math.sin(core.simulationTime * 5) * 1.5).roundToDouble();
-    final width = arrow.width * pixel;
-    final height = arrow.height * pixel;
+    final width = mark.width * pixel;
+    final height = mark.height * pixel;
     canvas.drawImageRect(
-      arrow,
-      Rect.fromLTWH(0, 0, arrow.width.toDouble(), arrow.height.toDouble()),
+      mark,
+      Rect.fromLTWH(0, 0, mark.width.toDouble(), mark.height.toDouble()),
       Rect.fromLTWH(
         (center.dx - width / 2).roundToDouble(),
         (rect.top + (2 - bob) * pixel - height).roundToDouble(),

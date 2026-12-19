@@ -95,6 +95,63 @@ const pixelLandsIslands = IslandPalette(
   ],
 );
 
+/// Snow over glacier ice, with icicles instead of roots.
+const iceIslands = IslandPalette(
+  grassOutline: 0xFF1E2F5C,
+  grass: [
+    0xFFFFFFFF,
+    0xFFF1F7FF,
+    0xFFDCEBFA,
+    0xFFBFD6F2,
+    0xFF97B6E0,
+    0xFF6F8FC4,
+  ],
+  soil: [
+    0xFFBFF3FF,
+    0xFF8FDDF5,
+    0xFF68C3EA,
+    0xFF4CA6DB,
+    0xFF3A88C6,
+    0xFF2D6BAA,
+    0xFF22508A,
+  ],
+  soilOutline: 0xFF152B57,
+  rock: [0xFFD5DEE8, 0xFFA9B6C6, 0xFF7F8EA3, 0xFF5A687E],
+  rockOutline: 0xFF26324A,
+  root: [0xFFF2FDFF, 0xFFA6E4F7, 0xFF5FB4DE],
+  flowers: [(0xFF8FF0FF, 0xFFFFFFFF), (0xFFB8C8FF, 0xFFFFFFFF)],
+);
+
+/// Grey moon rock under pale dust, with glowing crystals.
+const moonIslands = IslandPalette(
+  grassOutline: 0xFF1C1E26,
+  grass: [
+    0xFFEDEDE8,
+    0xFFD3D3CE,
+    0xFFB8B8B4,
+    0xFF9E9E9B,
+    0xFF818285,
+    0xFF65676D,
+  ],
+  soil: [
+    0xFFA4A6AC,
+    0xFF83868E,
+    0xFF6B6E77,
+    0xFF585B64,
+    0xFF484A53,
+    0xFF3A3C45,
+    0xFF2C2E36,
+  ],
+  soilOutline: 0xFF14151B,
+  rock: [0xFFCBCBC8, 0xFFA5A5A3, 0xFF808183, 0xFF5F6065],
+  rockOutline: 0xFF22232A,
+  root: [0xFF9C9EA4, 0xFF7C7E85, 0xFF585A61],
+  flowers: [(0xFF7DF0FF, 0xFFE9FFFF), (0xFFC59BFF, 0xFFF3E9FF)],
+);
+
+/// The look of an island in each world.
+enum IslandStyle { pixelLands, ice, moon }
+
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
   IslandPixels(this.image, {required this.originX, required this.surfaceY});
@@ -110,19 +167,27 @@ class IslandPixels {
 
 /// Builds a floating island. In the Pixel Lands style it has a thick bumpy
 /// grass cap, a tapered soil body with a dark core, hanging roots, rocks,
-/// vines, tall grass and flowers. Every [seed] gives a different island.
+/// vines, tall grass and flowers. On Ice Peak the same shape is snow over
+/// glacier ice with icicles and snowy pines; on the Moon it is dust over
+/// cratered rock with pebbles floating under it. Every [seed] gives a
+/// different island, and the same seed the same shape in every style.
 IslandPixels generateIsland({
   required int seed,
   required int width,
-  IslandPalette palette = pixelLandsIslands,
-}) => _IslandBuilder(math.Random(seed), math.max(16, width), palette).build();
+  IslandStyle style = IslandStyle.pixelLands,
+}) => _IslandBuilder(math.Random(seed), math.max(16, width), switch (style) {
+  IslandStyle.pixelLands => pixelLandsIslands,
+  IslandStyle.ice => iceIslands,
+  IslandStyle.moon => moonIslands,
+}, style).build();
 
 class _IslandBuilder {
-  _IslandBuilder(this.random, this.w, this.p);
+  _IslandBuilder(this.random, this.w, this.p, this.style);
 
   final math.Random random;
   final int w;
   final IslandPalette p;
+  final IslandStyle style;
 
   static const _top = 15;
   static const _side = 5;
@@ -152,14 +217,30 @@ class _IslandBuilder {
 
   IslandPixels build() {
     _shape();
-    _paintSoil();
-    _paintCap();
-    _mossySide();
-    _moss();
-    _roots();
-    if (random.nextDouble() < 0.55) _rock();
-    _vines();
-    _grass();
+    switch (style) {
+      case IslandStyle.pixelLands:
+        _paintSoil();
+        _paintCap();
+        _mossySide();
+        _moss();
+        _roots();
+        if (random.nextDouble() < 0.55) _rock();
+        _vines();
+        _grass();
+      case IslandStyle.ice:
+        _paintIce();
+        _paintSnow();
+        _icicles();
+        if (random.nextDouble() < 0.3) _rock();
+        _snowTop();
+      case IslandStyle.moon:
+        _paintSoil();
+        _paintDust();
+        _craters();
+        _pebbles();
+        if (random.nextDouble() < 0.6) _rock();
+        _moonTop();
+    }
     return IslandPixels(image, originX: x0 + w ~/ 2, surfaceY: y0);
   }
 
@@ -659,5 +740,312 @@ class _IslandBuilder {
       image.put(x + i, y - 3, i == 0 ? spot : cap);
     }
     image.put(x - 1, y - 2, spot);
+  }
+
+  // ── Ice Peak ────────────────────────────────────────────────────────────
+
+  /// Glacier ice: light towards the rim, deep blue inside, crossed by bright
+  /// diagonal facets and a few dark cracks.
+  void _paintIce() {
+    final distance = _distanceToAir(2);
+    final slant = random.nextInt(7);
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        if (_kind(x, y) != 2) continue;
+        final edge = distance[y * image.width + x];
+        if (edge == 1) {
+          image.put(x, y, p.soilOutline);
+          continue;
+        }
+        var tone = switch (edge) {
+          2 => 1.2,
+          3 => 2.0,
+          4 => 2.8,
+          5 => 3.6,
+          6 => 4.4,
+          _ => 5.2,
+        };
+        final below = _airBelow(x, y);
+        if (below == 2) tone = 0.4;
+        if (below == 3) tone = math.min(tone, 1.2);
+        if (_kind(x, y - 1) == 1) tone += 1.2;
+        // Facets: bright stripes leaning one way, as in cut crystal.
+        final band = (x + slant - y * 0.7) % 9;
+        if (band < 1) tone -= 2.2;
+        if (band >= 1 && band < 1.8) tone -= 1.0;
+        if (random.nextDouble() < 0.012) tone = 0;
+        image.put(x, y, p.soil[tone.round().clamp(0, p.soil.length - 1)]);
+      }
+    }
+    // Cracks wander down through the ice.
+    final cracks = random.nextInt(w ~/ 20 + 2);
+    for (var i = 0; i < cracks; i++) {
+      var x = x0 + _range(3, w - 4);
+      var y = y0 + capBottom[x - x0] + 1;
+      for (var k = 0; k < _range(3, 7); k++) {
+        if (_kind(x, y) != 2) break;
+        image.put(x, y, p.soil[6]);
+        y += 1;
+        if (random.nextDouble() < 0.5) x += random.nextBool() ? 1 : -1;
+      }
+    }
+  }
+
+  /// A thick cap of snow: a crisp outline, bright on top and blue in the
+  /// shade where it overhangs the ice.
+  void _paintSnow() {
+    final g = p.grass;
+    for (var cx = 0; cx < w; cx++) {
+      final x = x0 + cx;
+      final top = y0 + capTop[cx];
+      final bottom = y0 + capBottom[cx];
+      for (var y = top; y < bottom; y++) {
+        final row = y - top;
+        final fromBottom = bottom - 1 - y;
+        final airAbove = _kind(x, y - 1) == 0;
+        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
+        final airBelow = _kind(x, y + 1) == 0;
+        int color;
+        if (airAbove || airSide || airBelow) {
+          color = p.grassOutline;
+        } else if (row == 1) {
+          color = random.nextDouble() < 0.7 ? g[0] : g[1];
+        } else if (fromBottom == 0) {
+          color = random.nextDouble() < 0.6 ? g[5] : g[4];
+        } else if (fromBottom == 1) {
+          color = g[4];
+        } else if (row == 2) {
+          color = g[1];
+        } else {
+          color = random.nextDouble() < 0.25 ? g[3] : g[2];
+        }
+        image.put(x, y, color);
+      }
+    }
+    // Sparkles in the snow.
+    for (var i = 0; i < w ~/ 6; i++) {
+      final cx = _range(1, w - 2);
+      final y = y0 + capTop[cx] + _range(2, 3);
+      if (_kind(x0 + cx, y) == 1 && y < y0 + capBottom[cx] - 2) {
+        image.put(x0 + cx, y, g[0]);
+      }
+    }
+  }
+
+  /// Icicles hang from the underside and from the snow at both ends.
+  void _icicles() {
+    final count = _range(4, 5 + w ~/ 10);
+    final used = <int>{};
+    for (var i = 0; i < count; i++) {
+      final cx = _range(1, w - 2);
+      if (used.any((u) => (u - cx).abs() < 2)) continue;
+      used.add(cx);
+      final fromIce = bodyBottom[cx] >= 0;
+      final bottom = fromIce ? bodyBottom[cx] : capBottom[cx];
+      final length = fromIce ? _range(3, 6 + w ~/ 9) : _range(2, 4);
+      _icicle(x0 + cx, y0 + bottom, length);
+    }
+  }
+
+  void _icicle(int x, int y, int length) {
+    final c = p.root;
+    for (var i = 0; i < length; i++) {
+      final wide = i < length ~/ 2;
+      image.under(x, y + i, i == length - 1 ? c[0] : c[1]);
+      if (wide) image.under(x + 1, y + i, c[2]);
+    }
+    image.under(x - 1, y, c[2]);
+  }
+
+  /// Snowy pines, ice crystals and drifts on top.
+  void _snowTop() {
+    var cx = _range(1, 5);
+    while (cx < w - 1) {
+      if (capTop[cx] != 0) {
+        cx++;
+        continue;
+      }
+      final roll = random.nextDouble();
+      if (roll < 0.11 && cx > 3 && cx < w - 4) {
+        _pine(x0 + cx, y0 - 1, _range(6, 11));
+        cx += _range(6, 9);
+      } else if (roll < 0.2) {
+        _crystal(x0 + cx, y0 - 1);
+        cx += _range(3, 6);
+      } else if (roll < 0.42) {
+        // A low drift: one or two pixels of snow above the line.
+        final length = _range(2, 4);
+        for (var k = 0; k < length && cx + k < w; k++) {
+          image.under(x0 + cx + k, y0 - 1, p.grass[k == 0 ? 2 : 1]);
+        }
+        cx += length + _range(2, 4);
+      } else {
+        cx += _range(1, 3);
+      }
+    }
+  }
+
+  void _pine(int x, int y, int height) {
+    const needles = [0xFF1D5A4A, 0xFF143F37, 0xFF0D2B28];
+    const trunk = 0xFF4A3426;
+    image.under(x, y, trunk);
+    final tiers = height - 1;
+    for (var i = 0; i < tiers; i++) {
+      final row = y - 1 - i;
+      // Three stacked cones, wider at the bottom of each.
+      final inTier = i % (tiers ~/ 3 + 1);
+      final half = math.max(0, (tiers - i) ~/ 2 - inTier ~/ 2);
+      for (var dx = -half; dx <= half; dx++) {
+        final edge = dx.abs() == half;
+        final top = inTier == tiers ~/ 3 || i == tiers - 1;
+        final color = top || (edge && i.isEven)
+            ? p.grass[1]
+            : (dx < 0 ? needles[0] : (dx == 0 ? needles[1] : needles[2]));
+        image.under(x + dx, row, color);
+      }
+    }
+    image.under(x, y - tiers - 1, p.grass[0]);
+  }
+
+  void _crystal(int x, int y) {
+    final (shine, core) = p.flowers[random.nextInt(p.flowers.length)];
+    final height = _range(2, 4);
+    for (var i = 0; i < height; i++) {
+      image.under(x, y - i, i == height - 1 ? core : shine);
+    }
+    if (random.nextBool()) {
+      image.under(x + 1, y, shine);
+      image.under(x + 1, y - 1, core);
+    }
+    image.under(x - 1, y, p.root[2]);
+  }
+
+  // ── Moon ────────────────────────────────────────────────────────────────
+
+  /// Pale dust over the rock: a crisp outline and soft grey layers.
+  void _paintDust() {
+    final g = p.grass;
+    for (var cx = 0; cx < w; cx++) {
+      final x = x0 + cx;
+      final top = y0 + capTop[cx];
+      final bottom = y0 + capBottom[cx];
+      for (var y = top; y < bottom; y++) {
+        final row = y - top;
+        final fromBottom = bottom - 1 - y;
+        final airAbove = _kind(x, y - 1) == 0;
+        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
+        final airBelow = _kind(x, y + 1) == 0;
+        int color;
+        if (airAbove || airSide || airBelow) {
+          color = p.grassOutline;
+        } else if (row == 1) {
+          color = random.nextDouble() < 0.25 ? g[0] : g[1];
+        } else if (fromBottom <= 1) {
+          color = fromBottom == 0 ? g[5] : g[4];
+        } else {
+          final r = random.nextDouble();
+          color = r < 0.2 ? g[1] : (r < 0.5 ? g[3] : g[2]);
+        }
+        image.put(x, y, color);
+      }
+    }
+  }
+
+  /// Craters pit the rock: a dark bowl, shaded on the side towards the
+  /// light and lit on the far rim, with dark grains of regolith around them.
+  void _craters() {
+    final count = _range(2, 3 + w ~/ 10);
+    for (var i = 0; i < count; i++) {
+      final cx = _range(3, w - 4);
+      final depth = bodyBottom[cx] - capBottom[cx];
+      final r = _range(2, math.max(2, math.min(5, depth ~/ 3)));
+      if (depth < 2 * r + 2) continue;
+      final x = x0 + cx;
+      final y =
+          y0 + capBottom[cx] + _range(r + 1, math.max(r + 1, depth - r - 2));
+      for (var dy = -r - 1; dy <= r + 1; dy++) {
+        for (var dx = -r - 1; dx <= r + 1; dx++) {
+          final px = x + dx;
+          final py = y + dy;
+          if (_kind(px, py) != 2 || image.at(px, py) == p.soilOutline) {
+            continue;
+          }
+          final d = math.sqrt(dx * dx + dy * dy * 1.4);
+          if (d <= r - 0.4) {
+            // The bowl: in shadow under the near (upper left) rim.
+            image.put(px, py, dx + dy < 0 ? p.soil[6] : p.soil[3]);
+          } else if (d <= r + 0.7) {
+            if (dx + dy > 0) image.put(px, py, p.soil[0]);
+            if (dx + dy < -1) image.put(px, py, p.soil[5]);
+          }
+        }
+      }
+    }
+    // Dark grains scattered over the rock.
+    final grains = w * 2;
+    for (var i = 0; i < grains; i++) {
+      final cx = _range(1, w - 2);
+      final depth = bodyBottom[cx] - capBottom[cx];
+      if (depth < 3) continue;
+      final px = x0 + cx;
+      final py = y0 + capBottom[cx] + _range(1, depth - 2);
+      final here = image.at(px, py);
+      if (_kind(px, py) != 2 || here == p.soilOutline) continue;
+      if (here == p.soil[0] || here == p.soil[6]) continue;
+      image.put(px, py, random.nextBool() ? p.soil[5] : p.soil[1]);
+    }
+  }
+
+  /// Small rocks drift under the island, held by nothing.
+  void _pebbles() {
+    final count = _range(1, 2 + w ~/ 16);
+    for (var i = 0; i < count; i++) {
+      final cx = _range(2, w - 4);
+      if (bodyBottom[cx] < 0) continue;
+      final x = x0 + cx;
+      final y = y0 + bodyBottom[cx] + _range(3, 8);
+      final wide = random.nextBool() ? 3 : 2;
+      for (var dy = 0; dy < 2; dy++) {
+        for (var dx = 0; dx < wide; dx++) {
+          final lit = dy == 0 && dx < wide - 1;
+          image.under(x + dx, y + dy, lit ? p.root[0] : p.root[2]);
+        }
+      }
+      if (wide == 3) image.put(x + 1, y + 1, p.root[1]);
+    }
+  }
+
+  /// Boulders and the odd glowing crystal on the dust.
+  void _moonTop() {
+    var cx = _range(1, 6);
+    while (cx < w - 1) {
+      if (capTop[cx] != 0) {
+        cx++;
+        continue;
+      }
+      final roll = random.nextDouble();
+      if (roll < 0.09) {
+        final size = _range(2, 3);
+        for (var dy = 0; dy < size; dy++) {
+          for (var dx = 0; dx <= size; dx++) {
+            final edge = dy == size - 1 || dx == 0 || dx == size;
+            image.under(
+              x0 + cx + dx,
+              y0 - 1 - dy,
+              edge ? p.rockOutline : (dx < size / 2 ? p.rock[0] : p.rock[2]),
+            );
+          }
+        }
+        cx += size + _range(3, 6);
+      } else if (roll < 0.13 && w >= 30) {
+        _crystal(x0 + cx, y0 - 1);
+        cx += _range(4, 7);
+      } else if (roll < 0.3) {
+        image.under(x0 + cx, y0 - 1, p.grass[3]);
+        cx += _range(2, 4);
+      } else {
+        cx += _range(1, 3);
+      }
+    }
   }
 }

@@ -15,8 +15,15 @@ class IslandSprite {
 }
 
 /// Rasterises [island] once, merging runs of equal pixels into rectangles.
-IslandSprite rasterizeIsland(IslandPixels island) {
-  final pixels = island.image;
+IslandSprite rasterizeIsland(IslandPixels island) => IslandSprite(
+  rasterizePixels(island.image),
+  originX: island.originX,
+  surfaceY: island.surfaceY,
+);
+
+/// Turns [pixels] into a GPU image of the same size, one rectangle for each
+/// run of equal pixels in a row.
+Image rasterizePixels(PixelImage pixels) {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
   final paint = Paint()..isAntiAlias = false;
@@ -43,9 +50,5 @@ IslandSprite rasterizeIsland(IslandPixels island) {
   final picture = recorder.endRecording();
   final image = picture.toImageSync(pixels.width, pixels.height);
   picture.dispose();
-  return IslandSprite(
-    image,
-    originX: island.originX,
-    surfaceY: island.surfaceY,
-  );
+  return image;
 }

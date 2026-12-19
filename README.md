@@ -11,7 +11,7 @@
   </p>
   <p>
     <a href="#how-to-play">How to play</a> ·
-    <a href="#portals">Portals</a> ·
+    <a href="#portals-and-worlds">Worlds</a> ·
     <a href="#star-challenges">Challenges</a> ·
     <a href="#your-ball-your-court">Customization</a> ·
     <a href="#run-it">Run it</a>
@@ -56,18 +56,29 @@ BOUNCE     +1 added to the landing's score
 
 Jumping over an island scores only the island you land on; the ones you skipped no longer count. A PERFECT landing off the wall earns both, so the first one scores 3. Your best score and ten best completed rounds are saved on the device.
 
-## Portals
+## Portals and worlds
 
-In a classic round, portals open at random scores: each round draws new thresholds. A portal hangs in the air beside the next island, away from the path of a plain jump, so getting in takes a deliberate throw; it closes at the next landing. Fly into it and pixel blocks cover the screen; when they clear, the ball stands on the island three above the one it jumped from. The ride is worth +3, the PERFECT streak carries on, and the islands it skipped no longer count. Challenges never open portals.
+In a classic round, portals open at random scores: each round draws new thresholds. A portal hangs in the air beside the next island, away from the path of a plain jump, so getting in takes a deliberate throw; it closes at the next landing. Its colour and the mark above it say where it leads. Fly in and the screen closes over the ball in the style of that world; when it opens again, the ball stands on the island it jumped from, in the new world. The score carries on. Challenges never open portals.
 
-The portal is a 32-bit pixel sprite: a three-armed swirl with a bright rim, a glint running round it, sparks and an arrow bobbing above. It opens in six frames and then loops at 12 frames per second.
+| World | Portal | What changes |
+| --- | --- | --- |
+| Pixel Lands (home) | Green with a gold rim, a house above | The world every round starts in. Pixel blocks cover the screen on the way back |
+| Ice Peak | Ice blue, a snowflake above | Points ×2. The ice is slippery: a ball keeps part of its sideways speed, slides on and can slide off the edge. You can aim while it slides. A night sky with the northern lights, snowy ranges and falling snow; frost creeps over the screen on the way in |
+| The Moon | Violet with stars, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Grey cratered islands with floating pebbles, the Milky Way, and the Earth turning slowly in the sky (one turn in 48 seconds); a star iris closes on the portal on the way in |
 
-<p align="center">
-  <img src="docs/screenshots/portal.png" width="280" alt="A purple pixel portal beside the next island with the hint to fly in and go up three islands">
-  <img src="docs/screenshots/lifted.png" width="280" alt="After the portal ride: PORTAL! +3 and the score up from 24 to 27">
-</p>
+From home a portal leads to Ice Peak or the Moon. Away from home, only the portal with the house leads back, and it turns up more often the longer you search: 30% for the first portal in a world, 15% more for each one after, up to 75%. A new round always starts at home.
 
-The game takes place in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. The other worlds, Rail Rush and Comic Verse, are switched off for now; their code stays in the git history.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/portal.png" width="230" alt="An ice-blue portal with a snowflake beside the next island and the hint to fly in to reach Ice Peak"><br><b>Find the portal</b></td>
+    <td align="center"><img src="docs/screenshots/ice.png" width="230" alt="Ice Peak: snowy islands with icicles under the northern lights, the Ice Peak ×2 badge and a dotted aim"><br><b>Ice Peak</b></td>
+    <td align="center"><img src="docs/screenshots/moon.png" width="230" alt="The Moon: grey cratered islands, the Earth in the sky and the curve of the Moon below, The Moon ×2 badge"><br><b>The Moon</b></td>
+  </tr>
+</table>
+
+Portals are 32-bit pixel sprites: a three-armed swirl with a bright rim, a glint running round it and sparks. They open in six frames and then loop at 12 frames per second.
+
+The game starts in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. Ice Peak and the Moon reuse the shapes and draw them as snow over glacier ice with icicles, or as dust over cratered rock. Their skies are drawn in code too, on the same pixel grid.
 
 ## Star challenges
 
@@ -128,8 +139,8 @@ The game works offline. There is no registration, advertising, in-app purchasing
 
 | Layer | Responsibility |
 | --- | --- |
-| Dart / `game_core` | Physics, states, landings, island layout, portals, and scoring without Flutter or Flame dependencies |
-| Flame / `game` | Rendering, generated pixel islands, pixel ball and portal sprites, effects, sound, and the game loop integration |
+| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, ice slides, and scoring without Flutter or Flame dependencies |
+| Flame / `game` | Rendering, generated pixel islands and world skies, pixel ball, portal and Earth sprites, transitions, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
 | `data` | Player profile, ball catalog, languages, and challenge rules |
 | `config` | Numeric parameters for physics and visuals |
@@ -176,7 +187,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **134 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, portal rides three islands up, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
+Both checks were run before publication: no analyzer issues and **152 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all three styles, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon and back home, where each portal may lead, ice slides that stop or run off the edge, aiming during a slide, Moon gravity and reach, double points away from home, the pixel skies and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
 
 ### Build for Android
 
@@ -203,10 +214,10 @@ The diagnostic overlay is off in normal builds.
 | Android | The basket version: release APK, interface, and shots on an API 34 emulator, installed on a Galaxy S23. The island version so far runs in widget tests and rendered screenshots only |
 | iOS | Project and icons prepared; build and launch have not been verified |
 
-Moving islands, obstacles, other worlds, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
+More worlds, moving islands, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
 
 ## Assets and rights
 
-The logo, balls, and court were created for the project. The pixel balls and the portal are drawn from them by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
+The logo, balls, and court were created for the project. The pixel balls and the portals are drawn by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Ice Peak and the Moon are drawn in code; the Earth is drawn by `tool/pixel_earth.py` from public domain Natural Earth coastlines. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
 
 A separate license for reusing the project's own code has not been selected. Making this repository public does not change the licenses of third-party assets.

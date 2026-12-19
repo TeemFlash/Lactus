@@ -71,4 +71,13 @@ void main() {
     expect(next.streak, 1);
     expect(score.total, GameConfig.perfectBase);
   });
+
+  test('away from home a landing is worth double', () {
+    final score = ShotScore();
+    final award = score.land(perfect: true, wallBounces: 1, multiplier: 2);
+    expect(award.points, (GameConfig.perfectBase + GameConfig.bounceBonus) * 2);
+    expect(award.multiplier, 2);
+    expect(award.streak, 1);
+    expect(score.total, award.points);
+  });
 }

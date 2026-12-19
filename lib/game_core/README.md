@@ -1,8 +1,8 @@
 # game_core
 
-Pure Dart with no Flutter, Flame, `dart:ui`, or platform services. `game_session.dart` holds the vector and ball types, the islands, the states (idle, aiming, flying, warping, game over), input in world units, fixed-step physics, landings, the camera and island spawning. `portals.dart` decides when a portal opens, `shot_score.dart` holds scoring and the PERFECT streak, and `terrain.dart` traces the walkable line of the starting hill. Numeric settings are in `../config/game_config.dart`.
+Pure Dart with no Flutter, Flame, `dart:ui`, or platform services. `game_session.dart` holds the vector and ball types, the islands, the states (idle, aiming, flying, warping, game over), input in world units, fixed-step physics, landings, the camera and island spawning. `worlds.dart` lists the worlds and their rules, `portals.dart` decides when a portal opens and where it leads, `shot_score.dart` holds scoring and the PERFECT streak, and `terrain.dart` traces the walkable line of the starting hill. Numeric settings are in `../config/game_config.dart`.
 
-Flutter passes coordinates already converted to world units: a width of 10 u, an upward Y axis, and the camera offset included. A drag is capped at `maxDrag`; releasing it launches the ball the opposite way, and the drag length sets the speed. New aims are refused while the ball flies or rides a portal.
+Flutter passes coordinates already converted to world units: a width of 10 u, an upward Y axis, and the camera offset included. A drag is capped at `maxDrag`; releasing it launches the ball the opposite way, and the drag length sets the speed. New aims are refused while the ball flies or rides a portal; on ice an aim may start while the ball still slides.
 
 ## Flight and landings
 
@@ -14,9 +14,21 @@ The jump preview runs the same integrator, gravity and walls as the real flight 
 
 Each round draws a seed (`roundSeed`) unless `seed` pins one, so a fixed seed replays the same sky. Islands are kept two screens above the camera; higher up they get narrower and further apart. After a scoring landing the camera eases up over `cameraTime` so the new island sits at `cameraAnchor`. Islands more than 6 u below the camera are dropped, except the one the ball stands on.
 
-## Portals
+## Portals and worlds
 
-In classic rounds (`portalsEnabled`), `PortalDirector` draws a random score threshold per portal. When it is due after a landing, a portal opens in the air beside the next island, away from the path of a plain hop, and closes at the next landing. Flying into it switches the state to warping: the ball is pulled in, and at `warpSwitch` it is moved onto the island `portalLift` (3) above the surface it flew from. Islands up to it are marked visited, the camera jumps there, and `ShotScore.portal()` adds `portalBonus` (+3) without breaking the streak. `lifts` counts the rides of a round.
+In classic rounds (`portalsEnabled`), `PortalDirector` draws a random score threshold per portal. When it is due after a landing, a portal opens in the air beside the next island, away from the path of a plain hop, and closes at the next landing. Each portal has a `destination`: from home Ice Peak or the Moon, picked at random; away from home the way back (`leadsHome`) with a chance of `homePortalChance` (30%) that grows by `homePortalChanceStep` for every portal opened in that world, up to `homePortalChanceMax`, and otherwise the other far world. A portal never leads to the world the ball is in.
+
+Flying into a portal switches the state to warping: the ball is pulled in, and at `warpSwitch`, while the screen is covered, `world` becomes the destination, `worldVisits` counts up and the ball is put back on the island it jumped from. The score and the streak carry on. `reset()` starts every round at home.
+
+| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` |
+| --- | --- | --- | --- | --- |
+| `home` | 1 | 1 | 1 | no |
+| `ice` | 2 | 1 | 1 | yes |
+| `moon` | 2 | 0.4 | 1.15 | no |
+
+`gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
+
+On ice (`slides`) a landing ball keeps `iceKeep` of its sideways speed in `slideSpeed` and slides while idle or aiming, slowed by `iceFriction` and bounced by the side walls. The aim follows it: the throw starts wherever the ball has got to. A ball that slides past the edge of its island drops off it and flies (any aim is cancelled). A portal that is due waits until the slide stops, since the next hop starts from there.
 
 ## Time
 

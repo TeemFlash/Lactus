@@ -90,6 +90,59 @@ void main() {
     expect(grass / painted, greaterThan(0.12));
   });
 
+  test('every world keeps the shape of a seed and changes its look', () {
+    for (var seed = 0; seed < 20; seed++) {
+      final home = generateIsland(seed: seed, width: 50);
+      for (final style in [IslandStyle.ice, IslandStyle.moon]) {
+        final island = generateIsland(seed: seed, width: 50, style: style);
+        final where = '${style.name} seed $seed';
+        expect(island.surfaceY, home.surfaceY, reason: where);
+        expect(island.originX, home.originX, reason: where);
+        expect(island.image.width, home.image.width, reason: where);
+        // The body under the middle is solid in every style.
+        for (var y = island.surfaceY + 1; y < island.surfaceY + 6; y++) {
+          expect(island.image.at(island.originX, y), isNot(0), reason: where);
+        }
+      }
+    }
+  });
+
+  test('ice and moon islands use their own colours', () {
+    for (final (style, palette) in [
+      (IslandStyle.ice, iceIslands),
+      (IslandStyle.moon, moonIslands),
+    ]) {
+      final colors = {
+        palette.grassOutline,
+        ...palette.grass,
+        ...palette.soil,
+        palette.soilOutline,
+        ...palette.rock,
+        palette.rockOutline,
+        ...palette.root,
+        for (final (petal, middle) in palette.flowers) ...[petal, middle],
+      };
+      var painted = 0;
+      var matching = 0;
+      var green = 0;
+      for (var seed = 0; seed < 30; seed++) {
+        final image = generateIsland(
+          seed: seed,
+          width: 30 + seed * 2,
+          style: style,
+        ).image;
+        for (final pixel in image.pixels) {
+          if (pixel == 0) continue;
+          painted++;
+          if (colors.contains(pixel)) matching++;
+          if (pixelLandsIslands.grass.contains(pixel)) green++;
+        }
+      }
+      expect(matching / painted, greaterThanOrEqualTo(0.9), reason: '$style');
+      expect(green, 0, reason: 'no Pixel Lands grass in $style');
+    }
+  });
+
   test('narrow widths are widened to a minimum island', () {
     final island = generateIsland(seed: 1, width: 4);
     expect(island.image.width, greaterThanOrEqualTo(16));

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../config/game_config.dart';
+import '../game_core/worlds.dart';
 import 'art/noise.dart';
 
 export 'art/noise.dart' show hash01;
@@ -156,13 +157,43 @@ void _paintSky(
 
 // ---------------------------------------------------------------------------
 // The portal ride, drawn in screen pixels on top of everything. [t] runs 0..1
-// and the screen is fully covered at GameConfig.warpSwitch, when the ball is
-// moved up out of sight.
+// and the screen is fully covered at GameConfig.warpSwitch, when the world
+// changes out of sight. Each world has its own way in: home builds up out of
+// blocks of sky, grass and soil, Ice Peak frosts over from the edges like a
+// window, and the Moon closes in an iris of stars rushing past.
 
-void paintWarpTransition(Canvas canvas, Size size, {required double t}) {
+void paintWarpTransition(
+  Canvas canvas,
+  Size size, {
+  required double t,
+  WorldId to = WorldId.home,
+  Offset? focus,
+}) {
   const mid = GameConfig.warpSwitch;
   final closing = t < mid;
-  final k = closing ? t / mid : (t - mid) / (1 - mid);
+  final k = (closing ? t / mid : (t - mid) / (1 - mid)).clamp(0.0, 1.0);
+  switch (to) {
+    case WorldId.home:
+      _blocks(canvas, size, closing: closing, k: k);
+    case WorldId.ice:
+      _frost(canvas, size, closing: closing, k: k);
+    case WorldId.moon:
+      _starIris(
+        canvas,
+        size,
+        closing: closing,
+        k: k,
+        focus: focus ?? Offset(size.width / 2, size.height * 0.45),
+      );
+  }
+}
+
+void _blocks(
+  Canvas canvas,
+  Size size, {
+  required bool closing,
+  required double k,
+}) {
   final paint = Paint()..isAntiAlias = false;
   // Blocks of sky, grass and soil pop in, then fall away the same way.
   const columns = 12;
@@ -185,6 +216,119 @@ void paintWarpTransition(Canvas canvas, Size size, {required double t}) {
         Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
         paint,
       );
+    }
+  }
+}
+
+/// Frost creeps in from the edges in clumps, its growing front glinting,
+/// and later melts from the middle out.
+void _frost(
+  Canvas canvas,
+  Size size, {
+  required bool closing,
+  required double k,
+}) {
+  final paint = Paint()..isAntiAlias = false;
+  const columns = 27;
+  final cell = size.width / columns;
+  final rows = (size.height / cell).ceil();
+  final reach = math.min(columns, rows) / 2;
+  const colors = [
+    Color(0xFFF4FBFF),
+    Color(0xFFD6F0FF),
+    Color(0xFFAEDDF7),
+    Color(0xFF86C4EC),
+  ];
+  final front = closing ? k : 1 - k;
+  for (var y = 0; y < rows; y++) {
+    for (var x = 0; x < columns; x++) {
+      final edge =
+          math.min(math.min(x, columns - 1 - x), math.min(y, rows - 1 - y)) /
+          reach;
+      final order =
+          (edge.clamp(0.0, 1.0) * 0.78 +
+                  hash01(x ~/ 2, y ~/ 2, 63) * 0.14 +
+                  hash01(x, y, 64) * 0.08)
+              .clamp(0.0, 1.0);
+      if (order > front) continue;
+      final shade = (hash01(x, y, 65) * 2 + edge * 2).floor().clamp(0, 3);
+      paint.color = front - order < 0.04
+          ? const Color(0xFFFFFFFF)
+          : colors[shade];
+      canvas.drawRect(
+        Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
+        paint,
+      );
+    }
+  }
+}
+
+/// Deep space closes in a round iris with a violet rim on [focus] while
+/// stars streak out of it; the iris opens again on the far side.
+void _starIris(
+  Canvas canvas,
+  Size size, {
+  required bool closing,
+  required double k,
+  required Offset focus,
+}) {
+  final paint = Paint()..isAntiAlias = false;
+  final cell = size.width / 45;
+  final cx = focus.dx.clamp(0.0, size.width);
+  final cy = focus.dy.clamp(0.0, size.height);
+  final dx = math.max(cx, size.width - cx);
+  final dy = math.max(cy, size.height - cy);
+  final far = math.sqrt(dx * dx + dy * dy) + cell;
+  final eased = closing ? 1 - math.pow(1 - k, 2) : math.pow(k, 2);
+  final radius = far * (closing ? 1 - eased : eased);
+  final rows = (size.height / cell).ceil();
+  const space = Color(0xFF05060F);
+  const rim = Color(0xFFC59BFF);
+  for (var row = 0; row < rows; row++) {
+    final top = row * cell;
+    final rowDy = (top + cell / 2 - cy).abs();
+    if (rowDy >= radius) {
+      paint.color = space;
+      canvas.drawRect(Rect.fromLTWH(0, top, size.width, cell + 0.5), paint);
+      continue;
+    }
+    final half =
+        (math.sqrt(radius * radius - rowDy * rowDy) / cell).floor() * cell;
+    paint.color = space;
+    canvas.drawRect(Rect.fromLTRB(0, top, cx - half, top + cell + 0.5), paint);
+    canvas.drawRect(
+      Rect.fromLTRB(cx + half, top, size.width, top + cell + 0.5),
+      paint,
+    );
+    paint.color = rim;
+    canvas.drawRect(
+      Rect.fromLTRB(cx - half - cell, top, cx - half, top + cell + 0.5),
+      paint,
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(cx + half, top, cx + half + cell, top + cell + 0.5),
+      paint,
+    );
+  }
+  // Streaks run straight out of the middle, longer as they speed up.
+  const streaks = [Color(0xFFFFFFFF), Color(0xFFBFD8FF), Color(0xFFC59BFF)];
+  final travel = closing ? k : 1 + k;
+  final dot = cell / 2;
+  for (var i = 0; i < 56; i++) {
+    final angle = hash01(i, 66) * 2 * math.pi;
+    final speed = 0.6 + hash01(i, 67) * 0.8;
+    final progress = (hash01(i, 68) + travel * speed) % 1;
+    final distance = progress * far;
+    final length = 1 + (progress * 5).floor();
+    for (var j = 0; j < length; j++) {
+      final r = distance - j * dot;
+      if (r < radius + cell) break;
+      final x = ((cx + math.cos(angle) * r) / dot).floor() * dot;
+      final y = ((cy + math.sin(angle) * r) / dot).floor() * dot;
+      paint.color = streaks[i % streaks.length].withValues(
+        alpha: 1 - j / (length + 1),
+      );
+      canvas.drawRect(Rect.fromLTWH(x, y, dot + 0.3, dot + 0.3), paint);
     }
   }
 }

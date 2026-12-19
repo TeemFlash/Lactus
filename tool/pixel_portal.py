@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""The Pixel Lands portal, drawn as 32-bit pixel art.
+"""The portals of Lactus, drawn as 32-bit pixel art.
 
-Writes assets/images/portal.png, a sheet of CELL x CELL frames:
+Every world the ball can travel to has its own colours. For each of them
+this writes assets/images/portals/<world>.png, a sheet of CELL x CELL frames:
 
-* row 0: LOOP frames of the open portal. Three spiral arms of violet light
-  turn into a dark core inside a bright rim, sparks twinkle around it and
-  motes fall inwards. The loop is seamless.
+* row 0: LOOP frames of the open portal. Three spiral arms of light turn
+  into a dark core inside a bright rim, sparks twinkle around it and motes
+  fall inwards. The loop is seamless. The Moon portal has stars inside.
 * row 1: OPEN frames of the portal growing from a point, with a little
   overshoot, played once when it appears.
 
-and assets/images/portal_arrow.png, the double chevron that bobs above the
-portal to say it lifts the ball upwards.
+and assets/images/portals/<world>_mark.png, the sign that bobs above the
+portal to say where it leads: a house for home, a snowflake for Ice Peak and
+a crescent for the Moon.
 
 Everything comes from this script: no outside art. Run from the repository
 root:  python3 tool/pixel_portal.py
@@ -24,30 +26,59 @@ import os
 import numpy as np
 from PIL import Image
 
-OUT = 'assets/images'
+OUT = 'assets/images/portals'
 CELL = 56
 LOOP = 12
 OPEN = 6
 RADIUS = 22  # the ring's outer edge: 0.8 world units at 27 pixels per unit
 ARMS = 3
 
-PALETTE = [
-    (10, 4, 24),  # 0 the void
-    (27, 10, 61),  # 1 outline
-    (47, 18, 112),  # 2
-    (75, 31, 168),  # 3
-    (115, 52, 214),  # 4
-    (165, 75, 235),  # 5
-    (216, 108, 242),  # 6
-    (247, 168, 255),  # 7
-    (255, 255, 255),  # 8
-]
+# Nine tones per portal: the void, the outline, then darkest to brightest.
+PALETTES = {
+    # Deep space violet, with stars in the swirl.
+    'moon': [
+        (10, 4, 24),
+        (27, 10, 61),
+        (47, 18, 112),
+        (75, 31, 168),
+        (115, 52, 214),
+        (165, 75, 235),
+        (216, 108, 242),
+        (247, 168, 255),
+        (255, 255, 255),
+    ],
+    # Glacier blues.
+    'ice': [
+        (6, 20, 44),
+        (12, 38, 78),
+        (22, 66, 124),
+        (34, 104, 172),
+        (58, 148, 214),
+        (98, 192, 238),
+        (150, 226, 250),
+        (212, 246, 255),
+        (255, 255, 255),
+    ],
+    # The grass of Pixel Lands with a golden rim: the way home.
+    'home': [
+        (10, 26, 14),
+        (18, 48, 31),
+        (30, 85, 52),
+        (51, 128, 70),
+        (70, 184, 102),
+        (92, 212, 131),
+        (246, 215, 67),
+        (255, 240, 160),
+        (255, 255, 255),
+    ],
+}
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
 
 
-def frame(t: float, scale: float = 1.0) -> np.ndarray:
+def frame(t: float, scale: float = 1.0, stars: bool = False) -> np.ndarray:
     """Palette indices of one frame (-1 is transparent). [t] runs 0..1 over
-    the loop; [scale] shrinks the portal while it opens."""
+    the loop; [scale] shrinks the portal while it opens; [stars] scatters
+    stars through the swirl."""
     radius = RADIUS * scale
     out = np.full((CELL, CELL), -1)
     if radius < 1.5:
@@ -79,6 +110,16 @@ def frame(t: float, scale: float = 1.0) -> np.ndarray:
     rim_value = 6 + np.where(shine > 0.55, 2, np.where(shine > 0.18, 1, 0))
     rim_value = np.where(edge < 0.3, np.minimum(rim_value, 7) - 1, rim_value)
     out = np.where(band, np.clip(rim_value, 0, 8), out)
+
+    # Stars turn slowly with the swirl, deep inside it.
+    if stars and scale >= 0.5:
+        for i in range(9):
+            a = i * 2.39996 + turn / ARMS
+            r = (radius - rim - 2) * math.sqrt((i + 0.5) / 9)
+            x = int(CELL / 2 + math.cos(a) * r)
+            y = int(CELL / 2 + math.sin(a) * r)
+            if 0 <= x < CELL and 0 <= y < CELL and inner[y, x]:
+                out[y, x] = 8 if i % 3 else 7
 
     # A dark outline, one pixel thick, holds it together on any background.
     disc = rho < radius + 0.4
@@ -118,47 +159,92 @@ def frame(t: float, scale: float = 1.0) -> np.ndarray:
     return out
 
 
-def to_image(index: np.ndarray) -> Image.Image:
+def to_image(index: np.ndarray, palette: list) -> Image.Image:
     rgba = np.zeros(index.shape + (4,), dtype=np.uint8)
-    for i, color in enumerate(PALETTE):
+    for i, color in enumerate(palette):
         rgba[index == i] = color + (255,)
     return Image.fromarray(rgba, 'RGBA')
 
 
-ARROW = [
-    '....oo....',
-    '...owwo...',
-    '..owppwo..',
-    '.owpooawo.',
-    'owpo..oawo',
-    'ooo.oo.ooo',
-    '...owwo...',
-    '..owppwo..',
-    '.owpooawo.',
-    'owpo..oawo',
-    'ooo....ooo',
-]
-ARROW_TONES = {'o': PALETTE[1], 'w': PALETTE[8], 'p': PALETTE[7], 'a': PALETTE[6]}
+# The signs above the portals. 'w' is the brightest tone, 'p' the next and
+# 'a' an accent; every shape gets a one-pixel outline in the portal's own
+# outline colour, so it reads on a day sky and in space alike.
+MARKS = {
+    'home': [
+        '....w....',
+        '...waw...',
+        '..waaaw..',
+        '.waaaaaw.',
+        'wwwwwwwww',
+        '.wwwwwww.',
+        '.wwppwww.',
+        '.wwppwww.',
+        '.wwppwww.',
+    ],
+    'ice': [
+        '....w....',
+        '.w..w..w.',
+        '..w.w.w..',
+        '...pwp...',
+        'wwwwawwww',
+        '...pwp...',
+        '..w.w.w..',
+        '.w..w..w.',
+        '....w....',
+    ],
+    'moon': [
+        '...www...',
+        '..wwp....',
+        '.wwp.....',
+        '.wwp...a.',
+        '.wwp..aaa',
+        '.wwp...a.',
+        '.wwp.....',
+        '..wwp....',
+        '...www...',
+    ],
+}
 
 
-def arrow() -> Image.Image:
-    image = Image.new('RGBA', (len(ARROW[0]), len(ARROW)))
-    for y, row in enumerate(ARROW):
+def mark(name: str, palette: list) -> Image.Image:
+    rows = MARKS[name]
+    if name == 'home':
+        # A gold roof over white walls and a green door.
+        tones = {'w': (255, 255, 255), 'a': palette[6], 'p': palette[3]}
+    else:
+        tones = {'w': palette[8], 'p': palette[6], 'a': palette[7]}
+    h, w = len(rows), len(rows[0])
+    image = Image.new('RGBA', (w + 2, h + 2))
+    filled = {(x + 1, y + 1) for y, row in enumerate(rows)
+              for x, c in enumerate(row) if c != '.'}
+    for x, y in [(x, y) for x in range(w + 2) for y in range(h + 2)]:
+        if (x, y) in filled:
+            continue
+        if any((x + dx, y + dy) in filled
+               for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            image.putpixel((x, y), palette[1] + (255,))
+    for y, row in enumerate(rows):
         for x, c in enumerate(row):
             if c != '.':
-                image.putpixel((x, y), ARROW_TONES[c] + (255,))
+                image.putpixel((x + 1, y + 1), tones[c] + (255,))
     return image
 
 
 def main() -> None:
-    sheet = Image.new('RGBA', (CELL * LOOP, CELL * 2))
-    for i in range(LOOP):
-        sheet.paste(to_image(frame(i / LOOP)), (i * CELL, 0))
-    for i, scale in enumerate([0.12, 0.32, 0.55, 0.8, 1.08, 1.0]):
-        sheet.paste(to_image(frame(0, scale)), (i * CELL, CELL))
-    sheet.save(os.path.join(OUT, 'portal.png'), optimize=True)
-    arrow().save(os.path.join(OUT, 'portal_arrow.png'), optimize=True)
-    print('wrote portal.png and portal_arrow.png')
+    os.makedirs(OUT, exist_ok=True)
+    for name, palette in PALETTES.items():
+        stars = name == 'moon'
+        sheet = Image.new('RGBA', (CELL * LOOP, CELL * 2))
+        for i in range(LOOP):
+            sheet.paste(to_image(frame(i / LOOP, stars=stars), palette),
+                        (i * CELL, 0))
+        for i, scale in enumerate([0.12, 0.32, 0.55, 0.8, 1.08, 1.0]):
+            sheet.paste(to_image(frame(0, scale, stars=stars), palette),
+                        (i * CELL, CELL))
+        sheet.save(os.path.join(OUT, f'{name}.png'), optimize=True)
+        mark(name, palette).save(os.path.join(OUT, f'{name}_mark.png'),
+                                 optimize=True)
+    print('wrote', ', '.join(f'{n}.png' for n in PALETTES), 'and their marks')
 
 
 if __name__ == '__main__':
