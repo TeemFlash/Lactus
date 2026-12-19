@@ -3,6 +3,12 @@ import 'dart:ui';
 
 import '../config/game_config.dart';
 import '../game_core/worlds.dart';
+import 'art/noise.dart';
+import 'art/pixel_world.dart';
+import 'art/rails_world.dart';
+import 'art/vortex.dart';
+
+export 'art/noise.dart' show hash01;
 
 /// Colors used to draw hoops, aim dots and portals in one world.
 class WorldPalette {
@@ -76,14 +82,6 @@ const _magenta = Color(0xFFFF3EA5);
 const _cyan = Color(0xFF22E6FF);
 const _nightInk = Color(0xFF1B1F4A);
 
-/// Deterministic noise in [0, 1) for decorations that must not flicker.
-double hash01(int a, [int b = 0, int c = 0]) {
-  var h = a * 374761393 + b * 668265263 + c * 2147483647;
-  h = (h ^ (h >> 13)) * 1274126177;
-  h = h ^ (h >> 16);
-  return (h & 0xFFFFFF) / 0x1000000;
-}
-
 /// Paints a world's backdrop in screen pixels. [camera] is the camera's
 /// bottom edge in world units and [unit] the number of pixels per unit.
 void paintWorldBackground(
@@ -98,306 +96,12 @@ void paintWorldBackground(
     case WorldId.home:
       return;
     case WorldId.pixel:
-      _pixelBackground(canvas, size, camera * unit, unit, time);
+      paintPixelWorld(canvas, size, camera * unit, unit, time);
     case WorldId.rails:
-      _railsBackground(canvas, size, camera * unit, unit, time);
+      paintRailsWorld(canvas, size, time);
     case WorldId.comic:
       _comicBackground(canvas, size, camera * unit, unit, time);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Pixel Lands: a 16-bit dusk with stars, blocky hills and floating islands.
-
-void _pixelBackground(
-  Canvas canvas,
-  Size size,
-  double cameraPx,
-  double unit,
-  double time,
-) {
-  final w = size.width;
-  final h = size.height;
-  const bands = [
-    Color(0xFF14163A),
-    Color(0xFF1F2457),
-    Color(0xFF2E3577),
-    Color(0xFF47468F),
-    Color(0xFF6E559E),
-    Color(0xFFB0679A),
-    Color(0xFFE88A6A),
-  ];
-  final band = h / bands.length;
-  final paint = Paint();
-  for (var i = 0; i < bands.length; i++) {
-    paint.color = bands[i];
-    canvas.drawRect(Rect.fromLTWH(0, i * band, w, band + 1), paint);
-  }
-  // Stars drift slowly and twinkle in steps.
-  final block = unit * 0.25;
-  final starShift = cameraPx * 0.08;
-  for (var i = 0; i < 46; i++) {
-    final x = hash01(i, 1) * w;
-    final y = (hash01(i, 2) * h * 1.6 + starShift) % (h * 1.6) - h * 0.3;
-    final twinkle = ((time * 2 + hash01(i, 3) * 4).floor() % 4) == 0;
-    paint.color = Color(twinkle ? 0xFFFFF6C8 : 0xBBFFFFFF);
-    final s = twinkle ? block : block * 0.6;
-    canvas.drawRect(Rect.fromLTWH(x, y, s, s), paint);
-  }
-  // Moon.
-  final moonY = h * 0.18 + cameraPx * 0.05;
-  if (moonY < h + block * 8) {
-    paint.color = const Color(0xFFF6EFC4);
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.72, moonY, block * 6, block * 6),
-      paint,
-    );
-    paint.color = const Color(0xFFD9CF98);
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.72 + block, moonY + block * 2, block, block),
-      paint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.72 + block * 3.5, moonY + block * 4, block, block),
-      paint,
-    );
-  }
-  // Far hills: stepped columns.
-  final farBase = h + cameraPx * 0.25;
-  paint.color = const Color(0xFF3A2F6B);
-  final column = block * 2;
-  for (var x = 0.0; x < w; x += column) {
-    final i = (x / column).floor();
-    final height =
-        (3 + 2 * math.sin(i * 0.55) + 1.5 * math.sin(i * 1.7 + 1)).round() *
-        column;
-    canvas.drawRect(
-      Rect.fromLTWH(x, farBase - height - h * 0.18, column, height + h),
-      paint,
-    );
-  }
-  // Ground with grass, dirt and a few trees, scrolling away as we climb.
-  final groundTop = h * 0.86 + cameraPx * 0.55;
-  if (groundTop < h) {
-    for (var x = 0.0; x < w; x += column) {
-      final i = (x / column).floor();
-      final bump = (math.sin(i * 0.8) * 1.2).round() * column * 0.5;
-      paint.color = const Color(0xFF6B3F22);
-      canvas.drawRect(Rect.fromLTWH(x, groundTop - bump, column, h), paint);
-      paint.color = const Color(0xFF4B2A16);
-      for (var row = 1; row < 6; row++) {
-        if (hash01(i, row) < 0.35) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              x,
-              groundTop - bump + row * column,
-              column * 0.5,
-              column * 0.5,
-            ),
-            paint,
-          );
-        }
-      }
-      paint.color = const Color(0xFF3FAF45);
-      canvas.drawRect(
-        Rect.fromLTWH(x, groundTop - bump, column, column * 0.6),
-        paint,
-      );
-      if (i % 7 == 3) _pixelTree(canvas, x, groundTop - bump, column, paint);
-    }
-  }
-  // Floating islands repeat as the camera climbs.
-  const spacing = 7.0;
-  final cameraUnits = cameraPx / unit;
-  final first = ((cameraUnits * 0.6) / spacing).floor() - 1;
-  for (var k = first; k < first + 4; k++) {
-    if (k < 1) continue;
-    final worldY = k * spacing;
-    final y = h - (worldY - cameraUnits * 0.6) * unit;
-    final left = hash01(k, 7) < 0.5;
-    final blocks = 4 + (hash01(k, 8) * 4).floor();
-    final x = left ? -column : w - (blocks - 1) * column;
-    for (var b = 0; b < blocks; b++) {
-      final depth = b == 0 || b == blocks - 1 ? 1 : 2;
-      paint.color = const Color(0xFF6B3F22);
-      canvas.drawRect(
-        Rect.fromLTWH(x + b * column, y, column, column * depth),
-        paint,
-      );
-      paint.color = const Color(0xFF3FAF45);
-      canvas.drawRect(
-        Rect.fromLTWH(x + b * column, y, column, column * 0.5),
-        paint,
-      );
-    }
-    if (hash01(k, 9) < 0.6) {
-      _pixelTree(canvas, x + column * (blocks ~/ 2), y, column, paint);
-    }
-  }
-  // Soften the backdrop so the court stays readable.
-  paint.color = const Color(0x2A000000);
-  canvas.drawRect(Offset.zero & size, paint);
-}
-
-void _pixelTree(Canvas canvas, double x, double ground, double s, Paint paint) {
-  paint.color = const Color(0xFF5A341C);
-  canvas.drawRect(
-    Rect.fromLTWH(x + s * 0.25, ground - s * 2, s * 0.5, s * 2),
-    paint,
-  );
-  paint.color = const Color(0xFF2E8A3A);
-  canvas.drawRect(
-    Rect.fromLTWH(x - s * 0.5, ground - s * 3.5, s * 2, s * 1.5),
-    paint,
-  );
-  paint.color = const Color(0xFF3FAF45);
-  canvas.drawRect(Rect.fromLTWH(x, ground - s * 4, s, s * 0.75), paint);
-}
-
-// ---------------------------------------------------------------------------
-// Rail Rush: a sunny top-down rail yard that keeps running under the court.
-
-void _railsBackground(
-  Canvas canvas,
-  Size size,
-  double cameraPx,
-  double unit,
-  double time,
-) {
-  final w = size.width;
-  final h = size.height;
-  final paint = Paint();
-  // Gravel bed between two rows of rooftops.
-  paint.color = const Color(0xFFB9A58A);
-  canvas.drawRect(Offset.zero & size, paint);
-  final run = time * unit * 9 + cameraPx;
-  // Gravel speckles scroll with the run.
-  paint.color = const Color(0xFF9C8A70);
-  final grain = unit * 0.16;
-  for (var i = 0; i < 70; i++) {
-    final x = hash01(i, 11) * w;
-    final y = (hash01(i, 12) * h + run) % h;
-    canvas.drawRect(Rect.fromLTWH(x, y, grain, grain), paint);
-  }
-  final side = w * 0.12;
-  final lane = (w - side * 2) / 3;
-  for (var l = 0; l < 3; l++) {
-    final cx = side + lane * (l + 0.5);
-    // Sleepers.
-    paint.color = const Color(0xFF7A5232);
-    final tieGap = unit * 0.9;
-    final offset = run % tieGap;
-    for (var y = -tieGap + offset; y < h + tieGap; y += tieGap) {
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(cx, y),
-          width: lane * 0.78,
-          height: unit * 0.22,
-        ),
-        paint,
-      );
-    }
-    // Steel rails.
-    paint.color = const Color(0xFF8C97A6);
-    for (final dx in [-lane * 0.26, lane * 0.26]) {
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(cx + dx, h / 2),
-          width: unit * 0.12,
-          height: h,
-        ),
-        paint,
-      );
-    }
-  }
-  // Trains rush down the outer lanes from time to time.
-  for (var l = 0; l < 3; l += 2) {
-    final period = 5.0 + l;
-    final phase = (time + l * 1.7) % period;
-    final length = h * 0.9;
-    final y = -length + phase / 1.4 * (h + length);
-    if (y > h) continue;
-    final cx = side + lane * (l + 0.5);
-    final body = Rect.fromLTWH(cx - lane * 0.4, y, lane * 0.8, length);
-    paint.color = l == 0 ? const Color(0xFF2F7DE1) : const Color(0xFFFF8A1F);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(body, Radius.circular(unit * 0.3)),
-      paint,
-    );
-    paint.color = const Color(0x33FFFFFF);
-    canvas.drawRect(
-      Rect.fromLTWH(body.left + lane * 0.1, y, lane * 0.12, length),
-      paint,
-    );
-    paint.color = const Color(0xFF1C2A3A);
-    for (var c = 1; c < 4; c++) {
-      canvas.drawRect(
-        Rect.fromLTWH(body.left, y + length * c / 4, body.width, unit * 0.1),
-        paint,
-      );
-    }
-    paint.color = const Color(0xFFFFF4A8);
-    canvas.drawRect(
-      Rect.fromLTWH(
-        body.left + body.width * 0.2,
-        body.bottom - unit * 0.25,
-        body.width * 0.6,
-        unit * 0.15,
-      ),
-      paint,
-    );
-  }
-  // Colorful rooftops with graffiti stripes on both sides.
-  const roofs = [
-    Color(0xFFFF5D8F),
-    Color(0xFF29C7AC),
-    Color(0xFFFFC233),
-    Color(0xFF7B61FF),
-    Color(0xFF4FC3F7),
-  ];
-  final roofHeight = unit * 2.6;
-  final roofRun = cameraPx * 0.9 + time * unit * 9;
-  for (var s = 0; s < 2; s++) {
-    final x = s == 0 ? 0.0 : w - side;
-    final first = (-roofRun / roofHeight).floor() - 1;
-    for (var k = first; k < first + (h / roofHeight).ceil() + 3; k++) {
-      final y = k * roofHeight + roofRun;
-      final color = roofs[(k * 3 + s * 2).abs() % roofs.length];
-      paint.color = color;
-      canvas.drawRect(
-        Rect.fromLTWH(x, y, side, roofHeight - unit * 0.15),
-        paint,
-      );
-      paint.color = const Color(0x40000000);
-      canvas.drawRect(
-        Rect.fromLTWH(x, y + roofHeight - unit * 0.5, side, unit * 0.35),
-        paint,
-      );
-      paint.color = const Color(0xCCFFFFFF);
-      if (hash01(k, s, 5) < 0.5) {
-        canvas.drawRect(
-          Rect.fromLTWH(
-            x + side * 0.2,
-            y + unit * 0.4,
-            side * 0.6,
-            unit * 0.18,
-          ),
-          paint,
-        );
-      }
-    }
-  }
-  // Wind lines sell the speed.
-  paint.color = const Color(0x66FFFFFF);
-  for (var i = 0; i < 9; i++) {
-    final x = hash01(i, 21) * w;
-    final length = unit * (1.5 + hash01(i, 22) * 2.5);
-    final y = (hash01(i, 23) * h * 1.4 + run * 1.8) % (h * 1.4) - length;
-    canvas.drawRect(Rect.fromLTWH(x, y, unit * 0.06, length), paint);
-  }
-  // Sunny wash keeps hoops readable.
-  paint.color = const Color(0x55FFF6E0);
-  canvas.drawRect(Offset.zero & size, paint);
 }
 
 // ---------------------------------------------------------------------------
@@ -616,44 +320,8 @@ void paintPortal(
         stroke,
       );
     case WorldId.comic:
-      final burst = Path();
-      const spikes = 12;
-      for (var i = 0; i < spikes * 2; i++) {
-        final a = i * math.pi / spikes + time * 0.6;
-        final rr = i.isEven ? r * 1.12 : r * 0.86;
-        final p = c + Offset(math.cos(a), math.sin(a)) * rr;
-        if (i == 0) {
-          burst.moveTo(p.dx, p.dy);
-        } else {
-          burst.lineTo(p.dx, p.dy);
-        }
-      }
-      burst.close();
-      canvas.save();
-      canvas.translate(0.07, -0.07);
-      paint.color = _cyan;
-      canvas.drawPath(burst, paint);
-      canvas.translate(-0.14, 0.14);
-      paint.color = _magenta;
-      canvas.drawPath(burst, paint);
-      canvas.restore();
-      paint.color = _comicYellow;
-      canvas.drawPath(burst, paint);
-      stroke
-        ..strokeWidth = 0.07
-        ..strokeJoin = StrokeJoin.miter
-        ..color = _ink;
-      canvas.drawPath(burst, stroke);
-      paint.color = _comicRed;
-      canvas.drawCircle(c, r * 0.6, paint);
-      paint.color = _ink.withValues(alpha: 0.35);
-      for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-          final p = Offset(x * r * 0.22, y * r * 0.22);
-          if (p.distance < r * 0.5) canvas.drawCircle(c + p, r * 0.05, paint);
-        }
-      }
-      canvas.drawCircle(c, r * 0.6, stroke);
+      // An animated green swirl, the way into the comic world.
+      paintVortex(canvas, c, r, time, seed: portal.id);
   }
 }
 
@@ -661,7 +329,7 @@ Color _portalGlow(WorldId world) => switch (world) {
   WorldId.home => const Color(0xFFFF762E),
   WorldId.pixel => const Color(0xFF8E5BD6),
   WorldId.rails => const Color(0xFFFFD21F),
-  WorldId.comic => _magenta,
+  WorldId.comic => const Color(0xFF46FF3C),
 };
 
 // ---------------------------------------------------------------------------

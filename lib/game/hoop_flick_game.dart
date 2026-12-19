@@ -35,7 +35,7 @@ class HoopFlickGame extends FlameGame {
   final _labelCache = <String, TextPainter>{};
 
   /// Horizontal resolution of the 16-bit world before it is scaled up.
-  static const pixelWorldWidth = 144;
+  static const pixelWorldWidth = 240;
 
   WorldPalette get palette => switch (core.world) {
     WorldId.home => darkBackground ? homeNightPalette : homePalette,
