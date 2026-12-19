@@ -35,6 +35,7 @@ flutter:
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png
     - assets/audio/
+    - assets/worlds/
   fonts:
     - family: Bangers
       fonts:

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -73,6 +74,7 @@ class HoopFlickGame extends FlameGame {
   int? _lastPortal;
   bool _lastFeedbackVisible = false;
   final _ballImages = <String, Image>{};
+  final _backdrops = <WorldId, WorldPicture>{};
   final _ballSources = <String, Rect>{};
   double _ballRotation = 0;
 
@@ -102,6 +104,9 @@ class HoopFlickGame extends FlameGame {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    // Painted backdrops load in the background; until then (or without
+    // one) a world is drawn in code.
+    unawaited(loadBackdrops());
     await Future.wait(
       ballStyles.map((style) async {
         final data = await rootBundle.load(style.asset);
@@ -123,6 +128,26 @@ class HoopFlickGame extends FlameGame {
       }),
     );
   }
+
+  Future<void> loadBackdrops() async {
+    for (final world in WorldId.values.where((world) => !world.isHome)) {
+      if (_backdrops.containsKey(world)) continue;
+      try {
+        final picture = await loadWorldPicture(
+          'assets/worlds/${world.name}.jpg',
+        );
+        if (_disposed) {
+          picture.dispose();
+        } else {
+          _backdrops[world] = picture;
+        }
+      } catch (_) {
+        // No picture for this world.
+      }
+    }
+  }
+
+  bool _disposed = false;
 
   void pointerDown(int pointer, Vec2 position) {
     var accepted = false;
@@ -233,9 +258,13 @@ class HoopFlickGame extends FlameGame {
 
   @override
   void onDispose() {
+    _disposed = true;
     changes.dispose();
     for (final image in _ballImages.values) {
       image.dispose();
+    }
+    for (final backdrop in _backdrops.values) {
+      backdrop.dispose();
     }
     super.onDispose();
   }
@@ -378,16 +407,32 @@ class HoopFlickGame extends FlameGame {
     _renderOverlay(canvas);
   }
 
-  void _renderScene(Canvas canvas) {
-    paintWorldBackground(
+  void _renderScene(Canvas canvas, {bool background = true}) {
+    if (background && !_paintBackdrop(canvas)) {
+      paintWorldBackground(
+        canvas,
+        Size(size.x, size.y),
+        core.world,
+        camera: core.cameraBottom,
+        unit: size.x / GameConfig.worldWidth,
+        time: core.simulationTime,
+      );
+    }
+    super.renderTree(canvas);
+  }
+
+  /// Draws the world's picture from `assets/worlds/` when there is one.
+  bool _paintBackdrop(Canvas canvas) {
+    final backdrop = _backdrops[core.world];
+    if (backdrop == null) return false;
+    paintWorldPicture(
       canvas,
       Size(size.x, size.y),
-      core.world,
+      backdrop,
       camera: core.cameraBottom,
       unit: size.x / GameConfig.worldWidth,
-      time: core.simulationTime,
     );
-    super.renderTree(canvas);
+    return true;
   }
 
   /// Draws the scene small, then scales it up without smoothing: real
@@ -399,7 +444,9 @@ class HoopFlickGame extends FlameGame {
     final recorder = PictureRecorder();
     final small = Canvas(recorder);
     small.scale(scale);
-    _renderScene(small);
+    // A painted picture keeps its own detail; only the court is pixelated.
+    final painted = _paintBackdrop(canvas);
+    _renderScene(small, background: !painted);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(width, height);
     canvas.drawImageRect(

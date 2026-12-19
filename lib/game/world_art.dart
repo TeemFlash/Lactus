@@ -1,5 +1,8 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
+
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../config/game_config.dart';
 import '../game_core/worlds.dart';
@@ -78,6 +81,118 @@ const _ink = Color(0xFF111111);
 const _comicYellow = Color(0xFFFFD83A);
 const _magenta = Color(0xFFFF3EA5);
 const _cyan = Color(0xFF22E6FF);
+
+/// A painted backdrop for a world, made outside the game (for example with
+/// an image generator) and bundled under `assets/worlds/<world>.jpg`.
+///
+/// The picture is fitted to the screen width with its bottom on the ground.
+/// As the camera climbs it slides down at half speed. Above its top edge an
+/// optional seamless [tile] (`<world>_tile.jpg`) repeats forever; without
+/// one the sky continues in [top], the average color of the picture's top
+/// row, deepening slowly with height.
+class WorldPicture {
+  WorldPicture(this.image, this.top, {this.tile});
+
+  final Image image;
+  final Color top;
+  final Image? tile;
+
+  void dispose() {
+    image.dispose();
+    tile?.dispose();
+  }
+}
+
+Future<Image> _decode(String asset) async {
+  final data = await rootBundle.load(asset);
+  final codec = await instantiateImageCodec(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    targetWidth: 1080,
+  );
+  final frame = await codec.getNextFrame();
+  codec.dispose();
+  return frame.image;
+}
+
+Future<WorldPicture> loadWorldPicture(String asset) async {
+  Image? tile;
+  try {
+    tile = await _decode(asset.replaceFirst('.jpg', '_tile.jpg'));
+  } catch (_) {
+    tile = null;
+  }
+  final data = await rootBundle.load(asset);
+  final codec = await instantiateImageCodec(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    targetWidth: 1080,
+  );
+  final frame = await codec.getNextFrame();
+  codec.dispose();
+  final image = frame.image;
+  final pixels = await image.toByteData(format: ImageByteFormat.rawRgba);
+  var r = 0, g = 0, b = 0;
+  if (pixels != null) {
+    final row = Uint8List.sublistView(pixels, 0, image.width * 4);
+    for (var i = 0; i < row.length; i += 4) {
+      r += row[i];
+      g += row[i + 1];
+      b += row[i + 2];
+    }
+  }
+  final n = math.max(1, image.width);
+  return WorldPicture(
+    image,
+    Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n),
+    tile: tile,
+  );
+}
+
+void paintWorldPicture(
+  Canvas canvas,
+  Size size,
+  WorldPicture picture, {
+  required double camera,
+  required double unit,
+}) {
+  final image = picture.image;
+  final height = size.width * image.height / image.width;
+  final bottom = size.height + camera * unit * 0.5;
+  final top = bottom - height;
+  final deeper = Color.lerp(
+    picture.top,
+    const Color(0xFF0E1440),
+    (camera / 150).clamp(0.0, 0.6),
+  )!;
+  final tile = picture.tile;
+  if (top > 0 && tile != null) {
+    final tileHeight = size.width * tile.height / tile.width;
+    for (var y = top - tileHeight; y > -tileHeight; y -= tileHeight) {
+      canvas.drawImageRect(
+        tile,
+        Rect.fromLTWH(0, 0, tile.width.toDouble(), tile.height.toDouble()),
+        Rect.fromLTWH(0, y, size.width, tileHeight + 1),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
+  } else if (top > 0) {
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, top + 2),
+      Paint()
+        ..shader = Gradient.linear(Offset.zero, Offset(0, top + 2), [
+          deeper,
+          picture.top,
+        ]),
+    );
+  }
+  if (top < size.height) {
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(0, top, size.width, height),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+}
 
 /// Paints a world's backdrop in screen pixels. [camera] is the camera's
 /// bottom edge in world units and [unit] the number of pixels per unit.

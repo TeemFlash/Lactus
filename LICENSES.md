@@ -29,6 +29,8 @@ Bundled in `assets/fonts/`, each with its license text beside it.
 
 ## Portal worlds
 
+- `assets/worlds/pixel.jpg`: backdrop for Pixel Lands, generated with Google Gemini by the project owner from their own prompt and supplied for use in the game; resized to 1080×1920 without other changes. See `docs/WORLD_ART.md`.
+
 The Pixel Lands, Rail Rush and Comic Verse backdrops, portals and transitions are drawn in code from geometric primitives. They are original and use no art, names or characters from other games or films.
 
 ## Dependency code
