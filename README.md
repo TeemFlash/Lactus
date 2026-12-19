@@ -59,9 +59,9 @@ A clean shot off the wall earns both PERFECT and BOUNCE. The first such shot, fo
 
 In a classic round, portals open at random scores: each round draws new thresholds. A portal stays for one shot. Fly the ball through it and the round jumps to another world, with a transition in that world's style. The score and the hoops carry over.
 
-- **Pixel Lands**: a 32-bit pixel-art dusk with a dithered sky, shaded mountains, textured grass and dirt blocks, layered trees, floating islands and fireflies. The whole scene, ball and hoops included, is drawn at 240 pixels wide and scaled up without smoothing. Blocks pop in to cover the screen.
-- **Rail Rush**: a sunny subway yard seen from behind the runner: three tracks run to the horizon between graffiti walls and signal gantries, while trains, spinning coins and striped barriers rush towards the camera. Coins replace the aim dots. Colored stripes dash across the screen.
-- **Comic Verse**: printed paper, halftone dots, a misprinted night skyline, ink-lined hoops and a ghosting ball. Its portal is an animated green swirl that spreads over the screen with glitch slices, then the page tears open.
+- **Pixel Lands**: detailed 32-bit sandbox pixel art in daylight: a dithered blue sky, a pixel sun and clouds, tall thin trees, a grassy hill with a lantern-lit cave under its overhang, swinging vines and floating islands. The whole scene, ball and hoops included, is drawn at 240 pixels wide and scaled up without smoothing. Blocks pop in to cover the screen.
+- **Rail Rush**: a warm market street seen from behind the runner: three tracks on pink paving between pastel houses with striped awnings, market shelves and graffiti, festival flags and ribbons strung overhead, and trains, spinning coins and barriers rushing towards the camera. Colored stripes dash across the screen.
+- **Comic Verse**: a neon night seen from the street, with skyscrapers leaning to a glowing vanishing point: hand-inked, misregistered outlines, halftone dots and hatching in the shadows, neon rim light, radial speed lines, paint splatters, paper grain and glitch slices. Its portal is an animated green swirl that spreads over the screen, then the page tears open.
 
 Away from home, other portals keep appearing. Only the original portal, the light one with your ball inside, leads back; the longer you search, the more often it shows up. A miss starts a new round at home. Challenges never open portals.
 

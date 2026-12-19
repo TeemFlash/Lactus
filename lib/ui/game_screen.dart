@@ -269,8 +269,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// White HUD text reads on dark or busy backdrops; ink on paper.
   bool get _lightHud => switch (_game.core.world) {
     WorldId.home => _profile.selectedBackground == 'night',
-    WorldId.pixel || WorldId.rails => true,
-    WorldId.comic => false,
+    WorldId.pixel || WorldId.rails || WorldId.comic => true,
   };
 
   TextStyle _scoreStyle(bool night) => switch (_game.core.world) {
@@ -297,14 +296,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       height: 1,
       shadows: [Shadow(color: Color(0xFFFF4FA0), offset: Offset(5, 5))],
     ),
+    // Graffiti numbers: neon layers printed off register over an ink drop.
     WorldId.comic => const TextStyle(
-      color: Color(0xFF111111),
+      color: Color(0xFFFFFFFF),
       fontFamily: 'Bangers',
       fontSize: GameConfig.scoreSize,
       height: 1,
       shadows: [
-        Shadow(color: Color(0xFFE8322A), offset: Offset(-4, 2)),
-        Shadow(color: Color(0xFF22E6FF), offset: Offset(4, -2)),
+        Shadow(color: Color(0xFF0A0614), offset: Offset(7, 7)),
+        Shadow(color: Color(0xFFFF2E9A), offset: Offset(-5, 1)),
+        Shadow(color: Color(0xFF22E6FF), offset: Offset(5, -2)),
+        Shadow(color: Color(0xAAFF2E9A), blurRadius: 18),
       ],
     ),
   };
@@ -319,24 +321,34 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     };
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: DecoratedBox(
-        key: const Key('world-badge'),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(world == WorldId.pixel ? 0 : 14),
-          border: world == WorldId.comic
-              ? Border.all(color: const Color(0xFF111111), width: 3)
-              : null,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            '${_worldName(world)} · ${_t('ищи портал домой', 'find the portal home')}',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
+      child: Transform.rotate(
+        angle: world == WorldId.comic ? -0.035 : 0,
+        child: DecoratedBox(
+          key: const Key('world-badge'),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(
+              world == WorldId.pixel ? 0 : 14,
+            ),
+            border: world == WorldId.comic
+                ? Border.all(color: const Color(0xFF111111), width: 3)
+                : null,
+            boxShadow: world == WorldId.comic
+                ? const [
+                    BoxShadow(color: Color(0xFFFF2E9A), offset: Offset(5, 5)),
+                  ]
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(
+              '${_worldName(world)} · ${_t('ищи портал домой', 'find the portal home')}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: foreground,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
@@ -617,7 +629,10 @@ class _WorldBanner extends StatelessWidget {
         opacity: opacity.clamp(0.0, 1.0),
         child: Align(
           alignment: const Alignment(0, -0.25),
-          child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
+          child: Transform.rotate(
+            angle: world == WorldId.comic ? -0.08 : 0,
+            child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
+          ),
         ),
       );
     },
@@ -642,14 +657,17 @@ class _WorldBanner extends StatelessWidget {
         ),
         // Bangers has no Cyrillic letters; Russian titles use the system font.
         WorldId.comic => TextStyle(
-          color: const Color(0xFFFFD83A),
+          color: const Color(0xFFFFFFFF),
           fontFamily: RegExp('[А-Яа-яЁё]').hasMatch(title) ? null : 'Bangers',
           fontWeight: FontWeight.w900,
-          fontSize: 48,
+          fontStyle: FontStyle.italic,
+          fontSize: 46,
           letterSpacing: 2,
           shadows: const [
-            Shadow(color: Color(0xFF111111), offset: Offset(4, 4)),
-            Shadow(color: Color(0xFFE8322A), offset: Offset(-3, 1)),
+            Shadow(color: Color(0xFF0A0614), offset: Offset(6, 6)),
+            Shadow(color: Color(0xFFFF2E9A), offset: Offset(-4, 1)),
+            Shadow(color: Color(0xFF22E6FF), offset: Offset(4, -2)),
+            Shadow(color: Color(0xCCB6FF2E), blurRadius: 16),
           ],
         ),
         WorldId.home => const TextStyle(

@@ -322,7 +322,7 @@ class HoopFlickGame extends FlameGame {
         _dot.color = palette.dot.withValues(alpha: fade);
         canvas.drawCircle(center, radius * 1.5, _dot);
       case WorldId.comic:
-        _dot.color = const Color(0xFF1F4FD8).withValues(alpha: alpha);
+        _dot.color = const Color(0xFFFF2E9A).withValues(alpha: alpha);
         canvas.drawCircle(
           center + const Offset(0.04, -0.03),
           radius * 1.3,

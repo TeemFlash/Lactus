@@ -13,14 +13,15 @@ void paintRailsWorld(Canvas canvas, Size size, double time) {
   _sky(canvas, view, time, paint);
   _city(canvas, view, paint);
   // Brick backdrop beyond the walls, so no gap shows at the sides.
-  paint.color = const Color(0xFFB9826A);
+  paint.color = const Color(0xFFE6B48C);
   canvas.drawRect(
     Rect.fromLTRB(0, view.horizon, size.width, size.height),
     paint,
   );
   _bed(canvas, view, run, paint);
-  _walls(canvas, view, run, paint);
+  _buildings(canvas, view, run, paint);
   _things(canvas, view, run, time, paint);
+  _bunting(canvas, view, run, time, paint);
   // Sunny wash keeps the hoops readable on top.
   paint.color = const Color(0x2EFFFFFF);
   canvas.drawRect(Offset.zero & size, paint);
@@ -36,7 +37,6 @@ class _View {
   final double vx;
   static const far = 70.0;
   static const wallX = 1.62;
-  static const wallHeight = 2.4;
 
   double f(double d) => 1 / (1 + math.max(d, -0.6) * 0.3);
   double get laneWidth => size.width * 0.4;
@@ -150,9 +150,14 @@ void _city(Canvas canvas, _View view, Paint paint) {
 void _bed(Canvas canvas, _View view, double run, Paint paint) {
   const wall = _View.wallX;
   // Gravel with a darker strip under each track.
-  paint.color = const Color(0xFFB7A893);
+  paint.color = const Color(0xFFF2A3A0);
   canvas.drawPath(view.floor(-wall, wall, -0.6, _View.far), paint);
-  paint.color = const Color(0xFF9B8C78);
+  // Paving joints streaming past.
+  paint.color = const Color(0xFFE08C8C);
+  for (var d = 1.2 - run % 1.2; d < 40; d += 1.2) {
+    canvas.drawPath(view.floor(-wall, wall, d, d + 0.06), paint);
+  }
+  paint.color = const Color(0xFFC98484);
   for (final lane in [-1.0, 0.0, 1.0]) {
     canvas.drawPath(
       view.floor(lane - 0.46, lane + 0.46, -0.6, _View.far),
@@ -160,7 +165,7 @@ void _bed(Canvas canvas, _View view, double run, Paint paint) {
     );
   }
   // Gravel speckles stream with the run.
-  paint.color = const Color(0xFF7F725F);
+  paint.color = const Color(0xFFA86E70);
   for (var i = 0; i < 90; i++) {
     final x = (hash01(i, 21) - 0.5) * wall * 2;
     final d = (hash01(i, 22) * 30 - run) % 30;
@@ -195,7 +200,6 @@ void _bed(Canvas canvas, _View view, double run, Paint paint) {
   }
 }
 
-const _wallColors = [Color(0xFFD9CFC2), Color(0xFFCFC3B4), Color(0xFFE0D6C9)];
 const _graffiti = [
   Color(0xFFFF4FA0),
   Color(0xFF29C7AC),
@@ -205,84 +209,209 @@ const _graffiti = [
   Color(0xFFFF7A1A),
 ];
 
-void _walls(Canvas canvas, _View view, double run, Paint paint) {
-  const panel = 2.4;
+const _facades = [
+  Color(0xFFF2C27B),
+  Color(0xFFE99A86),
+  Color(0xFFB9A0DC),
+  Color(0xFFF4E2B4),
+  Color(0xFF93C4DC),
+  Color(0xFFF0A9C4),
+];
+
+Color _shade(Color c, double k) => Color.lerp(c, const Color(0xFF3A2250), k)!;
+
+/// Warm market houses on both sides of the yard: 3D blocks with windows,
+/// striped awnings, wooden shelves and the odd graffiti piece.
+void _buildings(Canvas canvas, _View view, double run, Paint paint) {
+  const segment = 4.5;
   const wall = _View.wallX;
-  const top = _View.wallHeight;
-  final first = (run / panel).floor();
+  const depth = 5.0;
+  final first = (run / segment).floor();
   final outline = Paint()
     ..style = PaintingStyle.stroke
     ..strokeJoin = StrokeJoin.round
-    ..color = const Color(0xFF1C1C28);
-  for (var n = first + 28; n >= first; n--) {
-    final d0 = n * panel - run;
-    final d1 = d0 + panel;
-    if (d1 < -0.6) continue;
+    ..color = const Color(0xFF2A1C3A);
+  for (var n = first + 15; n >= first; n--) {
+    final d0 = n * segment - run;
     for (final side in [-1.0, 1.0]) {
+      final id = side < 0 ? n * 2 : n * 2 + 1;
+      final length = segment * (0.7 + hash01(id, 1) * 0.3);
+      final d1 = d0 + length;
+      if (d1 < -0.6) continue;
+      final height = 2.6 + hash01(id, 2) * 3.0;
+      final color = _facades[(hash01(id, 3) * _facades.length).floor()];
       final x = side * wall;
-      paint.color = _wallColors[n.abs() % _wallColors.length];
-      canvas.drawPath(view.side(x, d0, d1, 0, top), paint);
-      // Concrete cap and a grime line at the bottom.
-      paint.color = const Color(0xFFF2ECE3);
-      canvas.drawPath(view.side(x, d0, d1, top - 0.12, top), paint);
-      paint.color = const Color(0x33000000);
-      canvas.drawPath(view.side(x, d0, d1, 0, 0.18), paint);
-      // Graffiti piece: a fat bubble tag with outline and highlight.
-      if (hash01(n, side.toInt(), 31) < 0.7 && d0 < 30) {
-        final c1 = _graffiti[(hash01(n, side.toInt(), 32) * 6).floor()];
-        final c2 = _graffiti[(hash01(n, side.toInt(), 33) * 6).floor()];
-        final letters = 2 + (hash01(n, side.toInt(), 34) * 3).floor();
-        final span = (d1 - d0) * 0.8;
-        for (var l = 0; l < letters; l++) {
-          final a = d0 + (d1 - d0) * 0.1 + span * l / letters;
-          final b = a + span / letters * 0.92;
-          final lift = 0.35 + 0.12 * math.sin(l * 2.1 + n);
-          final path = view.side(
-            x,
-            a,
-            b,
-            lift,
-            lift + 0.75 + 0.15 * hash01(n, l, 35),
-          );
-          paint.color = l.isEven ? c1 : c2;
-          canvas.drawPath(path, paint);
-          outline.strokeWidth = 3.2 * view.f(a);
-          canvas.drawPath(path, outline);
-          paint.color = const Color(0x88FFFFFF);
+      final xb = side * (wall + depth);
+      // End face toward the camera, then the facade, then the roof.
+      paint.color = _shade(color, 0.32);
+      canvas.drawPath(
+        view.quad(
+          view.p(x, d0, 0),
+          view.p(xb, d0, 0),
+          view.p(xb, d0, height),
+          view.p(x, d0, height),
+        ),
+        paint,
+      );
+      paint.color = color;
+      final facade = view.side(x, d0, d1, 0, height);
+      canvas.drawPath(facade, paint);
+      paint.color = Color.lerp(color, const Color(0xFFFFFFFF), 0.35)!;
+      canvas.drawPath(
+        view.quad(
+          view.p(x, d0, height),
+          view.p(xb, d0, height),
+          view.p(xb, d1, height),
+          view.p(x, d1, height),
+        ),
+        paint,
+      );
+      // Roof trim.
+      paint.color = _shade(color, 0.5);
+      canvas.drawPath(view.side(x, d0, d1, height - 0.12, height), paint);
+      // Windows with shutters.
+      final rows = ((height - 1.0) / 0.95).floor();
+      final cols = (length / 1.1).floor();
+      for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+          if (hash01(id, r * 7 + c, 4) < 0.2) continue;
+          final a = d0 + 0.35 + c * 1.1;
+          final b = a + 0.5;
+          final h0 = 1.15 + r * 0.95;
+          paint.color = const Color(0xFF4A2E63);
+          canvas.drawPath(view.side(x, a, b, h0, h0 + 0.55), paint);
+          paint.color = _shade(color, 0.18);
+          canvas.drawPath(view.side(x, a - 0.12, a, h0, h0 + 0.55), paint);
+          canvas.drawPath(view.side(x, b, b + 0.12, h0, h0 + 0.55), paint);
+        }
+      }
+      // Striped awning sticking out over the street.
+      if (hash01(id, 5) < 0.65) {
+        final a = d0 + length * 0.15;
+        final b = d0 + length * (0.55 + hash01(id, 6) * 0.35);
+        final inward = x - side * 0.4;
+        final stripes = 6;
+        for (var k = 0; k < stripes; k++) {
+          final sa = a + (b - a) * k / stripes;
+          final sb = a + (b - a) * (k + 1) / stripes;
+          paint.color = k.isEven
+              ? _graffiti[(hash01(id, 7) * _graffiti.length).floor()]
+              : const Color(0xFFFFF6E6);
           canvas.drawPath(
-            view.side(
-              x,
-              a + (b - a) * 0.15,
-              a + (b - a) * 0.4,
-              lift + 0.55,
-              lift + 0.68,
+            view.quad(
+              view.p(x, sa, 1.05),
+              view.p(x, sb, 1.05),
+              view.p(inward, sb, 0.82),
+              view.p(inward, sa, 0.82),
             ),
             paint,
           );
         }
       }
-      // Pillar between panels.
-      paint.color = const Color(0xFF8E8A86);
-      canvas.drawPath(view.side(x, d0, d0 + 0.22, 0, top + 0.1), paint);
-    }
-    // Overhead signal gantry every few panels.
-    if (n % 5 == 0 && d0 > 0.5 && d0 < 45) {
-      paint.color = const Color(0xFF4A5260);
-      canvas.drawPath(
-        view.front(-wall, wall, d0, top + 0.9, top + 1.05),
-        paint,
-      );
-      for (final lane in [-1.0, 0.0, 1.0]) {
-        paint.color = const Color(0xFF2A2F38);
+      // A wooden market shelf at street level.
+      if (hash01(id, 8) < 0.5) {
+        final a = d0 + 0.4;
+        final b = a + 1.3;
+        final inward = x - side * 0.35;
+        paint.color = const Color(0xFF9A6A3E);
         canvas.drawPath(
-          view.front(lane - 0.12, lane + 0.12, d0, top + 0.55, top + 0.9),
+          view.quad(
+            view.p(x, a, 0.42),
+            view.p(x, b, 0.42),
+            view.p(inward, b, 0.42),
+            view.p(inward, a, 0.5),
+          ),
           paint,
         );
-        paint.color = hash01(n, lane.toInt(), 36) < 0.5
-            ? const Color(0xFF3CFF6A)
-            : const Color(0xFFFF4A3A);
-        canvas.drawCircle(view.p(lane, d0, top + 0.72), 4 * view.f(d0), paint);
+        paint.color = const Color(0xFF6E4A28);
+        canvas.drawPath(
+          view.front(inward - 0.03, inward + 0.03, a, 0, 0.45),
+          paint,
+        );
+        canvas.drawPath(
+          view.front(inward - 0.03, inward + 0.03, b, 0, 0.45),
+          paint,
+        );
+        // Pots of color powder on the shelf.
+        for (var k = 0; k < 3; k++) {
+          paint.color = _graffiti[(id + k) % _graffiti.length];
+          canvas.drawCircle(
+            view.p(x - side * 0.17, a + 0.25 + k * 0.4, 0.55),
+            0.1 * view.laneWidth * view.f(a),
+            paint,
+          );
+        }
+      } else if (hash01(id, 9) < 0.6 && d0 < 30) {
+        // Graffiti on the lower wall.
+        final a = d0 + 0.4;
+        final b = d0 + length * 0.8;
+        final path = view.side(x, a, b, 0.15, 0.85);
+        paint.color = _graffiti[(hash01(id, 10) * _graffiti.length).floor()];
+        canvas.drawPath(path, paint);
+        outline.strokeWidth = 3 * view.f(a);
+        canvas.drawPath(path, outline);
+        paint.color = _graffiti[(hash01(id, 11) * _graffiti.length).floor()];
+        canvas.drawPath(view.side(x, a + 0.3, b - 0.3, 0.35, 0.6), paint);
       }
+      outline.strokeWidth = 2 * view.f(d0);
+      canvas.drawPath(facade, outline);
+    }
+  }
+}
+
+/// Strings of festival flags and fabric ribbons hung across the street.
+void _bunting(Canvas canvas, _View view, double run, double time, Paint paint) {
+  const gap = 7.0;
+  const wall = _View.wallX;
+  final first = (run / gap).floor();
+  final line = Paint()
+    ..style = PaintingStyle.stroke
+    ..color = const Color(0xFF3A2A40);
+  for (var n = first + 7; n >= first; n--) {
+    final d = n * gap - run + 1.5;
+    if (d < 0.2) continue;
+    final h0 = 3.0 + hash01(n, 61) * 0.8;
+    final h1 = 3.0 + hash01(n, 62) * 0.8;
+    const steps = 14;
+    final points = <Offset>[];
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      final sag = 0.7 * math.sin(t * math.pi);
+      points.add(view.p(-wall + 2 * wall * t, d, h0 + (h1 - h0) * t - sag));
+    }
+    line.strokeWidth = 2 * view.f(d);
+    canvas.drawPoints(PointMode.polygon, points, line);
+    final size = view.laneWidth * view.f(d) * 0.22;
+    for (var i = 0; i < steps; i++) {
+      final a = points[i];
+      final b = points[i + 1];
+      final mid = (a + b) / 2;
+      final flutter = math.sin(time * 4 + i + n) * size * 0.12;
+      paint.color = _graffiti[(i + n) % _graffiti.length];
+      canvas.drawPath(
+        Path()
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(b.dx, b.dy)
+          ..lineTo(mid.dx + flutter, mid.dy + size)
+          ..close(),
+        paint,
+      );
+    }
+    // Some strings also carry a long fabric ribbon.
+    if (hash01(n, 63) < 0.45) {
+      final ribbon = Path()..moveTo(points.first.dx, points.first.dy);
+      for (final p in points) {
+        ribbon.lineTo(p.dx, p.dy + size * 0.2);
+      }
+      for (final p in points.reversed) {
+        final wave = math.sin(time * 2 + p.dx * 0.05) * size * 0.3;
+        ribbon.lineTo(p.dx, p.dy + size * 1.4 + wave);
+      }
+      ribbon.close();
+      paint.color =
+          (n.isEven ? const Color(0xFFD94BE0) : const Color(0xFF9B59F0))
+              .withValues(alpha: 0.75);
+      canvas.drawPath(ribbon, paint);
     }
   }
 }
@@ -303,10 +432,10 @@ class _Train extends _Thing {
   static const half = 0.44;
 
   static const bodies = [
-    (Color(0xFFFFC928), Color(0xFF2F6FD6)),
-    (Color(0xFF2FB7A0), Color(0xFFFFE066)),
-    (Color(0xFFE8473C), Color(0xFFF4F1EA)),
-    (Color(0xFF6E7BFF), Color(0xFFFF8FC2)),
+    (Color(0xFFF2E2C2), Color(0xFFB0413E)),
+    (Color(0xFFF2A33A), Color(0xFF2F5FB0)),
+    (Color(0xFFE6D3A8), Color(0xFF2F8F6A)),
+    (Color(0xFFE8574A), Color(0xFFF4E8CC)),
   ];
 
   @override
@@ -334,7 +463,7 @@ class _Train extends _Thing {
       canvas.drawPath(view.side(sideX, d0 + 2.0, d0 + 4.2, 0.18, 0.4), paint);
     }
     // Roof.
-    paint.color = const Color(0xFFB9C2CC);
+    paint.color = const Color(0xFF9AA3AE);
     canvas.drawPath(
       view.quad(
         view.p(x0, d0, height),
@@ -344,7 +473,7 @@ class _Train extends _Thing {
       ),
       paint,
     );
-    paint.color = const Color(0xFF8D96A1);
+    paint.color = const Color(0xFF7C8590);
     canvas.drawPath(
       view.quad(
         view.p(lane - 0.15, d0 + 0.6, height + 0.06),

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import '../config/game_config.dart';
 import '../game_core/worlds.dart';
+import 'art/comic_world.dart';
 import 'art/noise.dart';
 import 'art/pixel_world.dart';
 import 'art/rails_world.dart';
@@ -63,24 +64,20 @@ const worldPalettes = {
     dot: Color(0xFFFFD21F),
   ),
   WorldId.comic: WorldPalette(
-    rim: Color(0xFFE8322A),
-    rimBack: Color(0xFFB0241E),
-    net: Color(0xFFF4EBD6),
-    ghost: Color(0xFF9A93A8),
-    dot: Color(0xFFE8322A),
-    outline: Color(0xFF111111),
+    rim: Color(0xFFFF2D55),
+    rimBack: Color(0xFFC21E44),
+    net: Color(0xFFFFFFFF),
+    ghost: Color(0xFF8C86B8),
+    dot: Color(0xFF22E6FF),
+    outline: Color(0xFF0A0614),
   ),
 };
 
 // Comic and pixel tones shared by backgrounds, portals and transitions.
 const _ink = Color(0xFF111111);
-const _paper = Color(0xFFF4EBD6);
-const _comicRed = Color(0xFFE8322A);
-const _comicBlue = Color(0xFF1F4FD8);
 const _comicYellow = Color(0xFFFFD83A);
 const _magenta = Color(0xFFFF3EA5);
 const _cyan = Color(0xFF22E6FF);
-const _nightInk = Color(0xFF1B1F4A);
 
 /// Paints a world's backdrop in screen pixels. [camera] is the camera's
 /// bottom edge in world units and [unit] the number of pixels per unit.
@@ -100,94 +97,7 @@ void paintWorldBackground(
     case WorldId.rails:
       paintRailsWorld(canvas, size, time);
     case WorldId.comic:
-      _comicBackground(canvas, size, camera * unit, unit, time);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Comic Verse: printed paper, halftone dots, a misprinted night skyline.
-
-void _comicBackground(
-  Canvas canvas,
-  Size size,
-  double cameraPx,
-  double unit,
-  double time,
-) {
-  final w = size.width;
-  final h = size.height;
-  final paint = Paint()..color = _paper;
-  canvas.drawRect(Offset.zero & size, paint);
-  // Halftone: dots grow towards the bottom; colors alternate per row.
-  final step = unit * 0.42;
-  final shift = (cameraPx * 0.3) % (step * 2);
-  var row = 0;
-  for (var y = -step * 2 + shift; y < h + step; y += step, row++) {
-    final weight = (y / h).clamp(0.0, 1.0);
-    final radius = step * 0.08 + step * 0.32 * weight * weight;
-    paint.color = (row ~/ 2).isEven
-        ? _comicRed.withValues(alpha: 0.5)
-        : _comicBlue.withValues(alpha: 0.35);
-    final offset = row.isEven ? 0.0 : step / 2;
-    for (var x = offset; x < w + step; x += step) {
-      canvas.drawCircle(Offset(x, y), radius, paint);
-    }
-  }
-  // Skyline printed twice, slightly off register.
-  final base = h + cameraPx * 0.35;
-  if (base - unit * 9 < h) {
-    for (final layer in [
-      (_comicRed, -unit * 0.08),
-      (_comicBlue, unit * 0.08),
-      (_nightInk, 0.0),
-    ]) {
-      paint.color = layer.$1.withValues(
-        alpha: layer.$1 == _nightInk ? 0.92 : 0.6,
-      );
-      var x = -unit * 0.5;
-      var i = 0;
-      while (x < w) {
-        final bw = unit * (1.1 + hash01(i, 31) * 1.3);
-        final bh = unit * (3 + hash01(i, 32) * 5.5);
-        canvas.drawRect(Rect.fromLTWH(x + layer.$2, base - bh, bw, bh), paint);
-        x += bw + unit * 0.12;
-        i++;
-      }
-    }
-    // Lit windows.
-    paint.color = _comicYellow;
-    var x = -unit * 0.5;
-    var i = 0;
-    while (x < w) {
-      final bw = unit * (1.1 + hash01(i, 31) * 1.3);
-      final bh = unit * (3 + hash01(i, 32) * 5.5);
-      for (var r = 0; r < (bh / (unit * 0.7)).floor() - 1; r++) {
-        if (hash01(i, r, 33) < 0.3) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              x + bw * 0.25,
-              base - bh + unit * 0.5 + r * unit * 0.7,
-              bw * 0.18,
-              unit * 0.28,
-            ),
-            paint,
-          );
-        }
-      }
-      x += bw + unit * 0.12;
-      i++;
-    }
-  }
-  // Speed lines radiate from far above, stepping at 12 fps like print.
-  final frame = (time * 12).floor();
-  final lines = Paint()
-    ..color = _ink.withValues(alpha: 0.08)
-    ..strokeWidth = unit * 0.05;
-  final origin = Offset(w / 2, -h * 0.4);
-  for (var i = 0; i < 18; i++) {
-    final angle = math.pi * (0.15 + 0.7 * hash01(i, frame ~/ 3, 41));
-    final dir = Offset(math.cos(angle), math.sin(angle));
-    canvas.drawLine(origin + dir * h * 0.9, origin + dir * h * 1.9, lines);
+      paintComicWorld(canvas, size, camera * unit, unit, time);
   }
 }
 
