@@ -9,12 +9,20 @@ import 'package:hoop_flick/game/hoop_flick_game.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 import 'package:hoop_flick/ui/game_screen.dart';
 
+import 'island_helpers.dart';
+
 class _SilentFeedback extends GameFeedback {
   @override
   Future<void> load() async {}
 
   @override
-  Future<void> playBasket({required bool perfect}) async {}
+  Future<void> playLanding({
+    required bool scored,
+    required bool perfect,
+  }) async {}
+
+  @override
+  Future<void> playPortal() async {}
 
   @override
   Future<void> dispose() async {}
@@ -64,84 +72,92 @@ Future<HoopFlickGame> _startChallenge(
 String _progress(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const Key('challenge-progress'))).data!;
 
-Future<void> _basket(
+/// Hops through the real input and landing path, without a brittle
+/// gesture: onto the next island ([offset] half widths off its middle), or
+/// straight up and back onto the same island.
+Future<void> _hop(
   WidgetTester tester,
   HoopFlickGame game, {
-  bool returnToLaunch = false,
+  double offset = 0,
+  bool sameIsland = false,
 }) async {
   final core = game.core;
+  final drag = sameIsland
+      ? const Vec2(0, -0.6)
+      : dragOnto(core, core.nextIsland!, offset: offset);
   expect(core.beginAim(const Vec2.zero()), isTrue);
-  core.moveAim(const Vec2(0, -2));
-  expect(core.releaseAim(const Vec2(0, -2)), isTrue);
-  final hoop = returnToLaunch ? core.launchHoop : core.activeHoop;
-  // Exercise the actual collision/sensor/capture path, without a brittle gesture.
-  core.ball.position = hoop.position + const Vec2(0, 0.5);
-  core.ball.velocity = const Vec2(0, -4);
-  for (var step = 0; step < 240; step++) {
-    if (game.paused || core.state == GameState.idle) break;
+  core.moveAim(drag);
+  expect(core.releaseAim(drag), isTrue);
+  for (var step = 0; step < 600; step++) {
+    if (game.paused || core.state != GameState.flying) break;
     game.update(GameConfig.fixedDt);
   }
   await tester.pump();
-  expect(core.state, anyOf(GameState.caught, GameState.idle));
+  expect(core.state, GameState.idle);
   expect(tester.takeException(), isNull);
 }
 
 void main() {
   testWidgets(
-    'Curry five real captures show score and retry starts same task',
+    'Curry five perfect landings show score and retry starts same task',
     (tester) async {
       final profile = PlayerProfile();
       final game = await _startChallenge(tester, 'curry', profile: profile);
       expect(_progress(tester), contains('0/5 PERFECT'));
-      for (var basket = 1; basket <= 5; basket++) {
-        await _basket(tester, game);
-        expect(game.core.baskets, basket);
-        if (basket < 5) {
+      for (var landing = 1; landing <= 5; landing++) {
+        await _hop(tester, game);
+        expect(game.core.landings, landing);
+        expect(game.core.lastAward!.perfect, isTrue);
+        if (landing < 5) {
           expect(find.byKey(const Key('challenge-result')), findsNothing);
-          expect(_progress(tester), contains('$basket/5 PERFECT'));
+          expect(_progress(tester), contains('$landing/5 PERFECT'));
         }
       }
-      expect(game.core.score, 20);
+      // 2 + 3 + 4 + 5, then the capped 5.
+      expect(game.core.score, 19);
       expect(find.byKey(const Key('challenge-result')), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const Key('challenge-result-score')),
-          matching: find.textContaining('20'),
+          matching: find.textContaining('19'),
           matchRoot: true,
         ),
         findsOneWidget,
       );
       expect(game.paused, isTrue);
-      expect(profile.highScores, [20]);
+      expect(profile.highScores, [19]);
       await _tap(tester, 'challenge-retry');
       expect(find.byKey(const Key('challenge-result')), findsNothing);
       expect(game.paused, isFalse);
       expect(game.core.score, 0);
-      expect(game.core.baskets, 0);
+      expect(game.core.landings, 0);
+      expect(game.core.standing, isNull, reason: 'back on the hill');
       expect(_progress(tester), contains('0/5 PERFECT'));
-      await _basket(tester, game);
+      await _hop(tester, game);
       expect(_progress(tester), contains('1/5 PERFECT'));
       expect(find.byKey(const Key('challenge-result')), findsNothing);
-      expect(profile.highScores, [20]);
+      expect(profile.highScores, [19]);
     },
   );
 
   testWidgets(
-    'return to launch hoop gives no progress and breaks Jordan series',
+    'a hop back onto the same island gives nothing and breaks the Jordan run',
     (tester) async {
       final game = await _startChallenge(tester, 'jordan');
-      await _basket(tester, game);
+      await _hop(tester, game);
       expect(_progress(tester), contains('1/3 подряд'));
       final score = game.core.score;
-      await _basket(tester, game, returnToLaunch: true);
+      final island = game.core.standing;
+      await _hop(tester, game, sameIsland: true);
+      expect(game.core.standing, same(island));
       expect(game.core.score, score);
-      expect(game.core.baskets, 1);
+      expect(game.core.landings, 1);
       expect(_progress(tester), contains('0/3 подряд'));
-      await _basket(tester, game);
-      await _basket(tester, game);
+      await _hop(tester, game);
+      await _hop(tester, game);
       expect(_progress(tester), contains('2/3 подряд'));
       expect(find.byKey(const Key('challenge-result')), findsNothing);
-      await _basket(tester, game);
+      await _hop(tester, game);
       expect(find.byKey(const Key('challenge-result')), findsOneWidget);
       await _tap(tester, 'challenge-home');
       expect(find.byKey(const Key('menu-home')), findsOneWidget);

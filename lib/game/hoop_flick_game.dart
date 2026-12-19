@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
+import 'art/island_pixels.dart';
+import 'art/island_sprites.dart';
 import 'world_art.dart';
 
 class HoopFlickGame extends FlameGame {
@@ -24,24 +26,23 @@ class HoopFlickGame extends FlameGame {
   bool trackClock = false;
   int _lastClockSecond = -1;
   bool darkBackground = false;
+
+  /// Whether home shows its painted sky; off when the player picked another
+  /// backdrop, which then shows through behind the hill and the islands.
+  bool skyBackdrop = true;
   bool _menuPaused = false;
 
   /// Short names painted above portals, set by the screen in the UI language.
   Map<WorldId, String> portalLabels = const {
     WorldId.home: 'HOME',
-    WorldId.pixel: 'PIXEL',
     WorldId.rails: 'RAILS',
     WorldId.comic: 'COMIC',
   };
   final _labelCache = <String, TextPainter>{};
 
-  /// Horizontal resolution of the 16-bit world before it is scaled up.
-  static const pixelWorldWidth = 240;
-
-  WorldPalette get palette => switch (core.world) {
-    WorldId.home => darkBackground ? homeNightPalette : homePalette,
-    final world => worldPalettes[world]!,
-  };
+  /// Pixels across the screen in Pixel Lands: the grid of the painted
+  /// picture, so the ball and portals match the islands and the hill.
+  static const pixelWorldWidth = 270;
 
   void setMenuPaused(bool value) {
     _menuPaused = value;
@@ -72,31 +73,24 @@ class HoopFlickGame extends FlameGame {
   GameState _lastState = GameState.idle;
   WorldId _lastWorld = WorldId.home;
   int? _lastPortal;
+  int _lastTouchdowns = 0;
   bool _lastFeedbackVisible = false;
   final _ballImages = <String, Image>{};
   final _backdrops = <WorldId, WorldPicture>{};
   final _ballSources = <String, Rect>{};
+  final _islandSprites = <String, IslandSprite>{};
   double _ballRotation = 0;
 
   bool get feedbackVisible =>
       core.lastAward != null &&
       core.simulationTime - core.awardTime < GameConfig.feedbackTime;
 
-  final _rim = Paint()
-    ..color = const Color(GameConfig.rimColor)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = GameConfig.rimStroke
-    ..strokeCap = StrokeCap.round;
-  final _net = Paint()
-    ..color = const Color(GameConfig.netColor)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = GameConfig.netStroke
-    ..strokeCap = StrokeCap.round;
   final _ballPaint = Paint()..filterQuality = FilterQuality.medium;
   final _ink = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
   final _dot = Paint();
+  final _sprite = Paint()..filterQuality = FilterQuality.none;
 
   double get worldHeight =>
       hasLayout && size.x > 0 ? GameConfig.worldWidth * size.y / size.x : 0;
@@ -129,8 +123,16 @@ class HoopFlickGame extends FlameGame {
     );
   }
 
+  /// How many generated islands are cached as GPU sprites right now.
+  @visibleForTesting
+  int get islandSpriteCount => _islandSprites.length;
+
+  /// The painted picture of [world], once it has loaded.
+  @visibleForTesting
+  WorldPicture? backdropFor(WorldId world) => _backdrops[world];
+
   Future<void> loadBackdrops() async {
-    for (final world in WorldId.values.where((world) => !world.isHome)) {
+    for (final world in WorldId.values) {
       if (_backdrops.containsKey(world)) continue;
       try {
         final picture = await loadWorldPicture(
@@ -244,6 +246,7 @@ class HoopFlickGame extends FlameGame {
           core.state == GameState.warping ||
           core.world != _lastWorld ||
           core.portal?.id != _lastPortal ||
+          core.touchdowns != _lastTouchdowns ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -252,6 +255,7 @@ class HoopFlickGame extends FlameGame {
       _lastState = core.state;
       _lastWorld = core.world;
       _lastPortal = core.portal?.id;
+      _lastTouchdowns = core.touchdowns;
       _lastFeedbackVisible = feedbackVisible;
     }
   }
@@ -266,6 +270,10 @@ class HoopFlickGame extends FlameGame {
     for (final backdrop in _backdrops.values) {
       backdrop.dispose();
     }
+    for (final sprite in _islandSprites.values) {
+      sprite.dispose();
+    }
+    _islandSprites.clear();
     super.onDispose();
   }
 
@@ -274,11 +282,136 @@ class HoopFlickGame extends FlameGame {
       ? const Color(0x00000000)
       : const Color(GameConfig.backgroundColor);
 
+  // ── rendering ───────────────────────────────────────────────────────────
+
+  double get _unit => size.x / GameConfig.worldWidth;
+
+  /// Darkens the hill and the islands over the night backdrop.
+  Color? get _nightTint => core.world.isHome && darkBackground && !skyBackdrop
+      ? const Color(0xFF66718C)
+      : null;
+
+  @override
+  void renderTree(Canvas canvas) {
+    if (size.x <= 0 || size.y <= 0) return super.renderTree(canvas);
+    _paintBackdrop(canvas);
+    _paintIslands(canvas);
+    if (core.world.isHome) {
+      _renderPixelated(canvas);
+    } else {
+      super.renderTree(canvas);
+    }
+    _renderOverlay(canvas);
+  }
+
+  void _paintBackdrop(Canvas canvas) {
+    final screen = Size(size.x, size.y);
+    final backdrop = _backdrops[core.world];
+    if (backdrop != null) {
+      paintWorldPicture(
+        canvas,
+        screen,
+        backdrop,
+        camera: core.cameraBottom,
+        unit: _unit,
+        sky: !core.world.isHome || skyBackdrop,
+        groundTint: _nightTint,
+      );
+      return;
+    }
+    paintWorldBackground(
+      canvas,
+      screen,
+      core.world,
+      camera: core.cameraBottom,
+      unit: _unit,
+      time: core.simulationTime,
+    );
+  }
+
+  /// Islands are pixel art at the picture's own grid and stay crisp.
+  void _paintIslands(Canvas canvas) {
+    final unit = _unit;
+    const ppu = GameConfig.islandPixelsPerUnit;
+    final pixel = unit / ppu;
+    final live = <String>{};
+    final tint = _nightTint;
+    _sprite.colorFilter = tint == null
+        ? null
+        : ColorFilter.mode(tint, BlendMode.modulate);
+    for (final island in core.islands) {
+      final width = (island.halfWidth * 2 * ppu).round();
+      final key = '${core.world.name}:${island.seed}:$width';
+      live.add(key);
+      final sprite = _islandSprites[key] ??= rasterizeIsland(
+        generateIsland(
+          seed: island.seed,
+          width: width,
+          style: islandStyles[core.world]!,
+        ),
+      );
+      final age = core.simulationTime - island.landTime;
+      final dip = age >= 0 && age < GameConfig.islandDipTime
+          ? GameConfig.islandDip *
+                math.sin(age / GameConfig.islandDipTime * math.pi) *
+                (1 - age / GameConfig.islandDipTime)
+          : 0.0;
+      final left = (island.x * unit - sprite.originX * pixel).roundToDouble();
+      final top =
+          (size.y -
+                  (island.top - dip - core.cameraBottom) * unit -
+                  sprite.surfaceY * pixel)
+              .roundToDouble();
+      final image = sprite.image;
+      final rect = Rect.fromLTWH(
+        left,
+        top,
+        image.width * pixel,
+        image.height * pixel,
+      );
+      if (rect.bottom < 0 || rect.top > size.y) continue;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        rect,
+        _sprite,
+      );
+    }
+    // Islands left far below (or from another world) are freed.
+    _islandSprites.removeWhere((key, sprite) {
+      if (live.contains(key)) return false;
+      sprite.dispose();
+      return true;
+    });
+  }
+
+  /// Draws the ball and portals small, then scales them up without
+  /// smoothing: real pixels that match the painted world.
+  void _renderPixelated(Canvas canvas) {
+    final scale = pixelWorldWidth / size.x;
+    const width = pixelWorldWidth;
+    final height = math.max(1, (size.y * scale).ceil());
+    final recorder = PictureRecorder();
+    final small = Canvas(recorder);
+    small.scale(scale);
+    super.renderTree(small);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(width, height);
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      Rect.fromLTWH(0, 0, width / scale, height / scale),
+      Paint()..filterQuality = FilterQuality.none,
+    );
+    image.dispose();
+    picture.dispose();
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
     if (size.x <= 0 || size.y <= 0) return;
-    final unitsToPixels = size.x / GameConfig.worldWidth;
+    final unit = _unit;
     final pull = core.state == GameState.aiming
         ? core.drag * (GameConfig.aimStretch / GameConfig.maxDrag)
         : const Vec2.zero();
@@ -286,7 +419,7 @@ class HoopFlickGame extends FlameGame {
     // The world points up, while Flutter's canvas points down.
     canvas.save();
     canvas.translate(0, size.y);
-    canvas.scale(unitsToPixels, -unitsToPixels);
+    canvas.scale(unit, -unit);
     canvas.translate(0, -core.cameraBottom);
     for (var i = 0; i < _preview.length; i++) {
       final fade = 1 - i / GameConfig.previewDots;
@@ -299,8 +432,6 @@ class HoopFlickGame extends FlameGame {
         portal,
         age: core.portalAge,
         time: core.simulationTime,
-        drawBall: (canvas, center, radius) =>
-            _drawBall(canvas, center, radius: radius),
       );
     }
     if (core.warpPortal case final warp?
@@ -310,11 +441,9 @@ class HoopFlickGame extends FlameGame {
         warp,
         age: GameConfig.portalAppearTime,
         time: core.simulationTime,
-        drawBall: (canvas, center, radius) =>
-            _drawBall(canvas, center, radius: radius),
       );
     }
-    _drawHoops(canvas, pull, foreground: false);
+    _drawDust(canvas);
     final position = core.ball.position + pull;
     _drawBallTrail(canvas);
     var radius = GameConfig.ballRadius;
@@ -322,9 +451,47 @@ class HoopFlickGame extends FlameGame {
         core.warpProgress < GameConfig.warpSwitch) {
       radius *= 1 - 0.85 * core.warpProgress / GameConfig.warpSwitch;
     }
-    _drawBall(canvas, Offset(position.x, position.y), radius: radius);
-    _drawHoops(canvas, pull, foreground: true);
+    _drawBall(
+      canvas,
+      Offset(position.x, position.y),
+      radius: radius,
+      squash: _squash,
+    );
     canvas.restore();
+  }
+
+  /// Squash right after a touchdown, as if the ball were soft.
+  double get _squash {
+    final age = core.simulationTime - core.landTime;
+    if (core.state != GameState.idle || age < 0) return 0;
+    if (age >= GameConfig.squashTime) return 0;
+    final k = 1 - age / GameConfig.squashTime;
+    return GameConfig.squashAmount * k * k;
+  }
+
+  /// A puff of grass and soil where the ball lands.
+  void _drawDust(Canvas canvas) {
+    final age = core.simulationTime - core.landTime;
+    if (age < 0 || age > 0.35) return;
+    final base = core.launchOrigin - const Vec2(0, GameConfig.ballRadius);
+    final colors = switch (core.world) {
+      WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
+      WorldId.rails => const [Color(0xFFFFFFFF), Color(0xFFFFD21F)],
+      WorldId.comic => const [Color(0xFFFF3EA5), Color(0xFF22E6FF)],
+    };
+    final k = age / 0.35;
+    for (var i = 0; i < 6; i++) {
+      final side = i.isEven ? 1.0 : -1.0;
+      final speed = 0.6 + hash01(core.touchdowns, i, 91) * 0.9;
+      final rise = 0.15 + hash01(core.touchdowns, i, 92) * 0.35;
+      final at = Offset(
+        base.x + side * speed * k,
+        base.y + rise * math.sin(k * math.pi),
+      );
+      _dot.color = colors[i % 2].withValues(alpha: 1 - k);
+      final s = 0.09 * (1 - k * 0.5);
+      canvas.drawRect(Rect.fromCenter(center: at, width: s, height: s), _dot);
+    }
   }
 
   void _drawAimDot(Canvas canvas, Offset center, double fade) {
@@ -332,15 +499,22 @@ class HoopFlickGame extends FlameGame {
     final alpha = GameConfig.previewOpacity * fade;
     switch (core.world) {
       case WorldId.home:
-        _dot.color = palette.dot.withValues(alpha: alpha);
-        canvas.drawCircle(center, radius, _dot);
-      case WorldId.pixel:
-        _dot.color = palette.dot.withValues(alpha: alpha + 0.2);
+        // Square pixels, light on the sky and dark on the hill alike.
+        _dot.color = const Color(0xFF12301F).withValues(alpha: alpha + 0.2);
         canvas.drawRect(
           Rect.fromCenter(
             center: center,
-            width: radius * 3,
-            height: radius * 3,
+            width: radius * 3.6,
+            height: radius * 3.6,
+          ),
+          _dot,
+        );
+        _dot.color = const Color(0xFFFFF6C8).withValues(alpha: alpha + 0.2);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: center,
+            width: radius * 2.4,
+            height: radius * 2.4,
           ),
           _dot,
         );
@@ -348,7 +522,7 @@ class HoopFlickGame extends FlameGame {
         // Coins along the run.
         _dot.color = const Color(0xFFB8860B).withValues(alpha: fade);
         canvas.drawCircle(center, radius * 1.9, _dot);
-        _dot.color = palette.dot.withValues(alpha: fade);
+        _dot.color = const Color(0xFFFFD21F).withValues(alpha: fade);
         canvas.drawCircle(center, radius * 1.5, _dot);
       case WorldId.comic:
         _dot.color = const Color(0xFFFF2E9A).withValues(alpha: alpha);
@@ -357,7 +531,7 @@ class HoopFlickGame extends FlameGame {
           radius * 1.3,
           _dot,
         );
-        _dot.color = palette.dot.withValues(alpha: alpha);
+        _dot.color = const Color(0xFF22E6FF).withValues(alpha: alpha);
         canvas.drawCircle(center, radius * 1.3, _dot);
     }
   }
@@ -367,7 +541,7 @@ class HoopFlickGame extends FlameGame {
     final v = core.ball.velocity;
     final p = core.ball.position;
     switch (core.world) {
-      case WorldId.home || WorldId.pixel:
+      case WorldId.home:
         return;
       case WorldId.rails:
         for (var i = 4; i >= 1; i--) {
@@ -393,74 +567,8 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  @override
-  void renderTree(Canvas canvas) {
-    if (size.x <= 0 || size.y <= 0) return super.renderTree(canvas);
-    if (core.world == WorldId.pixel ||
-        (core.state == GameState.warping &&
-            core.warpPortal?.destination == WorldId.pixel &&
-            core.warpProgress >= GameConfig.warpSwitch)) {
-      _renderPixelated(canvas);
-    } else {
-      _renderScene(canvas);
-    }
-    _renderOverlay(canvas);
-  }
-
-  void _renderScene(Canvas canvas, {bool background = true}) {
-    if (background && !_paintBackdrop(canvas)) {
-      paintWorldBackground(
-        canvas,
-        Size(size.x, size.y),
-        core.world,
-        camera: core.cameraBottom,
-        unit: size.x / GameConfig.worldWidth,
-        time: core.simulationTime,
-      );
-    }
-    super.renderTree(canvas);
-  }
-
-  /// Draws the world's picture from `assets/worlds/` when there is one.
-  bool _paintBackdrop(Canvas canvas) {
-    final backdrop = _backdrops[core.world];
-    if (backdrop == null) return false;
-    paintWorldPicture(
-      canvas,
-      Size(size.x, size.y),
-      backdrop,
-      camera: core.cameraBottom,
-      unit: size.x / GameConfig.worldWidth,
-    );
-    return true;
-  }
-
-  /// Draws the scene small, then scales it up without smoothing: real
-  /// 16-bit pixels for the ball, hoops and backdrop alike.
-  void _renderPixelated(Canvas canvas) {
-    final scale = pixelWorldWidth / size.x;
-    final width = pixelWorldWidth;
-    final height = math.max(1, (size.y * scale).ceil());
-    final recorder = PictureRecorder();
-    final small = Canvas(recorder);
-    small.scale(scale);
-    // A painted picture keeps its own detail; only the court is pixelated.
-    final painted = _paintBackdrop(canvas);
-    _renderScene(small, background: !painted);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(width, height);
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-      Rect.fromLTWH(0, 0, width / scale, height / scale),
-      Paint()..filterQuality = FilterQuality.none,
-    );
-    image.dispose();
-    picture.dispose();
-  }
-
   Offset _toScreen(double x, double y) {
-    final unit = size.x / GameConfig.worldWidth;
+    final unit = _unit;
     return Offset(x * unit, size.y - (y - core.cameraBottom) * unit);
   }
 
@@ -479,14 +587,12 @@ class HoopFlickGame extends FlameGame {
       canvas.restore();
     }
     if (core.warpPortal case final warp? when core.state == GameState.warping) {
-      final seat = core.launchHoop.position;
       paintWarpTransition(
         canvas,
         Size(size.x, size.y),
         warp.destination,
         t: core.warpProgress,
         portal: _toScreen(warp.x, warp.y),
-        arrival: _toScreen(seat.x, seat.y - GameConfig.ballSeatDepth),
       );
     }
   }
@@ -499,11 +605,11 @@ class HoopFlickGame extends FlameGame {
         text: text,
         style: TextStyle(
           fontFamily: switch (world) {
-            WorldId.pixel => 'PressStart2P',
+            WorldId.home => 'PressStart2P',
             WorldId.comic => 'Bangers',
             _ => null,
           },
-          fontSize: world == WorldId.pixel ? 11 : 16,
+          fontSize: world.isHome ? 11 : 16,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.2,
           color: const Color(0xFFFFFFFF),
@@ -520,194 +626,11 @@ class HoopFlickGame extends FlameGame {
     )..layout();
   }
 
-  void _drawHoops(Canvas canvas, Vec2 pull, {required bool foreground}) {
-    final caught =
-        core.state == GameState.caught &&
-        identical(core.ballHoop, core.activeHoop);
-    final progress = core.catchProgress;
-    final promote = caught ? _easeOut(progress) : 0.0;
-    _drawHoop(
-      canvas,
-      core.launchHoop,
-      activation: 1,
-      opacity: 1,
-      pull: pull,
-      foreground: foreground,
-    );
-    _drawHoop(
-      canvas,
-      core.activeHoop,
-      activation: 1,
-      opacity: 1,
-      foreground: foreground,
-    );
-    final appeared = _easeOut(
-      (core.spawnElapsed / GameConfig.hoopAppearTime).clamp(0.0, 1.0),
-    );
-    final shift = (1 - appeared) * GameConfig.hoopAppearOffset;
-    _drawHoop(
-      canvas,
-      core.nextHoop,
-      activation: promote,
-      foreground: foreground,
-      opacity:
-          appeared *
-          (GameConfig.ghostOpacity + (1 - GameConfig.ghostOpacity) * promote),
-      offset: Vec2(core.nextHoop.id.isEven ? shift : -shift, shift),
-    );
-  }
-
-  double _easeOut(double t) => 1 - math.pow(1 - t, 3).toDouble();
-
-  void _drawHoop(
-    Canvas canvas,
-    Hoop hoop, {
-    required double activation,
-    required double opacity,
-    required bool foreground,
-    Vec2 offset = const Vec2.zero(),
-    Vec2 pull = const Vec2.zero(),
-  }) {
-    final isLaunch = identical(hoop, core.launchHoop);
-    final age = core.simulationTime - hoop.impactTime;
-    final impulse = hoop.impactTime >= 0 && age >= 0
-        ? math.exp(-GameConfig.netSpringDecay * age) *
-              math.sin(GameConfig.netSpringFrequency * age) *
-              (isLaunch && core.state == GameState.flying ? -1 : 1)
-        : 0.0;
-    final strength = (hoop.impactVelocity.length / GameConfig.vMax).clamp(
-      0.0,
-      1.0,
-    );
-    final relativeBall = core.ball.position + pull - hoop.position;
-    final hasBall = identical(core.ballHoop, hoop);
-    final stretch = GameConfig.netStretchAmount * impulse * strength;
-    final sway = hasBall
-        ? relativeBall.x
-        : GameConfig.netSwayAmount *
-              impulse *
-              (hoop.impactVelocity.x / GameConfig.vMax).clamp(-1.0, 1.0);
-    final cupRadius = GameConfig.ballRadius + GameConfig.netStroke;
-    // The loaded net must always wrap below the ball, even at maximum deflection.
-    final depth = math.max(
-      GameConfig.netDepth + stretch,
-      hasBall ? -relativeBall.y + cupRadius : cupRadius,
-    );
-    // During free flight the visible rim must still match its fixed colliders.
-    final tilt = hasBall && core.state != GameState.flying
-        ? math
-              .atan2(sway, depth)
-              .clamp(-GameConfig.hoopSwayTiltMax, GameConfig.hoopSwayTiltMax)
-        : 0.0;
-    final cosine = math.cos(tilt);
-    final sine = math.sin(tilt);
-    final worldCupY = hasBall ? relativeBall.y : -depth + cupRadius;
-    // Keep the cup around the same ball while its rim and attachments rotate.
-    final cupX = sway * cosine + worldCupY * sine;
-    final cupY = -sway * sine + worldCupY * cosine;
-    final localDepth = math.max(depth, -cupY + cupRadius);
-    final half =
-        GameConfig.hoopOpening /
-        2 *
-        (1 + GameConfig.rimPulseAmount * impulse * strength);
-    final colors = palette;
-    _rim.color = Color.lerp(
-      colors.ghost,
-      foreground ? colors.rim : colors.rimBack,
-      activation,
-    )!.withValues(alpha: opacity);
-    _net.color = Color.lerp(
-      colors.ghost,
-      colors.net,
-      activation,
-    )!.withValues(alpha: opacity);
-    final outline = colors.outline;
-    if (outline != null) {
-      _ink.color = outline.withValues(alpha: opacity);
-    }
-    canvas.save();
-    canvas.translate(hoop.position.x + offset.x, hoop.position.y + offset.y);
-    canvas.rotate(tilt);
-    final rimBounds = Rect.fromCenter(
-      center: Offset.zero,
-      width: half * 2,
-      height: GameConfig.rimEllipseHeight,
-    );
-    // Only a ball that entered the mouth belongs behind the front weave.
-    if (foreground == hasBall) {
-      final cupHeight = localDepth + cupY;
-      double tangentAngle(double anchorX, double side) {
-        final x = (anchorX - cupX) / cupRadius;
-        final y = -cupY / cupHeight;
-        final distance = math.sqrt(x * x + y * y);
-        return math.atan2(y, x) + side * math.acos((1 / distance).clamp(-1, 1));
-      }
-
-      final leftAngle = tangentAngle(-half, 1);
-      final rightAngle = tangentAngle(half, -1);
-      final sweep = (rightAngle - leftAngle) % (2 * math.pi);
-      // Tangent cords and the lower cup enclose the ball even on angled entries.
-      final outline = Path()
-        ..moveTo(-half, 0)
-        ..lineTo(
-          cupX + cupRadius * math.cos(leftAngle),
-          cupY + cupHeight * math.sin(leftAngle),
-        )
-        ..arcTo(
-          Rect.fromCenter(
-            center: Offset(cupX, cupY),
-            width: cupRadius * 2,
-            height: cupHeight * 2,
-          ),
-          leftAngle,
-          sweep,
-          false,
-        )
-        ..lineTo(half, 0);
-      canvas.save();
-      canvas.clipPath(
-        Path.from(outline)
-          ..arcTo(rimBounds, 0, -math.pi, false)
-          ..close(),
-      );
-      final spacing = 2 * half / GameConfig.netStrands;
-      for (
-        var strand = -GameConfig.netStrands;
-        strand <= GameConfig.netStrands;
-        strand++
-      ) {
-        final topX = strand * spacing;
-        canvas.drawLine(
-          Offset(topX, 0),
-          Offset(topX + half + cupX, -localDepth),
-          _net,
-        );
-        canvas.drawLine(
-          Offset(topX, 0),
-          Offset(topX - half + cupX, -localDepth),
-          _net,
-        );
-      }
-      canvas.restore();
-      if (colors.outline != null) {
-        _ink.strokeWidth = GameConfig.netStroke * 2.6;
-        canvas.drawPath(outline, _ink);
-      }
-      canvas.drawPath(outline, _net);
-    }
-    // Y points up: the upper/back semicircle is behind the ball.
-    if (colors.outline != null) {
-      _ink.strokeWidth = GameConfig.rimStroke * 1.7;
-      canvas.drawArc(rimBounds, foreground ? math.pi : 0, math.pi, false, _ink);
-    }
-    canvas.drawArc(rimBounds, foreground ? math.pi : 0, math.pi, false, _rim);
-    canvas.restore();
-  }
-
   void _drawBall(
     Canvas canvas,
     Offset center, {
     double radius = GameConfig.ballRadius,
+    double squash = 0,
     Color? tint,
   }) {
     final ballImage = _ballImages[selectedBallId] ?? _ballImages['classic'];
@@ -718,7 +641,9 @@ class HoopFlickGame extends FlameGame {
         ? _ballPaint
         : (Paint()..colorFilter = ColorFilter.mode(tint, BlendMode.srcATop));
     canvas.save();
-    canvas.translate(center.dx, center.dy);
+    // Squash about the point that touches the ground.
+    canvas.translate(center.dx, center.dy - r * squash);
+    canvas.scale(1 + squash * 0.6, 1 - squash);
     canvas.scale(1, -1);
     canvas.rotate(_ballRotation);
     canvas.drawImageRect(

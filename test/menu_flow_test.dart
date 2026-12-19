@@ -11,14 +11,31 @@ import 'package:hoop_flick/game_core/game_session.dart';
 import 'package:hoop_flick/ui/game_screen.dart';
 
 import 'input_widget_test.dart' show startClassic;
+import 'island_helpers.dart';
 
-class BasketFeedback extends GameFeedback {
-  final baskets = <bool>[];
+class LandingFeedback extends GameFeedback {
+  /// Whether each landing scored, in order.
+  final landings = <bool>[];
   @override
   Future<void> load() async {}
   @override
-  Future<void> playBasket({required bool perfect}) async =>
-      baskets.add(perfect);
+  Future<void> playLanding({
+    required bool scored,
+    required bool perfect,
+  }) async => landings.add(scored);
+}
+
+/// A real hop onto the middle of the next island, stepped by the game.
+Future<void> hop(WidgetTester tester, HoopFlickGame game) async {
+  final core = game.core;
+  final drag = dragOnto(core, core.nextIsland!);
+  core.beginAim(const Vec2.zero());
+  core.releaseAim(drag);
+  for (var i = 0; i < 600 && core.state == GameState.flying; i++) {
+    game.update(1 / 120);
+  }
+  await tester.pump();
+  expect(core.state, GameState.idle);
 }
 
 Future<HoopFlickGame> boot(
@@ -34,7 +51,7 @@ Future<HoopFlickGame> boot(
       home: GameScreen(
         profile: profile,
         pickPhoto: pickPhoto ?? () async => null,
-        feedback: feedback ?? BasketFeedback(),
+        feedback: feedback ?? LandingFeedback(),
       ),
     ),
   );
@@ -98,7 +115,7 @@ void main() {
     expect(game.core.ball.velocity.length, greaterThan(0));
   });
 
-  for (final background in ['plain', 'night']) {
+  for (final background in ['islands', 'plain', 'night']) {
     testWidgets('pause stays gray and inset from safe edges on $background', (
       tester,
     ) async {
@@ -173,6 +190,26 @@ void main() {
     expect(game.core.ball.velocity.length, greaterThan(0));
   });
 
+  testWidgets('the islands sky turns the system bars light while playing', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    expect(profile.selectedBackground, 'islands');
+    final game = await boot(tester, profile);
+    SystemUiOverlayStyle bars() => tester
+        .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+        )
+        .value;
+    expect(bars().systemNavigationBarIconBrightness, Brightness.dark);
+    expect(game.skyBackdrop, isTrue);
+    await startClassic(tester);
+    expect(bars().systemNavigationBarIconBrightness, Brightness.light);
+    expect(bars().statusBarIconBrightness, Brightness.light);
+    await tap(tester, 'pause-game');
+    expect(bars().systemNavigationBarIconBrightness, Brightness.dark);
+  });
+
   testWidgets('pause and submenus preserve a flying ball until resume', (
     tester,
   ) async {
@@ -201,41 +238,32 @@ void main() {
     expect(game.core.simulationTime, greaterThan(time));
   });
 
-  testWidgets(
-    'scored basket feedback and round record are not duplicated by menus',
-    (tester) async {
-      final profile = PlayerProfile();
-      final feedback = BasketFeedback();
-      final game = await boot(tester, profile, feedback: feedback);
-      await startClassic(tester);
-      // Enter the real target from above, then let the fixed-step sensors catch it.
-      final core = game.core;
-      core.beginAim(const Vec2.zero());
-      core.releaseAim(const Vec2(0, -2));
-      core.ball.position = core.activeHoop.position + const Vec2(0, 0.5);
-      core.ball.velocity = const Vec2(0, -4);
-      for (var i = 0; i < 50; i++) {
-        game.update(1 / 120);
-      }
-      await tester.pump();
-      expect(core.score, 2);
-      expect(feedback.baskets, [true]);
-      await tap(tester, 'pause-game');
-      await tap(tester, 'open-records');
-      await tap(tester, 'menu-back');
-      await tap(tester, 'resume-game');
-      expect(feedback.baskets, [true]);
-      await tap(tester, 'pause-game');
-      await tap(tester, 'go-home');
-      expect(profile.highScores, [2]);
-      await tap(tester, 'open-records');
-      expect(find.text('2'), findsWidgets);
-      await tap(tester, 'menu-back');
-      await startClassic(tester);
-      expect(profile.highScores, [2]);
-      expect(core.score, 0);
-    },
-  );
+  testWidgets('landing feedback and round record are not duplicated by menus', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    final feedback = LandingFeedback();
+    final game = await boot(tester, profile, feedback: feedback);
+    await startClassic(tester);
+    final core = game.core;
+    await hop(tester, game);
+    expect(core.score, 2);
+    expect(feedback.landings, [true]);
+    await tap(tester, 'pause-game');
+    await tap(tester, 'open-records');
+    await tap(tester, 'menu-back');
+    await tap(tester, 'resume-game');
+    expect(feedback.landings, [true]);
+    await tap(tester, 'pause-game');
+    await tap(tester, 'go-home');
+    expect(profile.highScores, [2]);
+    await tap(tester, 'open-records');
+    expect(find.text('2'), findsWidgets);
+    await tap(tester, 'menu-back');
+    await startClassic(tester);
+    expect(profile.highScores, [2]);
+    expect(core.score, 0);
+  });
 
   testWidgets('gallery cancel, failure and success keep menu usable', (
     tester,
@@ -247,13 +275,13 @@ void main() {
     await tap(tester, 'gallery-background');
     selection.complete(null);
     await tester.pump();
-    expect(profile.selectedBackground, 'plain');
+    expect(profile.selectedBackground, 'islands');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
     selection.completeError(StateError('Permission denied'));
     await tester.pump();
     expect(find.textContaining('Не удалось открыть фото'), findsOneWidget);
-    expect(profile.selectedBackground, 'plain');
+    expect(profile.selectedBackground, 'islands');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
     selection.complete('/tmp/absent-test-photo.jpg');
@@ -263,22 +291,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('challenge starts a fresh round and tracks a real basket', (
+  testWidgets('challenge starts a fresh round and tracks a real landing', (
     tester,
   ) async {
     final game = await boot(tester, PlayerProfile());
     await tap(tester, 'open-challenges');
     await tap(tester, 'challenge-kobe');
     expect(find.textContaining('0/24 очков'), findsOneWidget);
-    final core = game.core;
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -2));
-    core.ball.position = core.activeHoop.position + const Vec2(0, 0.5);
-    core.ball.velocity = const Vec2(0, -4);
-    for (var i = 0; i < 50; i++) {
-      game.update(1 / 120);
-    }
-    await tester.pump();
+    await hop(tester, game);
     expect(find.textContaining('2/24 очков'), findsOneWidget);
   });
 }

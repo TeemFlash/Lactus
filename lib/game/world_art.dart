@@ -7,73 +7,18 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../config/game_config.dart';
 import '../game_core/worlds.dart';
 import 'art/comic_world.dart';
+import 'art/island_pixels.dart';
 import 'art/noise.dart';
-import 'art/pixel_world.dart';
 import 'art/rails_world.dart';
 import 'art/vortex.dart';
 
 export 'art/noise.dart' show hash01;
 
-/// Colors used to draw hoops, aim dots and portals in one world.
-class WorldPalette {
-  const WorldPalette({
-    required this.rim,
-    required this.rimBack,
-    required this.net,
-    required this.ghost,
-    required this.dot,
-    this.outline,
-  });
-
-  final Color rim;
-  final Color rimBack;
-  final Color net;
-  final Color ghost;
-  final Color dot;
-
-  /// An ink line drawn under the rim and net, for the comic world.
-  final Color? outline;
-}
-
-const homePalette = WorldPalette(
-  rim: Color(GameConfig.rimColor),
-  rimBack: Color(GameConfig.rimBackColor),
-  net: Color(GameConfig.netColor),
-  ghost: Color(GameConfig.ghostColor),
-  dot: Color(GameConfig.textColor),
-);
-
-const homeNightPalette = WorldPalette(
-  rim: Color(GameConfig.rimColor),
-  rimBack: Color(GameConfig.rimBackColor),
-  net: Color(GameConfig.netColor),
-  ghost: Color(GameConfig.ghostColor),
-  dot: Color(0xFFFFFFFF),
-);
-
-const worldPalettes = {
-  WorldId.pixel: WorldPalette(
-    rim: Color(0xFFE8A33A),
-    rimBack: Color(0xFF9C5A22),
-    net: Color(0xFFF2F2E6),
-    ghost: Color(0xFF7A7FA8),
-    dot: Color(0xFFFFF27A),
-  ),
-  WorldId.rails: WorldPalette(
-    rim: Color(0xFFFF4FA0),
-    rimBack: Color(0xFFC2307A),
-    net: Color(0xFFFFFFFF),
-    ghost: Color(0xFFB9C7D6),
-    dot: Color(0xFFFFD21F),
-  ),
-  WorldId.comic: WorldPalette(
-    rim: Color(0xFFFF2D55),
-    rimBack: Color(0xFFC21E44),
-    net: Color(0xFFFFFFFF),
-    ghost: Color(0xFF8C86B8),
-    dot: Color(0xFF22E6FF),
-    outline: Color(0xFF0A0614),
-  ),
+/// How the islands of each world are dressed.
+const islandStyles = <WorldId, IslandStyle>{
+  WorldId.home: IslandStyle.grass,
+  WorldId.rails: IslandStyle.track,
+  WorldId.comic: IslandStyle.rooftop,
 };
 
 // Comic and pixel tones shared by backgrounds, portals and transitions.
@@ -90,16 +35,21 @@ const _cyan = Color(0xFF22E6FF);
 /// optional seamless [tile] (`<world>_tile.jpg`) repeats forever; without
 /// one the sky continues in [top], the average color of the picture's top
 /// row, deepening slowly with height.
+///
+/// An optional [ground] (`<world>_ground.webp`, transparent above the land)
+/// is drawn over it and moves with the islands, so the ball can stand on it.
 class WorldPicture {
-  WorldPicture(this.image, this.top, {this.tile});
+  WorldPicture(this.image, this.top, {this.tile, this.ground});
 
   final Image image;
   final Color top;
   final Image? tile;
+  final Image? ground;
 
   void dispose() {
     image.dispose();
     tile?.dispose();
+    ground?.dispose();
   }
 }
 
@@ -114,21 +64,18 @@ Future<Image> _decode(String asset) async {
   return frame.image;
 }
 
-Future<WorldPicture> loadWorldPicture(String asset) async {
-  Image? tile;
+Future<Image?> _optional(String asset) async {
   try {
-    tile = await _decode(asset.replaceFirst('.jpg', '_tile.jpg'));
+    return await _decode(asset);
   } catch (_) {
-    tile = null;
+    return null;
   }
-  final data = await rootBundle.load(asset);
-  final codec = await instantiateImageCodec(
-    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    targetWidth: 1080,
-  );
-  final frame = await codec.getNextFrame();
-  codec.dispose();
-  final image = frame.image;
+}
+
+Future<WorldPicture> loadWorldPicture(String asset) async {
+  final tile = await _optional(asset.replaceFirst('.jpg', '_tile.jpg'));
+  final ground = await _optional(asset.replaceFirst('.jpg', '_ground.webp'));
+  final image = await _decode(asset);
   final pixels = await image.toByteData(format: ImageByteFormat.rawRgba);
   var r = 0, g = 0, b = 0;
   if (pixels != null) {
@@ -144,10 +91,41 @@ Future<WorldPicture> loadWorldPicture(String asset) async {
     image,
     Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n),
     tile: tile,
+    ground: ground,
   );
 }
 
+/// Draws [picture] for a camera at [camera] world units. Without [sky] only
+/// the ground layer is drawn, over whatever is behind the game; [groundTint]
+/// darkens it for a night backdrop.
 void paintWorldPicture(
+  Canvas canvas,
+  Size size,
+  WorldPicture picture, {
+  required double camera,
+  required double unit,
+  bool sky = true,
+  Color? groundTint,
+}) {
+  if (sky) _paintSky(canvas, size, picture, camera: camera, unit: unit);
+  final ground = picture.ground;
+  if (ground == null) return;
+  final height = size.width * ground.height / ground.width;
+  final bottom = size.height + camera * unit;
+  if (bottom - height > size.height) return;
+  canvas.drawImageRect(
+    ground,
+    Rect.fromLTWH(0, 0, ground.width.toDouble(), ground.height.toDouble()),
+    Rect.fromLTWH(0, bottom - height, size.width, height),
+    Paint()
+      ..filterQuality = FilterQuality.medium
+      ..colorFilter = groundTint == null
+          ? null
+          : ColorFilter.mode(groundTint, BlendMode.modulate),
+  );
+}
+
+void _paintSky(
   Canvas canvas,
   Size size,
   WorldPicture picture, {
@@ -207,8 +185,6 @@ void paintWorldBackground(
   switch (world) {
     case WorldId.home:
       return;
-    case WorldId.pixel:
-      paintPixelWorld(canvas, size, camera * unit, unit, time);
     case WorldId.rails:
       paintRailsWorld(canvas, size, time);
     case WorldId.comic:
@@ -224,7 +200,6 @@ void paintPortal(
   Portal portal, {
   required double age,
   required double time,
-  required void Function(Canvas canvas, Offset center, double radius) drawBall,
 }) {
   final appear = (age / GameConfig.portalAppearTime).clamp(0.0, 1.0);
   final pop = appear < 1
@@ -245,26 +220,7 @@ void paintPortal(
   paint.maskFilter = null;
   switch (portal.destination) {
     case WorldId.home:
-      // The original portal shows home: the light court and your ball.
-      paint.color = const Color(0xFFF2F2F2);
-      canvas.drawCircle(c, r, paint);
-      drawBall(canvas, c, r * 0.42);
-      for (var i = 0; i < 3; i++) {
-        stroke
-          ..strokeWidth = 0.09
-          ..color = i.isEven
-              ? const Color(0xFFFF762E)
-              : const Color(0xFFFFFFFF);
-        final start = time * (2.4 + i) + i * 2;
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: r - i * 0.11),
-          start,
-          math.pi * 1.3,
-          false,
-          stroke,
-        );
-      }
-    case WorldId.pixel:
+      // The way back to Pixel Lands: a ring of tumbling blocks.
       paint.color = const Color(0xFF14163A);
       canvas.drawCircle(c, r, paint);
       final block = r * 0.2;
@@ -351,8 +307,7 @@ void paintPortal(
 }
 
 Color _portalGlow(WorldId world) => switch (world) {
-  WorldId.home => const Color(0xFFFF762E),
-  WorldId.pixel => const Color(0xFF8E5BD6),
+  WorldId.home => const Color(0xFF8E5BD6),
   WorldId.rails => const Color(0xFFFFD21F),
   WorldId.comic => const Color(0xFF46FF3C),
 };
@@ -367,7 +322,6 @@ void paintWarpTransition(
   WorldId destination, {
   required double t,
   required Offset portal,
-  required Offset arrival,
 }) {
   final w = size.width;
   final h = size.height;
@@ -376,17 +330,17 @@ void paintWarpTransition(
   final k = closing ? t / mid : (t - mid) / (1 - mid);
   final paint = Paint();
   switch (destination) {
-    case WorldId.pixel:
-      // Blocks pop in at random, then fall away the same way.
+    case WorldId.home:
+      // Blocks of sky, grass and soil pop in, then fall away the same way.
       const columns = 12;
       final cell = w / columns;
       final rows = (h / cell).ceil();
       const colors = [
-        Color(0xFF14163A),
-        Color(0xFF2E3577),
-        Color(0xFF3FAF45),
-        Color(0xFF6B3F22),
-        Color(0xFF8E5BD6),
+        Color(0xFF2E6FD0),
+        Color(0xFF4C9AE2),
+        Color(0xFF46B866),
+        Color(0xFF876348),
+        Color(0xFF12301F),
       ];
       for (var y = 0; y < rows; y++) {
         for (var x = 0; x < columns; x++) {
@@ -480,23 +434,6 @@ void paintWarpTransition(
           canvas.drawPath(path, edge);
         }
       }
-    case WorldId.home:
-      // A warm iris closes on the portal and opens on the ball at home.
-      final full = math.sqrt(w * w + h * h);
-      final hole = Path()..fillType = PathFillType.evenOdd;
-      hole.addRect(Offset.zero & size);
-      final center = closing ? portal : arrival;
-      final radius = closing ? full * (1 - k) * (1 - k) : full * k * k;
-      if (radius > 0.5) {
-        hole.addOval(Rect.fromCircle(center: center, radius: radius));
-      }
-      paint.color = const Color(0xFFFF762E);
-      canvas.drawPath(hole, paint);
-      final ring = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
-        ..color = const Color(0xFFFFFFFF);
-      if (radius > 0.5) canvas.drawCircle(center, radius, ring);
   }
 }
 

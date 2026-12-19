@@ -5,11 +5,11 @@ Six challenges are inspired by real athletes. Their wording, objectives, and num
 | Player | In-game objective | Connection to basketball history |
 | --- | --- | --- |
 | Kobe Bryant | Score 24 points in 90 seconds of game time | The race for points draws on Kobe's scoring ability: his 81-point game took place on January 22, 2006. The 24/90 target is a game rule, not a claim about a record. |
-| Stephen Curry | Make 5 perfect baskets in one round | The focus is shooting accuracy; on December 14, 2021, Curry became the NBA's all-time leader in made three-pointers. Lactus has no three-point line, so the challenge uses the existing PERFECT mechanic. |
-| Michael Jordan | Make 3 perfect baskets in a row | The streak of three refers to the Chicago Bulls' three consecutive championships in 1991-1993. This is a game design analogy, not a statement about Jordan's shooting statistics. |
-| LeBron James | Make 3 PERFECT and 2 BOUNCE baskets in one round | Combining different actions reflects versatility: in 2022, LeBron reached career totals of 30,000 points, 10,000 rebounds, and 10,000 assists. |
-| Shaquille O’Neal | Score 18 points and make 3 BOUNCE baskets in one round | “Rim Pressure” uses power play as its design theme. The 18/3 targets and bounces are Lactus rules, not player statistics or records. |
-| Dirk Nowitzki | Make 4 PERFECT baskets in 60 seconds of game time | “Precision Under Pressure” uses accurate shooting as its design theme. The 4/60 targets are Lactus rules, not player statistics or records. |
+| Stephen Curry | Make 5 perfect landings in one round | The focus is accuracy; on December 14, 2021, Curry became the NBA's all-time leader in made three-pointers. Lactus has no three-point line, so the challenge uses the PERFECT landing in the middle of an island. |
+| Michael Jordan | Make 3 perfect landings in a row | The streak of three refers to the Chicago Bulls' three consecutive championships in 1991-1993. This is a game design analogy, not a statement about Jordan's shooting statistics. |
+| LeBron James | Make 3 PERFECT landings and 2 wall bounces in one round | Combining different actions reflects versatility: in 2022, LeBron reached career totals of 30,000 points, 10,000 rebounds, and 10,000 assists. |
+| Shaquille O’Neal | Score 18 points and bounce off a wall 3 times in one round | “Jump Power” (formerly “Rim Pressure”) uses power play as its design theme. The 18/3 targets and bounces are Lactus rules, not player statistics or records. |
+| Dirk Nowitzki | Make 4 PERFECT landings in 60 seconds of game time | “Precision Under Pressure” uses accuracy as its design theme. The 4/60 targets are Lactus rules, not player statistics or records. |
 
 Primary sources:
 
@@ -20,12 +20,12 @@ Primary sources:
 
 ## Behavior
 
-- Progress updates only after a scoring catch in a new hoop.
-- Returning to the launch hoop does not advance progress; Jordan's streak resets.
+- Progress updates only after the first landing on a new, higher island.
+- Landing back on the same island or on the hill does not advance progress; Jordan's streak resets.
 - Time is measured by `simulationTime`: pausing, opening a menu, or putting the app in the background does not consume the time limit.
-- A basket exactly at the deadline counts: 90 seconds for Kobe, 60 for Dirk. On the next physics step, an incomplete challenge fails.
+- A landing exactly at the deadline counts: 90 seconds for Kobe, 60 for Dirk. On the next physics step, an incomplete challenge fails.
 - Completion is final and is not revoked if the round ends in a loss afterward. An incomplete challenge is marked `failed` on Game Over.
-- A clean shot that bounces off a wall counts as both PERFECT and BOUNCE, following the main game rules.
+- A PERFECT landing after a wall bounce counts as both PERFECT and BOUNCE, following the main game rules.
 - Challenges do not change the physics or require a persistent internet connection.
 - Names, titles, objectives, progress, and results for all six challenges are available in Russian and English. The language is selected in the app settings.
 

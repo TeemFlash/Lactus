@@ -39,7 +39,12 @@ class PlayerProfile extends ChangeNotifier {
       }
       final photo = data['photoPath'];
       if (photo is String && _validPhotoPath(photo)) _photoPath = photo;
-      final background = data['selectedBackground'];
+      var background = data['selectedBackground'];
+      // Before the islands, the light background was the default; saves from
+      // then open on the new painted sky.
+      if (background == 'plain' && data['islands'] != true) {
+        background = 'islands';
+      }
       if (backgroundStyles.any((style) => style.id == background) ||
           (background == 'photo' && _photoPath != null)) {
         _selectedBackground = background as String;
@@ -59,7 +64,7 @@ class PlayerProfile extends ChangeNotifier {
   int _bestScore = 0;
   List<int> _highScores = [];
   String _selectedBall = 'classic';
-  String _selectedBackground = 'plain';
+  String _selectedBackground = 'islands';
   String? _photoPath;
   AppLanguage _language = AppLanguage.ru;
   bool _soundEnabled = true;
@@ -140,6 +145,7 @@ class PlayerProfile extends ChangeNotifier {
       _storageKey,
       jsonEncode({
         'version': 1,
+        'islands': true,
         'bestScore': _bestScore,
         'highScores': _highScores,
         'selectedBall': _selectedBall,

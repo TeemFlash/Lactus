@@ -13,7 +13,7 @@ const _neon = [_magenta, _cyan, _acid, _red, _yellow];
 
 /// Comic Verse: climbing a neon canyon at night. Two skyscraper walls with
 /// windows, fire escapes, ledges and billboards are locked to the world, so
-/// every basket carries the player visibly higher; the street with traffic
+/// every island carries the player visibly higher; the street with traffic
 /// drops away below and a far skyline drifts slowly. On top: hand-inked,
 /// misregistered outlines, halftone, hatching, neon rim light, upward speed
 /// lines, paint splatters, paper grain and glitch slices.

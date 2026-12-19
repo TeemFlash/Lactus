@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../config/game_config.dart';
 
 class ShotAward {
@@ -18,11 +20,15 @@ class ShotScore {
   int total = 0;
   int perfectStreak = 0;
 
-  ShotAward award({required bool rimTouched, required int wallBounces}) {
-    final perfect = !rimTouched;
-    final bounce = rimTouched || wallBounces > 0;
+  /// Scores a first landing on an island: [perfect] when it hit the middle,
+  /// with a bonus after touching a side wall on the way.
+  ShotAward land({required bool perfect, required int wallBounces}) {
+    final bounce = wallBounces > 0;
     perfectStreak = perfect ? perfectStreak + 1 : 0;
-    final base = perfect ? GameConfig.perfectBase + perfectStreak - 1 : 1;
+    final base = perfect
+        ? GameConfig.perfectBase +
+              math.min<int>(perfectStreak - 1, GameConfig.perfectBonusMax)
+        : 1;
     final points = base + (bounce ? GameConfig.bounceBonus : 0);
     total += points;
     return ShotAward(

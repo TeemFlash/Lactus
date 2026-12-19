@@ -44,7 +44,7 @@ void main() {
     expect(progress.failed, isFalse);
   });
 
-  test('Kobe rejects a basket after the deadline and never reopens', () {
+  test('Kobe rejects a landing after the deadline and never reopens', () {
     final progress = challenge('kobe');
     progress.observe(shot(), totalScore: 23, simulationTime: 80);
     expect(progress.completed, isFalse);
@@ -65,7 +65,7 @@ void main() {
     expect(progress.progressLabel, contains('80 с'));
   });
 
-  test('Curry counts clean baskets even with a rim-contact basket between', () {
+  test('Curry counts perfect landings even with an edge landing between', () {
     final progress = challenge('curry');
     for (var i = 0; i < 4; i++) {
       progress.observe(shot(), totalScore: 2 * (i + 1), simulationTime: i * 2);
@@ -80,7 +80,7 @@ void main() {
     expect(progress.completed, isTrue);
   });
 
-  test('Jordan streak resets on rim contact and return without score', () {
+  test('Jordan streak resets on an edge landing and a hop without score', () {
     final progress = challenge('jordan');
     progress.observe(shot(streak: 2), totalScore: 5, simulationTime: 4);
     expect(progress.progressLabel, '2/3 подряд');
@@ -98,7 +98,7 @@ void main() {
     expect(progress.completed, isTrue);
   });
 
-  test('LeBron needs both goals and accepts clean wall-bounce baskets', () {
+  test('LeBron needs both goals and accepts perfect wall-bounce landings', () {
     final progress = challenge('lebron');
     for (var i = 0; i < 3; i++) {
       progress.observe(
@@ -118,7 +118,7 @@ void main() {
     expect(progress.completed, isTrue);
   });
 
-  test('Shaq requires both 18 points and three bounce baskets', () {
+  test('Shaq requires both 18 points and three wall bounces', () {
     final progress = challenge('shaq');
     for (var i = 1; i <= 2; i++) {
       progress.observe(
@@ -145,7 +145,7 @@ void main() {
     expect(missingPoints.completed, isTrue);
   });
 
-  test('Dirk requires four perfect baskets before the deadline', () {
+  test('Dirk requires four perfect landings before the deadline', () {
     final progress = challenge('dirk');
     for (var i = 1; i <= 3; i++) {
       progress.observe(shot(), totalScore: i * 2, simulationTime: i * 10);

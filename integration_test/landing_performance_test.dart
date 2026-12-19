@@ -14,6 +14,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/input_widget_test.dart' show startClassic;
+import '../test/island_helpers.dart';
 
 Map<String, num> _distribution(List<Duration> durations) {
   final values = durations.map((v) => v.inMicroseconds / 1000).toList()..sort();
@@ -33,7 +34,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
     ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('20 captures render with real preloaded sound and haptics', (
+  testWidgets('20 island hops render with real preloaded sound and haptics', (
     tester,
   ) async {
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -61,33 +62,31 @@ void main() {
     expect(game.paused, isFalse);
     expect(profile.soundEnabled, isTrue);
     expect(profile.vibrationEnabled, isTrue);
-    // Flush startup frame batches before measuring capture/render/audio together.
+    // No portals: this measures hops, landings, new islands and the camera.
+    game.core.portalsEnabled = false;
+    // Flush startup frame batches before measuring hop/render/audio together.
     await tester.pump(const Duration(seconds: 2));
     final timings = <FrameTiming>[];
     void recordTimings(List<FrameTiming> frames) => timings.addAll(frames);
     binding.addTimingsCallback(recordTimings);
-    final captureWallMs = <int>[];
+    final hopWallMs = <int>[];
     try {
-      for (var shot = 0; shot < 20; shot++) {
+      for (var hop = 0; hop < 20; hop++) {
         final core = game.core;
         expect(core.state, GameState.idle);
+        final target = core.nextIsland!;
+        // The test bot aims, so the run does not depend on gesture accuracy.
         expect(core.beginAim(const Vec2.zero()), isTrue);
-        expect(core.releaseAim(const Vec2(0, -2)), isTrue);
-        // Deterministic entry exercises real sensors, score UI, net/camera and audio.
-        // Positioning removes aim selection from this rendering performance test.
-        core.ball.position = core.activeHoop.position + const Vec2(0, .5);
-        core.ball.velocity = const Vec2(0, -4);
+        expect(core.releaseAim(dragOnto(core, target)), isTrue);
         final stopwatch = Stopwatch()..start();
-        var sawCapture = false;
         for (var frame = 0; frame < 100; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
-          sawCapture |= core.state == GameState.caught;
-          if (core.state == GameState.idle && core.baskets == shot + 1) break;
+          if (core.state == GameState.idle && core.landings == hop + 1) break;
         }
         stopwatch.stop();
-        captureWallMs.add(stopwatch.elapsedMilliseconds);
-        expect(sawCapture, isTrue, reason: 'shot $shot must render CAUGHT');
-        expect(core.baskets, shot + 1);
+        hopWallMs.add(stopwatch.elapsedMilliseconds);
+        expect(core.landings, hop + 1);
+        expect(core.standing, same(target));
         expect(core.state, GameState.idle);
         expect(game.paused, isFalse);
         expect(tester.takeException(), isNull);
@@ -97,22 +96,24 @@ void main() {
       binding.removeTimingsCallback(recordTimings);
     }
     expect(timings, isNotEmpty, reason: 'No engine FrameTiming data received');
-    expect(game.core.baskets, greaterThanOrEqualTo(10));
     final report = <String, Object>{
       'mode': kProfileMode ? 'profile' : (kReleaseMode ? 'release' : 'debug'),
-      'scenario': '20 real capture/render cycles; native audio+haptics enabled',
-      'baskets': game.core.baskets,
+      'scenario': '20 island hops with rendering; native audio+haptics enabled',
+      'landings': game.core.landings,
       'score': game.core.score,
       'frame_count': timings.length,
       'build': _distribution(timings.map((t) => t.buildDuration).toList()),
       'raster': _distribution(timings.map((t) => t.rasterDuration).toList()),
       'total_span': _distribution(timings.map((t) => t.totalSpan).toList()),
-      'capture_wall_ms': captureWallMs,
+      'hop_wall_ms': hopWallMs,
       'note': 'Emulator results do not establish physical phone performance.',
     };
-    binding.reportData = {...?binding.reportData, 'catch_performance': report};
+    binding.reportData = {
+      ...?binding.reportData,
+      'landing_performance': report,
+    };
     debugPrint(
-      'HOOPFLICK_CATCH_PERFORMANCE ${jsonEncode(report)}',
+      'HOOPFLICK_LANDING_PERFORMANCE ${jsonEncode(report)}',
       wrapWidth: 100000,
     );
     await tester.pumpWidget(const SizedBox.shrink());

@@ -2,7 +2,7 @@
 
 ## M0 assets
 
-Hoops and nets are drawn using original geometric primitives. The ball uses the original sprite described below. Player portraits and recorded sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font, plus two bundled fonts for the portal worlds (see Fonts). The original game's name, icon, graphics, interface assets, and audio are not used.
+The floating islands are generated in code in the style of the owner's Pixel Lands picture (see Portal worlds). The ball uses the original sprite described below. Player portraits and the synthesized sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font, plus two bundled fonts for the portal worlds (see Fonts). The original game's name, icon, graphics, interface assets, and audio are not used.
 
 When adding an asset, record its local path, creator, source URL, exact license, and required attribution. A publicly accessible file is not a substitute for permission to use it.
 
@@ -29,9 +29,10 @@ Bundled in `assets/fonts/`, each with its license text beside it.
 
 ## Portal worlds
 
-- `assets/worlds/pixel.jpg`: backdrop for Pixel Lands, generated with Google Gemini by the project owner from their own prompt and supplied for use in the game; resized to 1080×1920 without other changes. See `docs/WORLD_ART.md`.
+- `assets/worlds/home.jpg` and `assets/worlds/home_ground.webp`: the Pixel Lands sky and its hill, from a picture generated with Google Gemini by the project owner from their own prompt and supplied for use in the game. Resized to 1080×1920; the floating islands were painted out with the surrounding sky, and the hill was cut onto a separate transparent layer with the sky behind it filled in. See `docs/WORLD_ART.md`.
+- The floating islands are generated in code by `lib/game/art/island_pixels.dart`, imitating the style and palette of the islands in that picture. No pixels of the picture are copied into them.
 
-The Pixel Lands, Rail Rush and Comic Verse backdrops, portals and transitions are drawn in code from geometric primitives. They are original and use no art, names or characters from other games or films.
+The Rail Rush and Comic Verse backdrops, all island variants, portals and transitions are drawn in code from geometric primitives. They are original and use no art, names or characters from other games or films.
 
 ## Dependency code
 
@@ -45,7 +46,7 @@ This file does not set a license for the Lactus application code. Its distributi
 ## Menus, court, and sounds
 
 - `assets/backgrounds/court.png`: an original image of an empty basketball court, created from a text prompt using the built-in imagegen tool. The master was copied without changes. Prompt and generation mode: `assets/backgrounds/court-prompt.txt`. No CC0 claim is made; it contains no NBA logos or third-party photographs.
-- `assets/audio/swish_recorded.wav` and `assets/audio/rim_recorded.wav`: real CC0 recordings from Freesound by vhschool2019 and reedhos. Source links, processing details, and checksums: [AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md).
+- `assets/audio/land.wav`, `coin.wav`, `perfect.wav` and `warp.wav`: original 8-bit effects synthesized from square waves by `tool/synth_sounds.py`; no recordings are used. Details and checksums: [AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md). The earlier CC0 Freesound recordings of a swish and a rim were removed with the hoops.
 - Menu icons: Material Icons, bundled with Flutter, [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE).
 - `material_ui`, `shared_preferences`, `image_picker`, `path_provider`: official Flutter packages under BSD 3-Clause; their licenses are included in the app package. `flame_audio`: MIT; `audioplayers`: MIT. Exact versions and transitive dependencies are listed in `pubspec.lock`.
 - User photos are selected through the system gallery and copied only to the app's local storage. Backgrounds do not use the network or a cloud service.

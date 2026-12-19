@@ -10,10 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hoop_flick/main.dart' as app;
 
 import 'input_widget_test.dart' show startClassic;
+import 'island_helpers.dart';
 
 void main() {
   testWidgets(
-    'startup requests portrait and edge-to-edge before showing court',
+    'startup requests portrait and edge-to-edge before showing the game',
     (tester) async {
       final calls = <MethodCall>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -91,11 +92,10 @@ void main() {
     await tap('open-challenges');
     await tap('challenge-kobe');
     final core = game.core;
+    // A perfect hop onto the next island.
     core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -2));
-    core.ball.position = core.activeHoop.position + const Vec2(0, .5);
-    core.ball.velocity = const Vec2(0, -4);
-    for (var step = 0; step < 120; step++) {
+    core.releaseAim(dragOnto(core, core.nextIsland!));
+    for (var step = 0; step < 240 && core.state == GameState.flying; step++) {
       game.update(1 / 120);
     }
     await tester.pump();

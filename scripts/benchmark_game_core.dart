@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 
-const captures = 1000;
+import '../test/island_helpers.dart';
+
+const landings = 1000;
 const frameDt = 1 / 60;
 final timerFrequency = Stopwatch().frequency;
 
@@ -29,82 +31,73 @@ Map<String, num> statistics(List<int> ticks) {
 
 void main() {
   final game = GameSession(seed: 20261124)..resize(20);
-  final captureTicks = <int>[];
+  final landingTicks = <int>[];
   final flyingTicks = <int>[];
-  final settlingFrames = <int>[];
+  final cameraFrames = <int>[];
   final idleTicks = <int>[];
-  final inputLockSeconds = <double>[];
+  final flightSeconds = <double>[];
   final stopwatch = Stopwatch();
   final fullRun = Stopwatch()..start();
   // Warm up the same path before collecting JIT measurements.
-  for (var shot = -200; shot < captures; shot++) {
-    require(game.state == GameState.idle, 'shot $shot not ready');
-    require(game.beginAim(const Vec2.zero()), 'shot $shot aim failed');
-    require(game.releaseAim(const Vec2(0, -2)), 'shot $shot launch failed');
-    // Deterministic downward entry isolates capture from shot selection.
-    game.ball.position = game.activeHoop.position + const Vec2(0, .1);
-    game.ball.velocity = const Vec2(0, -8);
+  for (var hop = -200; hop < landings; hop++) {
+    require(game.state == GameState.idle, 'hop $hop not ready');
+    final target = game.nextIsland;
+    require(target != null, 'hop $hop has no island above');
+    require(game.beginAim(const Vec2.zero()), 'hop $hop aim failed');
+    require(game.releaseAim(dragOnto(game, target!)), 'hop $hop failed');
+    final start = game.simulationTime;
     var ticks = 0;
-    while (game.state == GameState.flying && ticks++ < 120) {
+    while (game.state == GameState.flying && ticks++ < 600) {
       stopwatch
         ..reset()
         ..start();
       game.update(GameConfig.fixedDt);
       stopwatch.stop();
-      if (shot >= 0) {
-        (game.state == GameState.caught ? captureTicks : flyingTicks).add(
+      if (hop >= 0) {
+        (game.state == GameState.idle ? landingTicks : flyingTicks).add(
           stopwatch.elapsedTicks,
         );
       }
     }
-    require(game.state == GameState.caught, 'shot $shot did not capture');
-    require(game.ball.velocity.length == 0, 'shot $shot did not stop');
-    final start = game.simulationTime;
-    var frames = 0;
-    while (game.state == GameState.caught && frames++ < 120) {
-      require(
-        !game.beginAim(const Vec2.zero()),
-        'caught aim unexpectedly accepted',
-      );
+    require(game.state == GameState.idle, 'hop $hop did not land');
+    require(identical(game.standing, target), 'hop $hop missed its island');
+    require(game.ball.position.isFinite, 'hop $hop ball is nonfinite');
+    if (hop >= 0) flightSeconds.add(game.simulationTime - start);
+    // The camera glides up after a landing; the ball is ready meanwhile.
+    for (var frame = 0; frame * frameDt < GameConfig.cameraTime; frame++) {
       stopwatch
         ..reset()
         ..start();
       game.update(frameDt);
       stopwatch.stop();
-      if (shot >= 0) settlingFrames.add(stopwatch.elapsedTicks);
+      if (hop >= 0) cameraFrames.add(stopwatch.elapsedTicks);
     }
-    require(game.state == GameState.idle, 'shot $shot never unlocks');
-    require(game.ball.position.isFinite, 'shot $shot ball is nonfinite');
-    if (shot >= 0) inputLockSeconds.add(game.simulationTime - start);
     stopwatch
       ..reset()
       ..start();
     game.update(frameDt);
     stopwatch.stop();
-    if (shot >= 0) idleTicks.add(stopwatch.elapsedTicks);
+    if (hop >= 0) idleTicks.add(stopwatch.elapsedTicks);
   }
   fullRun.stop();
-  require(captureTicks.length == captures, 'wrong capture sample count');
-  require(
-    inputLockSeconds.every((v) => (v - GameConfig.cameraTime).abs() < 1e-7),
-    'catch input lock duration changed',
-  );
+  require(landingTicks.length == landings, 'wrong landing sample count');
+  require(game.misses == 0, 'the bot missed an island');
   stdout.writeln(
     const JsonEncoder.withIndent('  ').convert({
       'runtime': Platform.version,
       'os': Platform.operatingSystem,
       'processors': Platform.numberOfProcessors,
-      'mode': 'Dart VM JIT, 200 warmup + 1000 measured successful captures',
-      'capture_tick': statistics(captureTicks),
+      'mode': 'Dart VM JIT, 200 warmup + 1000 measured island landings',
+      'landing_tick': statistics(landingTicks),
       'other_flying_tick': statistics(flyingTicks),
-      'catch_frame_60hz': statistics(settlingFrames),
+      'camera_frame_60hz': statistics(cameraFrames),
       'idle_frame_60hz': statistics(idleTicks),
-      'input_lock_ms': {
-        'min': inputLockSeconds.reduce((a, b) => a < b ? a : b) * 1000,
-        'max': inputLockSeconds.reduce((a, b) => a > b ? a : b) * 1000,
-        'ball_settle_config': GameConfig.catchSettleTime * 1000,
-        'camera_config': GameConfig.cameraTime * 1000,
+      'islands_alive_at_end': game.islands.length,
+      'flight_ms': {
+        'min': flightSeconds.reduce((a, b) => a < b ? a : b) * 1000,
+        'max': flightSeconds.reduce((a, b) => a > b ? a : b) * 1000,
       },
+      'score': game.score,
       'wall_ms_including_warmup': fullRun.elapsedMicroseconds / 1000,
     }),
   );

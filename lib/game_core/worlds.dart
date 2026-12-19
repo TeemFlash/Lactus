@@ -2,19 +2,18 @@ import 'dart:math' as math;
 
 import '../config/game_config.dart';
 
-/// The universes a round can travel through. [home] is the original look;
-/// every other world is reached only through a portal.
+/// The universes a round can travel through. [home] is Pixel Lands, where
+/// every round starts; every other world is reached only through a portal.
 enum WorldId {
   home,
-  pixel,
   rails,
   comic;
 
   bool get isHome => this == WorldId.home;
 }
 
-/// A ring floating on the court. Flying the ball through it moves the round
-/// to [destination]. A portal whose destination is [WorldId.home] is the
+/// A ring floating between the islands. Bouncing the ball into it moves the
+/// round to [destination]. A portal whose destination is [WorldId.home] is the
 /// "original" portal, the only way back.
 class Portal {
   Portal({

@@ -26,7 +26,7 @@ class GameBackground extends StatelessWidget {
         cacheWidth: 1080,
         errorBuilder: (context, error, stack) => const SizedBox.shrink(),
       );
-    } else if (style.asset != null) {
+    } else if (style.asset != null && style.id != 'islands') {
       photo = Image.asset(style.asset!, fit: BoxFit.cover, cacheWidth: 1080);
     }
     return IgnorePointer(

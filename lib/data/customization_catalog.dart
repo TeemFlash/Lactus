@@ -52,6 +52,14 @@ class BackgroundStyle {
 }
 
 const backgroundStyles = <BackgroundStyle>[
+  // The painted sky of Pixel Lands; the game draws it itself.
+  BackgroundStyle(
+    'islands',
+    'Острова',
+    'Islands',
+    'assets/worlds/home.jpg',
+    0xFF4C9AE2,
+  ),
   BackgroundStyle('plain', 'Светлый', 'Light', null, 0xFFE8E8E8),
   BackgroundStyle(
     'court',
