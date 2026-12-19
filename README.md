@@ -55,6 +55,16 @@ BOUNCE     +1 added to the shot's score
 
 A clean shot off the wall earns both PERFECT and BOUNCE. The first such shot, for example, scores 3 points. Your best score and ten best completed rounds are saved on the device.
 
+## Portal worlds
+
+In a classic round, portals open at random scores: each round draws new thresholds. A portal stays for one shot. Fly the ball through it and the round jumps to another world, with a transition in that world's style. The score and the hoops carry over.
+
+- **Pixel Lands**: a 16-bit dusk with blocky hills and floating islands. The whole scene, ball and hoops included, is drawn at 144 pixels wide and scaled up without smoothing. Blocks pop in to cover the screen.
+- **Rail Rush**: a sunny rail yard seen from above, with trains rushing down the lanes, coins as aim dots and a speed trail. Colored stripes dash across the screen.
+- **Comic Verse**: printed paper, halftone dots, a misprinted night skyline, ink-lined hoops and a ghosting ball. Glitch slices and a comic burst swallow the screen, then the page tears open.
+
+Away from home, other portals keep appearing. Only the original portal, the light one with your ball inside, leads back; the longer you search, the more often it shows up. A miss starts a new round at home. Challenges never open portals.
+
 ## Star challenges
 
 Six challenges inspired by different styles of basketball. Each player has a goal; Kobe's and Dirk's challenges also have a timer. Pausing or opening a menu does not use up game time.

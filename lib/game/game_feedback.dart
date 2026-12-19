@@ -91,6 +91,16 @@ class GameFeedback {
     }
   }
 
+  /// The ball was swallowed by a portal: one long buzz, no sound asset.
+  Future<void> playPortal() async {
+    if (_disposed || !vibrationEnabled) return;
+    try {
+      await HapticFeedback.vibrate();
+    } catch (error) {
+      debugPrint('HoopFlick haptic feedback: $error');
+    }
+  }
+
   Future<void> _vibrate(bool perfect) async {
     try {
       if (perfect) {

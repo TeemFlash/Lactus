@@ -26,6 +26,18 @@ abstract final class GameConfig {
   static const bounceBonus = 1;
   static const straightenOnCatch = true;
 
+  // Portals to other worlds (classic mode only).
+  static const portalRadius = 0.8;
+  static const portalScoreGapMin = 3;
+  static const portalScoreGapMax = 12;
+  static const portalSideGap = 2.6;
+  static const homePortalChance = 0.3;
+  static const homePortalChanceStep = 0.15;
+  static const homePortalChanceMax = 0.75;
+  static const warpTime = 1.1;
+  static const warpSwitch = 0.5;
+  static const portalAppearTime = 0.45;
+
   static const deathMargin = 1.0;
   static const aimStretch = 0.5;
   static const previewDotRadius = 0.075;

@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import '../config/game_config.dart';
 import 'shot_score.dart';
+import 'worlds.dart';
+
+export 'worlds.dart';
 
 class Vec2 {
   const Vec2(this.x, this.y);
@@ -35,13 +38,28 @@ class Hoop {
   Vec2 impactVelocity = const Vec2.zero();
 }
 
-enum GameState { idle, aiming, flying, caught, gameOver }
+enum GameState { idle, aiming, flying, caught, warping, gameOver }
 
 class GameSession {
-  GameSession({this.seed = 0}) : _random = math.Random(seed);
+  GameSession({this.seed = 0, math.Random? portalRandom})
+    : _random = math.Random(seed),
+      portals = PortalDirector(portalRandom ?? math.Random());
 
   final int seed;
   math.Random _random;
+
+  /// Portals only open in classic rounds; challenges keep their own rules.
+  bool portalsEnabled = false;
+  final PortalDirector portals;
+  WorldId _world = WorldId.home;
+  Portal? _portal;
+  int _portalCount = 0;
+  Portal? _warpPortal;
+  WorldId _warpFrom = WorldId.home;
+  double _warpStart = 0;
+  Vec2 _warpBallStart = const Vec2.zero();
+  bool _warpSwitched = false;
+  int worldVisits = 0;
   final Ball ball = Ball(position: const Vec2.zero());
   final scoring = ShotScore();
   GameState _state = GameState.idle;
@@ -73,8 +91,20 @@ class GameSession {
     GameState.idle || GameState.aiming => _launchHoop,
     GameState.caught => _caughtHoop,
     GameState.flying => _enteredHoop,
+    GameState.warping => _warpSwitched ? _launchHoop : null,
     GameState.gameOver => null,
   };
+  WorldId get world => _world;
+  Portal? get portal => _portal;
+
+  /// The portal the ball is travelling through, while [state] is warping.
+  Portal? get warpPortal => _warpPortal;
+  WorldId get warpFrom => _warpFrom;
+  double get warpProgress => _state == GameState.warping
+      ? ((_simulationTime - _warpStart) / GameConfig.warpTime).clamp(0, 1)
+      : 0;
+  double get portalAge =>
+      _portal == null ? 0 : _simulationTime - _portal!.spawnTime;
   Vec2 get launchOrigin => _launchOrigin;
   Vec2 get drag => _drag;
   double get dragLength => _dragLength;
@@ -179,6 +209,8 @@ class GameSession {
       _simulationTime += GameConfig.fixedDt;
       if (_state == GameState.caught) {
         _settleCatch();
+      } else if (_state == GameState.warping) {
+        _advanceWarp();
       } else if (_state == GameState.flying) {
         final previous = ball.position;
         final result = _step(ball);
@@ -189,6 +221,7 @@ class GameSession {
           result.rimHoop!.impactVelocity = result.rimImpact!;
         }
         _checkSensors(previous);
+        _checkPortal(previous);
         if (_state == GameState.flying &&
             ball.position.y < cameraBottom - GameConfig.deathMargin &&
             ball.velocity.y < 0) {
@@ -262,7 +295,91 @@ class GameSession {
     scoring.reset();
     lastAward = null;
     awardTime = double.negativeInfinity;
+    _world = WorldId.home;
+    _portal = null;
+    _warpPortal = null;
+    _warpSwitched = false;
+    worldVisits = 0;
+    portals.reset();
     _initialHoops();
+  }
+
+  /// Opens a portal now, whatever the score. Used by tests and debugging.
+  Portal openPortal({WorldId? destination}) {
+    final target = destination ?? portals.pickDestination(_world);
+    portals.opened(score);
+    _portalCount += 1;
+    final hoop = _activeHoop.position;
+    final launch = _launchOrigin;
+    final rightSide = hoop.x < GameConfig.worldWidth / 2;
+    const edge = GameConfig.portalRadius + 0.3;
+    final minX = rightSide
+        ? math.min(
+            hoop.x + GameConfig.portalSideGap,
+            GameConfig.worldWidth - edge,
+          )
+        : edge;
+    final maxX = rightSide
+        ? GameConfig.worldWidth - edge
+        : math.max(hoop.x - GameConfig.portalSideGap, edge);
+    final rise = hoop.y - launch.y;
+    final y = launch.y + rise * (0.6 + portals.random.nextDouble() * 0.45);
+    return _portal = Portal(
+      id: _portalCount,
+      destination: target,
+      x: minX + portals.random.nextDouble() * (maxX - minX),
+      y: y,
+      spawnTime: _simulationTime,
+    );
+  }
+
+  void _checkPortal(Vec2 previous) {
+    final portal = _portal;
+    if (portal == null || _state != GameState.flying) return;
+    // Swept test: a fast ball must not skip through the ring between ticks.
+    final center = Vec2(portal.x, portal.y);
+    final travel = ball.position - previous;
+    final lengthSquared = travel.dot(travel);
+    final t = lengthSquared < GameConfig.collisionEpsilon
+        ? 0.0
+        : ((center - previous).dot(travel) / lengthSquared).clamp(0.0, 1.0);
+    final closest = previous + travel * t;
+    if ((closest - center).length > portal.radius) return;
+    _warpPortal = portal;
+    _warpFrom = _world;
+    _warpStart = _simulationTime;
+    _warpBallStart = closest;
+    _warpSwitched = false;
+    _portal = null;
+    _enteredHoop = null;
+    ball.position = closest;
+    ball.velocity = const Vec2.zero();
+    _state = GameState.warping;
+  }
+
+  void _advanceWarp() {
+    final portal = _warpPortal!;
+    final t = warpProgress;
+    if (t < GameConfig.warpSwitch) {
+      // The ball is sucked into the middle of the ring.
+      final pull = 1 - math.pow(1 - t / GameConfig.warpSwitch, 3);
+      final center = Vec2(portal.x, portal.y);
+      ball.position =
+          _warpBallStart + (center - _warpBallStart) * pull.toDouble();
+      return;
+    }
+    if (!_warpSwitched) {
+      _warpSwitched = true;
+      _world = portal.destination;
+      worldVisits += 1;
+      portals.arrived(score);
+      ball.position = _seat;
+    }
+    if (t >= 1) {
+      _warpPortal = null;
+      _warpSwitched = false;
+      _state = GameState.idle;
+    }
   }
 
   void _initialHoops() {
@@ -424,6 +541,9 @@ class GameSession {
         _activeHoop = _nextHoop;
         _nextHoop = _spawnAbove(_activeHoop);
         _spawnTime = _simulationTime;
+        // A portal stays open for one shot; then the next one may open.
+        _portal = null;
+        if (portalsEnabled && portals.due(score)) openPortal();
       }
       _enteredHoop = null;
       _caughtHoop = null;

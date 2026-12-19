@@ -68,6 +68,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _applyProfile() {
     _game.darkBackground = _profile.selectedBackground == 'night';
     _game.selectedBallId = _profile.selectedBall;
+    _game.portalLabels = {
+      WorldId.home: _t('ДОМОЙ', 'HOME'),
+      WorldId.pixel: _t('ПИКСЕЛИ', 'PIXEL'),
+      WorldId.rails: _t('РЕЛЬСЫ', 'RAILS'),
+      WorldId.comic: 'COMIC',
+    };
     _feedback.soundEnabled = _profile.soundEnabled;
     _feedback.vibrationEnabled = _profile.vibrationEnabled;
     unawaited(_feedback.load());
@@ -97,6 +103,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } else if (core.state == GameState.caught &&
         _observedState != GameState.caught) {
       _challenge?.resetStreak();
+    }
+    if (core.state == GameState.warping &&
+        _observedState != GameState.warping) {
+      unawaited(_feedback.playPortal());
     }
     _observedState = core.state;
     _challenge?.update(core.simulationTime);
@@ -150,6 +160,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         );
       }
       _game.trackClock = _challenge?.definition.timeLimit != null;
+      _game.core.portalsEnabled = _challenge == null;
       _menu = null;
       _pages.clear();
     });
@@ -248,7 +259,96 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
+  String _worldName(WorldId world) => switch (world) {
+    WorldId.home => _t('Снова дома!', 'Back home!'),
+    WorldId.pixel => _t('Пиксельные земли', 'Pixel Lands'),
+    WorldId.rails => _t('Рельсовый забег', 'Rail Rush'),
+    WorldId.comic => _t('Комикс-вселенная', 'Comic Verse'),
+  };
+
+  /// White HUD text reads on dark or busy backdrops; ink on paper.
+  bool get _lightHud => switch (_game.core.world) {
+    WorldId.home => _profile.selectedBackground == 'night',
+    WorldId.pixel || WorldId.rails => true,
+    WorldId.comic => false,
+  };
+
+  TextStyle _scoreStyle(bool night) => switch (_game.core.world) {
+    WorldId.home => TextStyle(
+      color: night
+          ? const Color(0x99FFFFFF)
+          : const Color(GameConfig.scoreColor),
+      fontSize: GameConfig.scoreSize,
+      fontWeight: FontWeight.w800,
+      height: 1,
+    ),
+    WorldId.pixel => const TextStyle(
+      color: Color(0xCCFFF6C8),
+      fontFamily: 'PressStart2P',
+      fontSize: GameConfig.scoreSize * 0.7,
+      height: 1,
+      shadows: [Shadow(color: Color(0xFF14163A), offset: Offset(6, 6))],
+    ),
+    WorldId.rails => const TextStyle(
+      color: Color(0xEEFFFFFF),
+      fontSize: GameConfig.scoreSize,
+      fontWeight: FontWeight.w900,
+      fontStyle: FontStyle.italic,
+      height: 1,
+      shadows: [Shadow(color: Color(0xFFFF4FA0), offset: Offset(5, 5))],
+    ),
+    WorldId.comic => const TextStyle(
+      color: Color(0xFF111111),
+      fontFamily: 'Bangers',
+      fontSize: GameConfig.scoreSize,
+      height: 1,
+      shadows: [
+        Shadow(color: Color(0xFFE8322A), offset: Offset(-4, 2)),
+        Shadow(color: Color(0xFF22E6FF), offset: Offset(4, -2)),
+      ],
+    ),
+  };
+
+  Widget _worldBadge() {
+    final world = _game.core.world;
+    if (world.isHome) return const SizedBox.shrink();
+    final (background, foreground) = switch (world) {
+      WorldId.pixel => (const Color(0xE614163A), const Color(0xFFFFF6C8)),
+      WorldId.rails => (const Color(0xE6FF4FA0), const Color(0xFFFFFFFF)),
+      _ => (const Color(0xFFFFD83A), const Color(0xFF111111)),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: DecoratedBox(
+        key: const Key('world-badge'),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(world == WorldId.pixel ? 0 : 14),
+          border: world == WorldId.comic
+              ? Border.all(color: const Color(0xFF111111), width: 3)
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            '${_worldName(world)} · ${_t('ищи портал домой', 'find the portal home')}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   String? get _instruction => switch (_game.core.state) {
+    GameState.idle when _game.core.portal != null => _t(
+      'Попади мячом в портал, чтобы сменить мир',
+      'Throw the ball into the portal to change worlds',
+    ),
     GameState.idle when _game.core.baskets == 0 => _t(
       'Потяните и отпустите',
       'Drag and release',
@@ -291,7 +391,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final viewport = constraints.biggest;
-            final night = _profile.selectedBackground == 'night';
+            final night = _lightHud;
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -340,17 +440,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   key: const Key('game-score'),
                                   semanticsLabel:
                                       '${_t('Счёт', 'Score')}: ${_game.core.score}',
-                                  style: TextStyle(
-                                    color: night
-                                        ? const Color(0x99FFFFFF)
-                                        : const Color(GameConfig.scoreColor),
-                                    fontSize: GameConfig.scoreSize,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1,
-                                  ),
+                                  style: _scoreStyle(night),
                                 ),
                               ),
                             ),
+                            _worldBadge(),
                             if (_challengeLabel case final label?)
                               Text(
                                 label,
@@ -423,6 +517,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
+                if (_menu == null && !_challengeResult)
+                  IgnorePointer(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _game.changes,
+                      builder: (context, value, child) =>
+                          _game.core.worldVisits == 0
+                          ? const SizedBox.shrink()
+                          : _WorldBanner(
+                              key: ValueKey(_game.core.worldVisits),
+                              world: _game.core.world,
+                              title: _worldName(_game.core.world),
+                            ),
+                    ),
+                  ),
                 if (_menu case final page?)
                   GameMenu(
                     page: page,
@@ -485,4 +593,72 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// A big title that drops in when the round arrives in a new world.
+class _WorldBanner extends StatelessWidget {
+  const _WorldBanner({super.key, required this.world, required this.title});
+
+  final WorldId world;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 2200),
+    builder: (context, t, child) {
+      final opacity = t < 0.12
+          ? t / 0.12
+          : t > 0.75
+          ? (1 - t) / 0.25
+          : 1.0;
+      final pop = t < 0.18 ? Curves.elasticOut.transform(t / 0.18) : 1.0;
+      return Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Align(
+          alignment: const Alignment(0, -0.25),
+          child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
+        ),
+      );
+    },
+    child: Text(
+      title,
+      key: const Key('world-banner'),
+      textAlign: TextAlign.center,
+      style: switch (world) {
+        WorldId.pixel => const TextStyle(
+          color: Color(0xFFFFF6C8),
+          fontFamily: 'PressStart2P',
+          fontSize: 26,
+          height: 1.4,
+          shadows: [Shadow(color: Color(0xFF14163A), offset: Offset(4, 4))],
+        ),
+        WorldId.rails => const TextStyle(
+          color: Color(0xFFFFFFFF),
+          fontSize: 40,
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+          shadows: [Shadow(color: Color(0xFFFF4FA0), offset: Offset(4, 4))],
+        ),
+        // Bangers has no Cyrillic letters; Russian titles use the system font.
+        WorldId.comic => TextStyle(
+          color: const Color(0xFFFFD83A),
+          fontFamily: RegExp('[А-Яа-яЁё]').hasMatch(title) ? null : 'Bangers',
+          fontWeight: FontWeight.w900,
+          fontSize: 48,
+          letterSpacing: 2,
+          shadows: const [
+            Shadow(color: Color(0xFF111111), offset: Offset(4, 4)),
+            Shadow(color: Color(0xFFE8322A), offset: Offset(-3, 1)),
+          ],
+        ),
+        WorldId.home => const TextStyle(
+          color: Color(0xFFFF762E),
+          fontSize: 40,
+          fontWeight: FontWeight.w900,
+          shadows: [Shadow(color: Color(0x66000000), blurRadius: 8)],
+        ),
+      },
+    ),
+  );
 }
