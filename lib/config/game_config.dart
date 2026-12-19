@@ -42,14 +42,13 @@ abstract final class GameConfig {
   static const perfectBase = 2;
   static const bounceBonus = 1;
 
-  // Portals to other worlds (classic mode only).
+  // Portals lift the ball up the sky (classic mode only).
   static const portalRadius = 0.8;
   static const portalScoreGapMin = 3;
   static const portalScoreGapMax = 12;
   static const portalSideGap = 2.6;
-  static const homePortalChance = 0.3;
-  static const homePortalChanceStep = 0.15;
-  static const homePortalChanceMax = 0.75;
+  static const portalLift = 3; // Islands climbed by one ride.
+  static const portalBonus = 3;
   static const warpTime = 1.1;
   static const warpSwitch = 0.5;
   static const portalAppearTime = 0.45;

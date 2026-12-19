@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/game/game_feedback.dart';
 import 'package:hoop_flick/game/hoop_flick_game.dart';
@@ -263,6 +264,61 @@ void main() {
     await startClassic(tester);
     expect(profile.highScores, [2]);
     expect(core.score, 0);
+  });
+
+  testWidgets('pause restarts the round and a fall shows the result card', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    final game = await boot(tester, profile);
+    await startClassic(tester);
+    final core = game.core;
+    await hop(tester, game);
+    expect(core.score, 2);
+
+    // Restart sits next to resume, so a bad start costs one tap.
+    await tap(tester, 'pause-game');
+    expect(find.byKey(const Key('pause-best')), findsOneWidget);
+    await tap(tester, 'restart-game');
+    expect(find.byKey(const Key('menu-pause')), findsNothing);
+    expect(game.paused, isFalse);
+    expect(core.score, 0);
+    expect(core.state, GameState.idle);
+    expect(profile.highScores, [2]);
+
+    // Climb a little, then let the ball drop out of the bottom of the view.
+    core.portalsEnabled = false;
+    for (var i = 0; i < 2; i++) {
+      await hop(tester, game);
+    }
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, 1));
+    expect(core.state, GameState.flying);
+    core.ball
+      ..position = Vec2(
+        core.ball.position.x,
+        core.cameraBottom - GameConfig.deathMargin - GameConfig.ballRadius - 1,
+      )
+      ..velocity = const Vec2(0, -4);
+    game.update(1 / 120);
+    await tester.pump();
+    expect(core.state, GameState.gameOver);
+    expect(find.byKey(const Key('game-over')), findsOneWidget);
+    expect(find.text('НОВЫЙ РЕКОРД!'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('game-over-score'))).data,
+      '${core.score}',
+    );
+    expect(profile.highScores.first, core.score);
+
+    // The card lets the next drag through and that drag starts a new round.
+    final gesture = await tester.startGesture(const Offset(180, 400));
+    await gesture.moveBy(const Offset(0, 72));
+    await tester.pump();
+    expect(find.byKey(const Key('game-over')), findsNothing);
+    expect(core.state, GameState.aiming);
+    await gesture.up();
+    expect(core.state, GameState.flying);
   });
 
   testWidgets('gallery cancel, failure and success keep menu usable', (

@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import '../config/game_config.dart';
 import 'shot_score.dart';
+import 'portals.dart';
 import 'terrain.dart';
-import 'worlds.dart';
 
+export 'portals.dart';
 export 'terrain.dart';
-export 'worlds.dart';
 
 class Vec2 {
   const Vec2(this.x, this.y);
@@ -84,15 +84,15 @@ class GameSession {
   /// Portals only open in classic rounds; challenges keep their own rules.
   bool portalsEnabled = false;
   final PortalDirector portals;
-  WorldId _world = WorldId.home;
   Portal? _portal;
   int _portalCount = 0;
   Portal? _warpPortal;
-  WorldId _warpFrom = WorldId.home;
   double _warpStart = 0;
   Vec2 _warpBallStart = const Vec2.zero();
   bool _warpSwitched = false;
-  int worldVisits = 0;
+
+  /// Portal rides this round.
+  int lifts = 0;
 
   final Ball ball = Ball(position: const Vec2.zero());
   final scoring = ShotScore();
@@ -132,12 +132,10 @@ class GameSession {
   double awardTime = double.negativeInfinity;
 
   GameState get state => _state;
-  WorldId get world => _world;
   Portal? get portal => _portal;
 
   /// The portal the ball is travelling through, while [state] is warping.
   Portal? get warpPortal => _warpPortal;
-  WorldId get warpFrom => _warpFrom;
   double get warpProgress => _state == GameState.warping
       ? ((_simulationTime - _warpStart) / GameConfig.warpTime).clamp(0, 1)
       : 0;
@@ -495,11 +493,10 @@ class GameSession {
     scoring.reset();
     lastAward = null;
     awardTime = double.negativeInfinity;
-    _world = WorldId.home;
     _portal = null;
     _warpPortal = null;
     _warpSwitched = false;
-    worldVisits = 0;
+    lifts = 0;
     portals.reset();
     _startRound();
   }
@@ -536,8 +533,7 @@ class GameSession {
   /// Opens a portal now, whatever the score: in the air beside the next
   /// island, off the path of a plain hop so that it takes a deliberate jump.
   /// Used by tests and debugging too, so it always finds a place.
-  Portal openPortal({WorldId? destination}) {
-    final target = destination ?? portals.pickDestination(_world);
+  Portal openPortal() {
     portals.opened(score);
     _portalCount += 1;
     final random = portals.random;
@@ -563,7 +559,6 @@ class GameSession {
         0.6;
     return _portal = Portal(
       id: _portalCount,
-      destination: target,
       x: minX + random.nextDouble() * (maxX - minX),
       y: y,
       spawnTime: _simulationTime,
@@ -583,7 +578,6 @@ class GameSession {
     final closest = previous + travel * t;
     if ((closest - center).length > portal.radius) return;
     _warpPortal = portal;
-    _warpFrom = _world;
     _warpStart = _simulationTime;
     _warpBallStart = closest;
     _warpSwitched = false;
@@ -605,17 +599,52 @@ class GameSession {
       return;
     }
     if (!_warpSwitched) {
-      // The far side of the portal opens over the island it flew from.
       _warpSwitched = true;
-      _world = portal.destination;
-      worldVisits += 1;
-      portals.arrived(score);
-      ball.position = _launchOrigin;
+      _lift();
     }
     if (t >= 1) {
       _warpPortal = null;
       _warpSwitched = false;
       _state = GameState.idle;
     }
+  }
+
+  /// Out of sight under the transition, the ball comes out of the portal on
+  /// the island [GameConfig.portalLift] above the surface it flew from, and
+  /// the camera is already there when the screen opens again.
+  void _lift() {
+    final fromTop = standingTop;
+    final above = [
+      for (final island in islands)
+        if (island.top > fromTop + GameConfig.collisionEpsilon) island,
+    ];
+    while (above.length < GameConfig.portalLift) {
+      final island = _nextIsland(islands.isEmpty ? null : islands.last);
+      islands.add(island);
+      above.add(island);
+    }
+    final target = above[GameConfig.portalLift - 1];
+    // The islands it skipped no longer score.
+    for (final other in islands) {
+      if (other.top <= target.top) other.visited = true;
+    }
+    standing = target;
+    ball.position = Vec2(target.x, target.top + GameConfig.ballRadius);
+    ball.velocity = const Vec2.zero();
+    _launchOrigin = ball.position;
+    target.landTime = _simulationTime;
+    lifts += 1;
+    lastAward = scoring.portal();
+    // The bonus is shown from now until a moment after the screen opens.
+    awardTime =
+        _simulationTime + (1 - GameConfig.warpSwitch) * GameConfig.warpTime;
+    _cameraTo = math.max(
+      _cameraTo,
+      target.top - _worldHeight * GameConfig.cameraAnchor,
+    );
+    _cameraFrom = _cameraTo;
+    cameraBottom = _cameraTo;
+    _cameraStart = double.negativeInfinity;
+    _spawnIslands();
   }
 }

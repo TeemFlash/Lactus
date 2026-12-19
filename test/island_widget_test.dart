@@ -82,8 +82,8 @@ void main() {
     expect(core.islands, isNot(contains(firstIsland)));
     expect(game.islandSpriteCount, core.islands.length);
 
-    // Another world draws its own islands and drops the old ones.
-    final portal = core.openPortal(destination: WorldId.rails);
+    // A portal ride skips islands; the ones left below are freed too.
+    final portal = core.openPortal();
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -3));
     core.ball.position = Vec2(portal.x, portal.y - 1);
@@ -91,7 +91,7 @@ void main() {
     for (var frame = 0; frame < 120; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(core.world, WorldId.rails);
+    expect(core.lifts, 1);
     expect(core.state, GameState.idle);
     expect(game.islandSpriteCount, core.islands.length);
     expect(tester.takeException(), isNull);
@@ -102,7 +102,7 @@ void main() {
   ) async {
     final game = await bootGame(tester, debugInput: false);
     await tester.runAsync(game.loadBackdrops);
-    final home = game.backdropFor(WorldId.home);
+    final home = game.backdrop;
     expect(home, isNotNull);
     expect(home!.ground, isNotNull, reason: 'the hill the ball starts on');
     expect(home.image.width, 1080);

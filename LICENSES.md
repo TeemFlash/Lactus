@@ -2,7 +2,7 @@
 
 ## M0 assets
 
-The floating islands are generated in code in the style of the owner's Pixel Lands picture (see Portal worlds). The ball uses the original sprite described below. Player portraits and the synthesized sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font, plus two bundled fonts for the portal worlds (see Fonts). The original game's name, icon, graphics, interface assets, and audio are not used.
+The floating islands are generated in code in the style of the owner's Pixel Lands picture (see Pixel Lands). The balls and the portal are pixel sprites made from the project's own images (see Pixel sprites). Player portraits and the synthesized sound effects are listed below; no music has been added. Android and iOS app icons are exported from the Lactus logo described below. The splash screen still uses the Flutter template (BSD 3-Clause); replacing it is planned for M8. The app uses the platform's default font, plus one bundled pixel font for the score (see Fonts). The original game's name, icon, graphics, interface assets, and audio are not used.
 
 When adding an asset, record its local path, creator, source URL, exact license, and required attribution. A publicly accessible file is not a substitute for permission to use it.
 
@@ -15,24 +15,28 @@ When adding an asset, record its local path, creator, source URL, exact license,
 
 ## Realistic basketball
 
-- File: `assets/images/basketball.png`, a 1254×1254 PNG with alpha; an original output from the built-in imagegen tool, without logos or text.
-- Exact prompt: `assets/images/basketball-prompt.txt`. The generator's output was copied without changes and is scaled when rendered in the game.
+- File: `assets/images/basketball.png`, a 1254×1254 PNG with alpha; an original output from the built-in imagegen tool, without logos or text. It is no longer bundled in the app: it is the master the classic pixel ball is drawn from.
+- Exact prompt: `assets/images/basketball-prompt.txt`. The generator's output was copied without changes.
 - Visual reference: a [Pinterest pin](https://www.pinterest.com/pin/1108659633313960667/) linking to [Pngtree](https://pngtree.com/freepng/classic-orange-textured-leather-basketball-sphere_24619011.html). The Pngtree image was neither downloaded nor included: permission to use it in the game has not been established. See the [source license](https://pngtree.com/content-license-agreement).
 - The generated image is not claimed to be CC0 or attributed to a third-party artist.
 
 ## Fonts
 
-Bundled in `assets/fonts/`, each with its license text beside it.
+Bundled in `assets/fonts/` with its license text beside it.
 
-- Bangers (`Bangers-Regular.ttf`): SIL Open Font License 1.1, see `Bangers-OFL.txt`.
 - Press Start 2P (`PressStart2P-Regular.ttf`): SIL Open Font License 1.1, see `PressStart2P-OFL.txt`.
 
-## Portal worlds
+## Pixel Lands
 
 - `assets/worlds/home.jpg` and `assets/worlds/home_ground.webp`: the Pixel Lands sky and its hill, from a picture generated with Google Gemini by the project owner from their own prompt and supplied for use in the game. Resized to 1080×1920; the floating islands were painted out with the surrounding sky, and the hill was cut onto a separate transparent layer with the sky behind it filled in. See `docs/WORLD_ART.md`.
 - The floating islands are generated in code by `lib/game/art/island_pixels.dart`, imitating the style and palette of the islands in that picture. No pixels of the picture are copied into them.
 
-The Rail Rush and Comic Verse backdrops, all island variants, portals and transitions are drawn in code from geometric primitives. They are original and use no art, names or characters from other games or films.
+The block transition is drawn in code. The Rail Rush and Comic Verse worlds were removed from the build; their code-drawn art remains in the git history.
+
+## Pixel sprites
+
+- `assets/images/pixel_balls/*.png`: ten sprite sheets (16 spin frames × 3 squash rows), their menu icons and `golden_wings.png`, made by `tool/pixel_balls.py`. Nine are traced from the project's own ball images (`assets/images/basketball.png` and `assets/images/balls/*.png`): the script reads the panel colours and seams, then redraws them as shaded pixel art with a small palette. The tenth, Winged, is an original golden ball with feathered wings drawn entirely by the script; it is not based on any film, book or game prop.
+- `assets/images/portal.png` and `assets/images/portal_arrow.png`: the animated pixel portal and its arrow, drawn entirely by `tool/pixel_portal.py`.
 
 ## Dependency code
 
@@ -53,5 +57,5 @@ This file does not set a license for the Lactus application code. Its distributi
 
 ## Additional ball designs and NBA portraits
 
-- `assets/images/balls/*.png`: eight separate original images created for HoopFlick using imagegen. Prompts, source masters, and visual references: [BALL_ART.md](docs/BALL_ART.md). Third-party images of collectible basketballs are not included.
+- `assets/images/balls/*.png`: eight separate original images created for HoopFlick using imagegen. They are not bundled in the app; they are the masters for the pixel balls. Prompts, source masters, and visual references: [BALL_ART.md](docs/BALL_ART.md). Third-party images of collectible basketballs are not included.
 - `assets/players/*.jpg`: six real player portraits, including Shaquille O’Neal and Dirk Nowitzki (Keith Allison, CC BY-SA 2.0). Every source, creator, and license is listed in [LICENSES.txt](assets/players/LICENSES.txt), also available through “Photo credits” on the Challenges screen. Licenses are CC BY, CC BY-SA, or public domain, depending on the photograph. The two new portraits use existing 500 px-wide Commons thumbnails; their sources and SHA-256 hashes are included in the attribution. Cropping and the opacity gradient used when displaying them are identified as adaptations; CC BY-SA 2.0 remains applicable to the relevant photographs and their adaptations. Challenge rules were designed for the game, inspired by well-known achievements. They are neither quotes from the players nor an official NBA product. See [NBA_CHALLENGES.md](docs/NBA_CHALLENGES.md).

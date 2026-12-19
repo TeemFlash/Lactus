@@ -5,38 +5,20 @@ import 'dart:ui';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../config/game_config.dart';
-import '../game_core/worlds.dart';
-import 'art/comic_world.dart';
-import 'art/island_pixels.dart';
 import 'art/noise.dart';
-import 'art/rails_world.dart';
-import 'art/vortex.dart';
 
 export 'art/noise.dart' show hash01;
 
-/// How the islands of each world are dressed.
-const islandStyles = <WorldId, IslandStyle>{
-  WorldId.home: IslandStyle.grass,
-  WorldId.rails: IslandStyle.track,
-  WorldId.comic: IslandStyle.rooftop,
-};
-
-// Comic and pixel tones shared by backgrounds, portals and transitions.
-const _ink = Color(0xFF111111);
-const _comicYellow = Color(0xFFFFD83A);
-const _magenta = Color(0xFFFF3EA5);
-const _cyan = Color(0xFF22E6FF);
-
-/// A painted backdrop for a world, made outside the game (for example with
-/// an image generator) and bundled under `assets/worlds/<world>.jpg`.
+/// A painted backdrop, made outside the game (for example with an image
+/// generator) and bundled under `assets/worlds/<name>.jpg`.
 ///
 /// The picture is fitted to the screen width with its bottom on the ground.
 /// As the camera climbs it slides down at half speed. Above its top edge an
-/// optional seamless [tile] (`<world>_tile.jpg`) repeats forever; without
+/// optional seamless [tile] (`<name>_tile.jpg`) repeats forever; without
 /// one the sky continues in [top], the average color of the picture's top
 /// row, deepening slowly with height.
 ///
-/// An optional [ground] (`<world>_ground.webp`, transparent above the land)
+/// An optional [ground] (`<name>_ground.webp`, transparent above the land)
 /// is drawn over it and moves with the islands, so the ball can stand on it.
 class WorldPicture {
   WorldPicture(this.image, this.top, {this.tile, this.ground});
@@ -172,296 +154,37 @@ void _paintSky(
   }
 }
 
-/// Paints a world's backdrop in screen pixels. [camera] is the camera's
-/// bottom edge in world units and [unit] the number of pixels per unit.
-void paintWorldBackground(
-  Canvas canvas,
-  Size size,
-  WorldId world, {
-  required double camera,
-  required double unit,
-  required double time,
-}) {
-  switch (world) {
-    case WorldId.home:
-      return;
-    case WorldId.rails:
-      paintRailsWorld(canvas, size, time);
-    case WorldId.comic:
-      paintComicWorld(canvas, size, camera * unit, unit, time);
-  }
-}
-
 // ---------------------------------------------------------------------------
-// Portals, drawn in world units with y pointing up.
+// The portal ride, drawn in screen pixels on top of everything. [t] runs 0..1
+// and the screen is fully covered at GameConfig.warpSwitch, when the ball is
+// moved up out of sight.
 
-void paintPortal(
-  Canvas canvas,
-  Portal portal, {
-  required double age,
-  required double time,
-}) {
-  final appear = (age / GameConfig.portalAppearTime).clamp(0.0, 1.0);
-  final pop = appear < 1
-      ? 1 - math.pow(1 - appear, 3) * math.cos(appear * math.pi * 2.5)
-      : 1.0;
-  final r = portal.radius * pop * (1 + 0.04 * math.sin(time * 5));
-  if (r <= 0.01) return;
-  final c = Offset(portal.x, portal.y);
-  final paint = Paint();
-  final stroke = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-  // A soft glow sells it as a hole in space on every backdrop.
-  paint
-    ..color = _portalGlow(portal.destination).withValues(alpha: 0.35)
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.35);
-  canvas.drawCircle(c, r * 1.25, paint);
-  paint.maskFilter = null;
-  switch (portal.destination) {
-    case WorldId.home:
-      // The way back to Pixel Lands: a ring of tumbling blocks.
-      paint.color = const Color(0xFF14163A);
-      canvas.drawCircle(c, r, paint);
-      final block = r * 0.2;
-      paint.color = const Color(0xFFFFF6C8);
-      for (var i = 0; i < 5; i++) {
-        final a = hash01(portal.id, i, 51) * math.pi * 2;
-        final d = hash01(portal.id, i, 52) * r * 0.6;
-        canvas.drawRect(
-          Rect.fromCenter(
-            center: c + Offset(math.cos(a), math.sin(a)) * d,
-            width: block * 0.5,
-            height: block * 0.5,
-          ),
-          paint,
-        );
-      }
-      const colors = [Color(0xFF3FAF45), Color(0xFF8E5BD6), Color(0xFFE8A33A)];
-      for (var i = 0; i < 16; i++) {
-        final a = time * 1.6 + i * math.pi / 8;
-        paint.color = colors[i % colors.length];
-        canvas.save();
-        canvas.translate(c.dx + math.cos(a) * r, c.dy + math.sin(a) * r);
-        canvas.rotate(a);
-        canvas.drawRect(
-          Rect.fromCenter(center: Offset.zero, width: block, height: block),
-          paint,
-        );
-        canvas.restore();
-      }
-    case WorldId.rails:
-      paint.color = const Color(0xFF39C6FF);
-      canvas.drawCircle(c, r, paint);
-      canvas.save();
-      canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
-      paint.color = const Color(0xFF8C97A6);
-      for (final dx in [-0.22, 0.22]) {
-        canvas.drawRect(
-          Rect.fromCenter(
-            center: c + Offset(dx * r, 0),
-            width: 0.07,
-            height: r * 2,
-          ),
-          paint,
-        );
-      }
-      paint.color = const Color(0xFF7A5232);
-      final run = (time * 2.5) % 0.35;
-      for (var y = -r - 0.35 + run; y < r; y += 0.35) {
-        canvas.drawRect(
-          Rect.fromCenter(
-            center: c + Offset(0, -y),
-            width: r * 0.8,
-            height: 0.06,
-          ),
-          paint,
-        );
-      }
-      canvas.restore();
-      stroke
-        ..strokeWidth = 0.14
-        ..color = const Color(0xFFFFD21F);
-      canvas.drawCircle(c, r, stroke);
-      stroke
-        ..strokeWidth = 0.06
-        ..color = const Color(0xFFFF4FA0);
-      canvas.drawArc(
-        Rect.fromCircle(center: c, radius: r + 0.14),
-        time * 4,
-        math.pi * 0.8,
-        false,
-        stroke,
-      );
-      canvas.drawArc(
-        Rect.fromCircle(center: c, radius: r + 0.14),
-        time * 4 + math.pi,
-        math.pi * 0.8,
-        false,
-        stroke,
-      );
-    case WorldId.comic:
-      // An animated green swirl, the way into the comic world.
-      paintVortex(canvas, c, r, time, seed: portal.id);
-  }
-}
-
-Color _portalGlow(WorldId world) => switch (world) {
-  WorldId.home => const Color(0xFF8E5BD6),
-  WorldId.rails => const Color(0xFFFFD21F),
-  WorldId.comic => const Color(0xFF46FF3C),
-};
-
-// ---------------------------------------------------------------------------
-// Transitions, drawn in screen pixels on top of everything. [t] runs 0..1 and
-// the screen is fully covered at GameConfig.warpSwitch.
-
-void paintWarpTransition(
-  Canvas canvas,
-  Size size,
-  WorldId destination, {
-  required double t,
-  required Offset portal,
-}) {
-  final w = size.width;
-  final h = size.height;
+void paintWarpTransition(Canvas canvas, Size size, {required double t}) {
   const mid = GameConfig.warpSwitch;
   final closing = t < mid;
   final k = closing ? t / mid : (t - mid) / (1 - mid);
-  final paint = Paint();
-  switch (destination) {
-    case WorldId.home:
-      // Blocks of sky, grass and soil pop in, then fall away the same way.
-      const columns = 12;
-      final cell = w / columns;
-      final rows = (h / cell).ceil();
-      const colors = [
-        Color(0xFF2E6FD0),
-        Color(0xFF4C9AE2),
-        Color(0xFF46B866),
-        Color(0xFF876348),
-        Color(0xFF12301F),
-      ];
-      for (var y = 0; y < rows; y++) {
-        for (var x = 0; x < columns; x++) {
-          final order = hash01(x, y, 61) * 0.75 + (y / rows) * 0.25;
-          final filled = closing ? order <= k * 1.02 : order > k;
-          if (!filled) continue;
-          paint.color = colors[(hash01(x, y, 62) * colors.length).floor()];
-          canvas.drawRect(
-            Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
-            paint,
-          );
-        }
-      }
-    case WorldId.rails:
-      // Stripes dash in from the right and race off to the left.
-      const stripes = 9;
-      final band = h / stripes;
-      const colors = [
-        Color(0xFFFFD21F),
-        Color(0xFFFF4FA0),
-        Color(0xFF39C6FF),
-        Color(0xFFFF8A1F),
-      ];
-      for (var i = 0; i < stripes; i++) {
-        final delay = hash01(i, 71) * 0.3;
-        final local = ((k - delay) / (1 - 0.3)).clamp(0.0, 1.0);
-        final eased = 1 - math.pow(1 - local, 3).toDouble();
-        final left = closing ? w * (1 - eased) : -w * eased;
-        final width = closing ? w * eased + 2 : w;
-        paint.color = colors[i % colors.length];
-        canvas.drawRect(Rect.fromLTWH(left, i * band, width, band + 1), paint);
-        paint.color = const Color(0x88FFFFFF);
-        for (var s = 0; s < 3; s++) {
-          final sx = left + w * hash01(i, s, 72);
-          canvas.drawRect(
-            Rect.fromLTWH(
-              sx,
-              i * band + band * (0.2 + 0.25 * s),
-              w * 0.18,
-              band * 0.06,
-            ),
-            paint,
-          );
-        }
-      }
-    case WorldId.comic:
-      if (closing) {
-        // Glitch slices first, then an ink-lined burst swallows the screen.
-        final slices = 10;
-        for (var i = 0; i < slices; i++) {
-          if (hash01(i, (k * 14).floor(), 81) > 0.45) continue;
-          final y = hash01(i, 82, (k * 14).floor()) * h;
-          final bh = h * 0.03 + h * 0.05 * hash01(i, 83);
-          paint.color = (i.isEven ? _magenta : _cyan).withValues(alpha: 0.55);
-          canvas.drawRect(
-            Rect.fromLTWH((hash01(i, 84) - 0.5) * w * 0.2, y, w, bh),
-            paint,
-          );
-        }
-        final grow = math.max(0.0, (k - 0.25) / 0.75);
-        _comicBurst(
-          canvas,
-          portal,
-          math.sqrt(w * w + h * h) * 1.2 * grow * grow,
-        );
-      } else {
-        // The page tears open diagonally from the middle.
-        final open = 1 - math.pow(1 - k, 3).toDouble();
-        final dx = w * 0.9 * open;
-        final dy = h * 0.35 * open;
-        for (final side in [-1.0, 1.0]) {
-          final path = Path();
-          if (side < 0) {
-            path
-              ..moveTo(-dx, -dy)
-              ..lineTo(w - dx, -dy)
-              ..lineTo(-dx, h - dy);
-          } else {
-            path
-              ..moveTo(w + dx, h + dy)
-              ..lineTo(dx, h + dy)
-              ..lineTo(w + dx, dy);
-          }
-          path.close();
-          paint.color = _comicYellow;
-          canvas.drawPath(path, paint);
-          final edge = Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 6
-            ..color = _ink;
-          canvas.drawPath(path, edge);
-        }
-      }
-  }
-}
-
-void _comicBurst(Canvas canvas, Offset center, double radius) {
-  if (radius <= 1) return;
-  final path = Path();
-  const spikes = 14;
-  for (var i = 0; i < spikes * 2; i++) {
-    final a = i * math.pi / spikes;
-    final r = i.isEven ? radius : radius * 0.72;
-    final p = center + Offset(math.cos(a), math.sin(a)) * r;
-    if (i == 0) {
-      path.moveTo(p.dx, p.dy);
-    } else {
-      path.lineTo(p.dx, p.dy);
+  final paint = Paint()..isAntiAlias = false;
+  // Blocks of sky, grass and soil pop in, then fall away the same way.
+  const columns = 12;
+  final cell = size.width / columns;
+  final rows = (size.height / cell).ceil();
+  const colors = [
+    Color(0xFF2E6FD0),
+    Color(0xFF4C9AE2),
+    Color(0xFF46B866),
+    Color(0xFF876348),
+    Color(0xFF12301F),
+  ];
+  for (var y = 0; y < rows; y++) {
+    for (var x = 0; x < columns; x++) {
+      final order = hash01(x, y, 61) * 0.75 + (y / rows) * 0.25;
+      final filled = closing ? order <= k * 1.02 : order > k;
+      if (!filled) continue;
+      paint.color = colors[(hash01(x, y, 62) * colors.length).floor()];
+      canvas.drawRect(
+        Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
+        paint,
+      );
     }
   }
-  path.close();
-  canvas.save();
-  canvas.translate(8, 6);
-  canvas.drawPath(path, Paint()..color = _ink);
-  canvas.restore();
-  canvas.drawPath(path, Paint()..color = _comicYellow);
-  canvas.drawPath(
-    path,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..color = _ink,
-  );
 }

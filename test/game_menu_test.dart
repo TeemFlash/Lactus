@@ -16,6 +16,7 @@ Widget _menu({
   ValueChanged<String>? onChallenge,
   VoidCallback? onPlay,
   VoidCallback? onResume,
+  VoidCallback? onRestart,
   VoidCallback? onPickPhoto,
 }) => MaterialApp(
   home: Scaffold(
@@ -34,6 +35,7 @@ Widget _menu({
           onPickPhoto: onPickPhoto ?? () {},
           onPage: onPage ?? (_) {},
           onChallenge: onChallenge ?? (_) {},
+          onRestart: onRestart,
         ),
       ),
     ),
@@ -70,6 +72,8 @@ void main() {
     ]);
     expect(started, isFalse);
     expect(find.byKey(const Key('start-game')), findsNothing);
+    // One familiar instruction replaces a play button.
+    expect(find.text('НАЖМИ, ЧТОБЫ ИГРАТЬ'), findsOneWidget);
     await tester.tapAt(const Offset(20, 160));
     expect(started, isTrue);
     expect(find.text('LACTUS'), findsNWidgets(2));
@@ -125,16 +129,27 @@ void main() {
   ) async {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
+    await profile.recordScore(41);
     var resumed = false;
+    var restarted = false;
     await tester.pumpWidget(
       _menu(
         profile: profile,
         page: MenuPage.pause,
         score: 27,
         onResume: () => resumed = true,
+        onRestart: () => restarted = true,
       ),
     );
     expect(find.text('СЧЁТ  27'), findsOneWidget);
+    expect(find.text('РЕКОРД  41'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restart-game')));
+    await tester.tap(find.byKey(const Key('restart-game')));
+    expect(restarted, isTrue);
+    // Resume is the biggest control on the page.
+    final resume = tester.getSize(find.byKey(const Key('resume-game')));
+    final home = tester.getSize(find.byKey(const Key('go-home')));
+    expect(resume.height, greaterThan(home.height));
     for (final key in [
       'open-settings',
       'go-home',

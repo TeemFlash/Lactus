@@ -56,7 +56,7 @@ void main() {
       land();
       expect(game.portal, isNull);
     }
-    expect(game.world, WorldId.home);
+    expect(game.lifts, 0);
   });
 
   test('a portal opens once the score reaches a random threshold', () {
@@ -79,7 +79,6 @@ void main() {
     final portal = game.portal!;
     final next = game.nextIsland!;
     final from = game.launchOrigin;
-    expect(portal.destination, isNot(WorldId.home));
     // On screen, inside the walls and above the island the ball stands on.
     expect(portal.x - portal.radius, greaterThan(0));
     expect(portal.x + portal.radius, lessThan(GameConfig.worldWidth));
@@ -138,64 +137,68 @@ void main() {
     expect(thresholds.length, greaterThan(3));
   });
 
-  test('flying through a portal warps to its world and keeps the score', () {
+  test('a portal lifts the ball three islands up with a bonus', () {
     game.portalsEnabled = true;
     land();
-    final launchOrigin = game.launchOrigin;
-    final portal = game.openPortal(destination: WorldId.rails);
+    final from = game.standing!;
+    final above = game.islands.where((island) => island.top > from.top);
+    final target = above.elementAt(GameConfig.portalLift - 1);
+    final portal = game.openPortal();
     final score = game.score;
+    final streak = game.scoring.perfectStreak;
     flyIntoPortal();
     expect(game.portal, isNull);
     expect(game.warpPortal, same(portal));
-    expect(game.world, WorldId.home, reason: 'switches when covered');
+    expect(game.standing, same(from), reason: 'moves only once covered');
     game.update(GameConfig.warpTime * GameConfig.warpSwitch + 0.02);
-    expect(game.world, WorldId.rails);
     expect(game.state, GameState.warping);
+    expect(game.standing, same(target));
+    expect(game.score, score + GameConfig.portalBonus);
+    expect(game.lastAward!.portal, isTrue);
+    expect(game.lastAward!.points, GameConfig.portalBonus);
+    expect(game.scoring.perfectStreak, streak);
+    expect(game.lifts, 1);
+    // The camera is already up there when the screen opens again.
+    expect(
+      game.cameraBottom,
+      closeTo(target.top - game.worldHeight * GameConfig.cameraAnchor, 1e-9),
+    );
     game.update(GameConfig.warpTime);
     expect(game.state, GameState.idle);
-    expect(game.world, WorldId.rails);
-    expect(game.score, score);
-    expect(game.worldVisits, 1);
-    // Back on the island it jumped from, ready for the next hop.
-    expect(game.ball.position, launchOrigin);
-    expect(game.ball.position.y, game.standingTop + GameConfig.ballRadius);
+    expect(game.ball.position.x, target.x);
+    expect(game.ball.position.y, target.top + GameConfig.ballRadius);
+    expect(game.launchOrigin, game.ball.position);
     expect(game.beginAim(const Vec2.zero()), isTrue);
+    game.cancelAim();
+    // The skipped islands no longer score; the next one up does.
+    expect(
+      game.islands.where((island) => island.top <= target.top),
+      everyElement(predicate<Island>((island) => island.visited)),
+    );
+    final landings = game.landings;
+    land();
+    expect(game.landings, landings + 1);
+    expect(game.standing!.top, greaterThan(target.top));
   });
 
-  test('only the original portal leads back home', () {
+  test('a lift makes the islands it needs above a sparse sky', () {
     game.portalsEnabled = true;
     land();
-    game.openPortal(destination: WorldId.comic);
+    final from = game.standing!;
+    // Only the next island is left above.
+    final next = game.nextIsland!;
+    game.islands.removeWhere((island) => island.top > next.top);
+    game.openPortal();
     flyIntoPortal();
     game.update(GameConfig.warpTime + 0.1);
-    expect(game.world, WorldId.comic);
-    game.openPortal(destination: WorldId.rails);
-    flyIntoPortal();
-    game.update(GameConfig.warpTime + 0.1);
-    expect(game.world, WorldId.rails);
-    game.openPortal(destination: WorldId.home);
-    expect(game.portal!.leadsHome, isTrue);
-    flyIntoPortal();
-    game.update(GameConfig.warpTime + 0.1);
-    expect(game.world, WorldId.home);
-  });
-
-  test('destinations never repeat the current world; home only from away', () {
-    final director = PortalDirector(math.Random(3));
-    for (var i = 0; i < 200; i++) {
-      expect(director.pickDestination(WorldId.home), isNot(WorldId.home));
-      final away = director.pickDestination(WorldId.comic);
-      expect(away, isNot(WorldId.comic));
-      director.opened(i);
-    }
-    // Searching longer makes the way home show up.
-    final picks = <WorldId>{};
-    final searching = PortalDirector(math.Random(9));
-    for (var i = 0; i < 40; i++) {
-      picks.add(searching.pickDestination(WorldId.rails));
-      searching.opened(i);
-    }
-    expect(picks, contains(WorldId.home));
+    expect(game.state, GameState.idle);
+    final skipped = game.islands
+        .where(
+          (island) => island.top > from.top && island.top <= game.standingTop,
+        )
+        .length;
+    expect(skipped, GameConfig.portalLift);
+    expect(game.islands.last.top, greaterThan(game.standingTop + 3));
   });
 
   test('an unused portal closes after the next landing', () {
@@ -207,17 +210,18 @@ void main() {
     expect(game.portal, isNull);
   });
 
-  test('a new round starts at home with no portal', () {
+  test('a new round starts with no portal and no lifts', () {
     game.portalsEnabled = true;
     land();
-    game.openPortal(destination: WorldId.rails);
+    game.openPortal();
     flyIntoPortal();
     game.update(GameConfig.warpTime + 0.1);
-    expect(game.world, WorldId.rails);
+    expect(game.lifts, 1);
     game.reset();
-    expect(game.world, WorldId.home);
     expect(game.portal, isNull);
-    expect(game.worldVisits, 0);
+    expect(game.lifts, 0);
+    expect(game.score, 0);
+    expect(game.standing, isNull);
   });
 
   test('a fast ball cannot skip through the ring between ticks', () {
@@ -232,42 +236,34 @@ void main() {
     expect(game.state, GameState.warping);
   });
 
-  testWidgets(
-    'every world and transition renders, with a badge away from home',
-    (tester) async {
-      final game = await bootGame(tester, debugInput: false);
-      final core = game.core;
-      expect(
-        core.portalsEnabled,
-        isTrue,
-        reason: 'classic rounds open portals',
-      );
-      expect(find.byKey(const Key('world-badge')), findsNothing);
-      for (final world in [
-        WorldId.rails,
-        WorldId.comic,
-        WorldId.home,
-        WorldId.comic,
-      ]) {
-        core.openPortal(destination: world);
+  testWidgets('a portal ride renders and shows its bonus', (tester) async {
+    final game = await bootGame(tester, debugInput: false);
+    final core = game.core;
+    expect(core.portalsEnabled, isTrue, reason: 'classic rounds open portals');
+    for (var ride = 1; ride <= 2; ride++) {
+      final portal = core.openPortal();
+      for (var frame = 0; frame < 40; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
-        final portal = core.portal!;
-        core.beginAim(const Vec2.zero());
-        core.releaseAim(const Vec2(0, -3));
-        core.ball.position = Vec2(portal.x, portal.y - 1);
-        core.ball.velocity = const Vec2(0, 12);
-        for (var frame = 0; frame < 120; frame++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-        expect(core.world, world);
-        expect(core.state, GameState.idle);
-        expect(
-          find.byKey(const Key('world-badge')),
-          world.isHome ? findsNothing : findsOneWidget,
-        );
-        expect(find.byKey(const Key('world-banner')), findsOneWidget);
-        expect(tester.takeException(), isNull);
       }
-    },
-  );
+      expect(find.byKey(const Key('game-hint')), findsOneWidget);
+      core.beginAim(const Vec2.zero());
+      core.releaseAim(const Vec2(0, -3));
+      core.ball.position = Vec2(portal.x, portal.y - 1);
+      core.ball.velocity = const Vec2(0, 12);
+      var sawBonus = false;
+      for (var frame = 0; frame < 120; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find
+            .textContaining('+${GameConfig.portalBonus}')
+            .evaluate()
+            .isNotEmpty) {
+          sawBonus = true;
+        }
+      }
+      expect(core.lifts, ride);
+      expect(core.state, GameState.idle);
+      expect(sawBonus, isTrue);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

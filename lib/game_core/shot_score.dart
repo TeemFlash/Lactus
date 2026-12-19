@@ -8,12 +8,16 @@ class ShotAward {
     required this.perfect,
     required this.bounce,
     required this.streak,
+    this.portal = false,
   });
 
   final int points;
   final bool perfect;
   final bool bounce;
   final int streak;
+
+  /// A ride through a portal rather than a landing.
+  final bool portal;
 }
 
 class ShotScore {
@@ -36,6 +40,18 @@ class ShotScore {
       perfect: perfect,
       bounce: bounce,
       streak: perfectStreak,
+    );
+  }
+
+  /// A ride through a portal: a flat bonus that leaves the streak alone.
+  ShotAward portal() {
+    total += GameConfig.portalBonus;
+    return ShotAward(
+      points: GameConfig.portalBonus,
+      perfect: false,
+      bounce: false,
+      streak: perfectStreak,
+      portal: true,
     );
   }
 

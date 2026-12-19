@@ -11,6 +11,7 @@
   </p>
   <p>
     <a href="#how-to-play">How to play</a> ·
+    <a href="#portals">Portals</a> ·
     <a href="#star-challenges">Challenges</a> ·
     <a href="#your-ball-your-court">Customization</a> ·
     <a href="#run-it">Run it</a>
@@ -31,11 +32,11 @@ The ball rests on a pixel hill under a sky full of floating islands. Pull back, 
 
 | Step | Action | What happens |
 | --- | --- | --- |
-| Start | Tap an empty area of the main menu | Classic begins on the hill, with no separate Play button |
+| Start | Tap anywhere outside the buttons on the main menu | Classic begins on the hill; a pulsing TAP TO PLAY replaces a Play button |
 | Aim | Touch anywhere and pull back | The dotted arc previews the jump, wall bounces included |
 | Jump | Release your finger | The ball flies the opposite way; drag distance sets the power |
 | Score | Come down on a higher island | The camera rises to it and new islands appear above |
-| Miss | The ball falls below the screen | The round ends; a new drag starts another attempt |
+| Miss | The ball falls below the screen | A card shows the score and your best; a new drag starts another attempt |
 
 Islands are solid from above only: the ball flies up through them and lands when it comes down. The first island always floats over open ground right of the start. Higher up, islands get narrower and further apart. Landing back on the same island, or on the hill, earns nothing and breaks the streak.
 
@@ -55,15 +56,18 @@ BOUNCE     +1 added to the landing's score
 
 Jumping over an island scores only the island you land on; the ones you skipped no longer count. A PERFECT landing off the wall earns both, so the first one scores 3. Your best score and ten best completed rounds are saved on the device.
 
-## Portal worlds
+## Portals
 
-In a classic round, portals open at random scores: each round draws new thresholds. A portal hangs in the air beside the next island, away from the path of a plain jump, so getting in takes a deliberate throw; it closes at the next landing. Jump into it and the round moves to another world, with a transition in that world's style. The ball comes out on the island it jumped from, and the score carries over.
+In a classic round, portals open at random scores: each round draws new thresholds. A portal hangs in the air beside the next island, away from the path of a plain jump, so getting in takes a deliberate throw; it closes at the next landing. Fly into it and pixel blocks cover the screen; when they clear, the ball stands on the island three above the one it jumped from. The ride is worth +3, the PERFECT streak carries on, and the islands it skipped no longer count. Challenges never open portals.
 
-- **Pixel Lands** (home): a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. The ball and portals are drawn at 270 pixels across and scaled up without smoothing. Blocks pop in to cover the screen.
-- **Rail Rush**: a warm market street seen from behind the runner: three tracks on pink paving between pastel houses with striped awnings, market shelves and graffiti, festival flags and ribbons strung overhead, and trains, spinning coins and barriers rushing towards the camera. The islands become brick blocks with a rail on top, graffiti, cables and coins. Colored stripes dash across the screen.
-- **Comic Verse**: climbing a neon canyon at night. Two skyscraper walls with windows, fire escapes, ledges, billboards and AC units are locked to the world, so every island carries you visibly higher; the street with traffic lights and car streaks drops away below, distant towers and a halftone moon drift slowly. The islands become neon-lit rooftops with antennas, water tanks and signs. Hand-inked, misregistered outlines, halftone dots and hatching, neon rim light, upward speed lines, paint splatters, paper grain and glitch slices. Its portal is an animated green swirl that spreads over the screen, then the page tears open.
+The portal is a 32-bit pixel sprite: a three-armed swirl with a bright rim, a glint running round it, sparks and an arrow bobbing above. It opens in six frames and then loops at 12 frames per second.
 
-Away from home, other portals keep appearing. Only the original portal, the ring of pixel blocks marked HOME, leads back; the longer you search, the more often it shows up. A miss starts a new round at home. Challenges never open portals.
+<p align="center">
+  <img src="docs/screenshots/portal.png" width="280" alt="A purple pixel portal beside the next island with the hint to fly in and go up three islands">
+  <img src="docs/screenshots/lifted.png" width="280" alt="After the portal ride: PORTAL! +3 and the score up from 24 to 27">
+</p>
+
+The game takes place in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. The other worlds, Rail Rush and Comic Verse, are switched off for now; their code stays in the git history.
 
 ## Star challenges
 
@@ -87,7 +91,7 @@ These goals were designed for Lactus. They are not real records or challenges is
 
 ## Your ball, your court
 
-Nine distinct ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, and Retro. The patterns and materials change; the physics stays the same.
+Ten ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, Retro, and Winged, a golden ball with feathered wings that flap in flight. Every ball is 32-bit pixel art on the same grid as the islands: 16 frames of spin, a squash on landing, and light that stays at the top left while the ball turns. The patterns and materials change; the physics stays the same.
 
 Choose the painted islands sky, a light background, an indoor court, or its evening variant. Over the other backgrounds the hill and islands stay; only the sky changes. You can also pick a photo from your gallery: it stays on your device.
 
@@ -100,6 +104,22 @@ Choose the painted islands sky, a light background, an indoor court, or its even
 
 Switch between Russian and English instantly, including from the pause menu, without losing the current jump or score. Sound and vibration have separate controls. A PERFECT landing, a landing on a new island, a plain touchdown and a portal each have their own 8-bit sound and vibration.
 
+## Interface
+
+The menus follow four classic rules of interface design.
+
+| Rule | What it means here |
+| --- | --- |
+| Hick's law: fewer choices decide faster | Home shows one prompt and three tiles. Pause leads with Resume, then Restart and Menu, then two small links |
+| Fitts's law: big, close targets are quicker | The tiles sit low, in thumb reach; Resume is the biggest button; every control is at least 48 dp |
+| Jakob's law: people expect what other games do | Tap to play, pause in the corner, a game over card with score and best, a standard back arrow |
+| Law of proximity: related things sit together | Best score sits by the trophy, score and best share the pause header, sound and vibration share one card |
+
+<p align="center">
+  <img src="docs/screenshots/pause.png" width="280" alt="Pause menu: score 9 and best 14 at the top, a large Resume button, Restart and Menu, then My ball and High scores links">
+  <img src="docs/screenshots/game-over.png" width="280" alt="Game over card with a score of 9 and a best of 14 over the island sky">
+</p>
+
 ## No connection needed
 
 The game works offline. There is no registration, advertising, in-app purchasing, or analytics. Scores, ball selection, backgrounds, and settings are stored locally. Developers need internet access to download Flutter and dependencies for the first time; players do not need it to run the built app.
@@ -109,7 +129,7 @@ The game works offline. There is no registration, advertising, in-app purchasing
 | Layer | Responsibility |
 | --- | --- |
 | Dart / `game_core` | Physics, states, landings, island layout, portals, and scoring without Flutter or Flame dependencies |
-| Flame / `game` | Rendering, generated pixel islands, worlds, effects, sound, and the game loop integration |
+| Flame / `game` | Rendering, generated pixel islands, pixel ball and portal sprites, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
 | `data` | Player profile, ball catalog, languages, and challenge rules |
 | `config` | Numeric parameters for physics and visuals |
@@ -131,7 +151,7 @@ Lactus/
 ├── test/                     Unit and widget tests
 ├── integration_test/         Island hop and frame timing checks
 ├── scripts/                  Analysis, test, and core benchmark commands
-├── tool/                     Sound effect synthesizer
+├── tool/                     Sound synthesizer and pixel sprite generators
 └── docs/                     Screenshots and asset provenance
 ```
 
@@ -156,7 +176,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **134 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, scoring, launch gestures, persistence, challenge rules, and language changes without resetting the round.
+Both checks were run before publication: no analyzer issues and **134 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, portal rides three islands up, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
 
 ### Build for Android
 
@@ -183,10 +203,10 @@ The diagnostic overlay is off in normal builds.
 | Android | The basket version: release APK, interface, and shots on an API 34 emulator, installed on a Galaxy S23. The island version so far runs in widget tests and rendered screenshots only |
 | iOS | Project and icons prepared; build and launch have not been verified |
 
-Moving islands, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
+Moving islands, obstacles, other worlds, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
 
 ## Assets and rights
 
-The logo, balls, and court were created for the project. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
+The logo, balls, and court were created for the project. The pixel balls and the portal are drawn from them by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
 
 A separate license for reusing the project's own code has not been selected. Making this repository public does not change the licenses of third-party assets.

@@ -29,17 +29,15 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/basketball.png
-    - assets/images/balls/
+    - assets/images/pixel_balls/
+    - assets/images/portal.png
+    - assets/images/portal_arrow.png
     - assets/players/
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png
     - assets/audio/
     - assets/worlds/
   fonts:
-    - family: Bangers
-      fonts:
-        - asset: assets/fonts/Bangers-Regular.ttf
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf

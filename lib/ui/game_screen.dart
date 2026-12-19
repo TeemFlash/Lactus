@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +53,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _challengeResult = false;
   GameState _observedState = GameState.idle;
 
+  /// The record before this round, so the game over card can say when it
+  /// was beaten.
+  int _bestBefore = 0;
+
   @override
   void initState() {
     super.initState();
@@ -71,11 +76,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game.darkBackground = _profile.selectedBackground == 'night';
     _game.skyBackdrop = _profile.selectedBackground == 'islands';
     _game.selectedBallId = _profile.selectedBall;
-    _game.portalLabels = {
-      WorldId.home: _t('ДОМОЙ', 'HOME'),
-      WorldId.rails: _t('РЕЛЬСЫ', 'RAILS'),
-      WorldId.comic: 'COMIC',
-    };
     _feedback.soundEnabled = _profile.soundEnabled;
     _feedback.vibrationEnabled = _profile.vibrationEnabled;
     unawaited(_feedback.load());
@@ -93,6 +93,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         (_roundRecorded && core.state == GameState.aiming)) {
       // A new round started.
       _roundRecorded = false;
+      _bestBefore = _profile.bestScore;
       _seenLandings = 0;
       _seenTouchdowns = 0;
       _seenMisses = 0;
@@ -160,6 +161,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _challengeResult = false;
     _game.restart();
     _roundRecorded = false;
+    _bestBefore = _profile.bestScore;
     _seenLandings = 0;
     _seenTouchdowns = 0;
     _seenMisses = 0;
@@ -271,20 +273,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
-  String _worldName(WorldId world) => switch (world) {
-    WorldId.home => _t('Снова дома!', 'Back home!'),
-    WorldId.rails => _t('Рельсовый забег', 'Rail Rush'),
-    WorldId.comic => _t('Комикс-вселенная', 'Comic Verse'),
-  };
-
   /// White HUD text reads on the painted sky and dark backdrops; ink on
   /// the light ones.
-  bool get _lightHud => switch (_game.core.world) {
-    WorldId.home =>
+  bool get _lightHud =>
       _profile.selectedBackground == 'night' ||
-          _profile.selectedBackground == 'islands',
-    WorldId.rails || WorldId.comic => true,
-  };
+      _profile.selectedBackground == 'islands';
 
   /// Small HUD text; white with a soft shadow where it sits over painted
   /// art, so it stays readable in front of busy islands.
@@ -301,85 +294,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         )
       : const TextStyle();
 
-  TextStyle _scoreStyle(bool light) => switch (_game.core.world) {
-    WorldId.home => TextStyle(
-      color: light ? const Color(0xE6FFF6C8) : const Color(0x59000000),
-      fontFamily: 'PressStart2P',
-      fontSize: GameConfig.scoreSize * 0.7,
-      height: 1,
-      shadows: light
-          ? const [Shadow(color: Color(0xFF12301F), offset: Offset(6, 6))]
-          : null,
-    ),
-    WorldId.rails => const TextStyle(
-      color: Color(0xEEFFFFFF),
-      fontSize: GameConfig.scoreSize,
-      fontWeight: FontWeight.w900,
-      fontStyle: FontStyle.italic,
-      height: 1,
-      shadows: [Shadow(color: Color(0xFFFF4FA0), offset: Offset(5, 5))],
-    ),
-    // Graffiti numbers: neon layers printed off register over an ink drop.
-    WorldId.comic => const TextStyle(
-      color: Color(0xFFFFFFFF),
-      fontFamily: 'Bangers',
-      fontSize: GameConfig.scoreSize,
-      height: 1,
-      shadows: [
-        Shadow(color: Color(0xFF0A0614), offset: Offset(7, 7)),
-        Shadow(color: Color(0xFFFF2E9A), offset: Offset(-5, 1)),
-        Shadow(color: Color(0xFF22E6FF), offset: Offset(5, -2)),
-        Shadow(color: Color(0xAAFF2E9A), blurRadius: 18),
-      ],
-    ),
-  };
-
-  Widget _worldBadge() {
-    final world = _game.core.world;
-    if (world.isHome) return const SizedBox.shrink();
-    final (background, foreground) = switch (world) {
-      WorldId.rails => (const Color(0xE6FF4FA0), const Color(0xFFFFFFFF)),
-      _ => (const Color(0xFFFFD83A), const Color(0xFF111111)),
-    };
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Transform.rotate(
-        angle: world == WorldId.comic ? -0.035 : 0,
-        child: DecoratedBox(
-          key: const Key('world-badge'),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(14),
-            border: world == WorldId.comic
-                ? Border.all(color: const Color(0xFF111111), width: 3)
-                : null,
-            boxShadow: world == WorldId.comic
-                ? const [
-                    BoxShadow(color: Color(0xFFFF2E9A), offset: Offset(5, 5)),
-                  ]
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text(
-              '${_worldName(world)} · ${_t('ищи портал домой', 'find the portal home')}',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  TextStyle _scoreStyle(bool light) => TextStyle(
+    color: light ? const Color(0xE6FFF6C8) : const Color(0x59000000),
+    fontFamily: 'PressStart2P',
+    fontSize: GameConfig.scoreSize * 0.7,
+    height: 1,
+    shadows: light
+        ? const [Shadow(color: Color(0xFF12301F), offset: Offset(6, 6))]
+        : null,
+  );
 
   String? get _instruction => switch (_game.core.state) {
     GameState.idle when _game.core.portal != null => _t(
-      'Прыгни в портал, чтобы сменить мир',
-      'Jump into the portal to change worlds',
+      'Залети в портал: он поднимет на 3 острова выше',
+      'Fly into the portal to go up 3 islands',
     ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
@@ -485,7 +413,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
-                            _worldBadge(),
                             if (_challengeLabel case final label?)
                               Text(
                                 label,
@@ -500,6 +427,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   ? Align(
                                       alignment: Alignment.topLeft,
                                       child: ClipRect(child: _debugOverlay()),
+                                    )
+                                  : _game.core.state == GameState.gameOver &&
+                                        _challenge == null
+                                  ? Center(
+                                      child: SingleChildScrollView(
+                                        child: _gameOverCard(),
+                                      ),
                                     )
                                   : const SizedBox.shrink(),
                             ),
@@ -523,6 +457,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         key: const Key('pause-game'),
                         tooltip: _t('Пауза', 'Pause'),
                         onPressed: () => _open(MenuPage.pause),
+                        // A round, visible target that stays quiet.
+                        style: IconButton.styleFrom(
+                          backgroundColor: night
+                              ? const Color(0x66FFFFFF)
+                              : const Color(0x14000000),
+                          minimumSize: const Size(48, 48),
+                        ),
                         icon: const Icon(
                           Icons.pause_rounded,
                           color: Color(0xFFA4A4A4),
@@ -544,6 +485,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           }
                           final award = _game.core.lastAward!;
                           final labels = [
+                            if (award.portal) _t('ПОРТАЛ!', 'PORTAL!'),
                             if (award.perfect) 'PERFECT! ×${award.streak}',
                             if (award.bounce) 'BOUNCE!',
                           ];
@@ -562,20 +504,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                if (_menu == null && !_challengeResult)
-                  IgnorePointer(
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: _game.changes,
-                      builder: (context, value, child) =>
-                          _game.core.worldVisits == 0
-                          ? const SizedBox.shrink()
-                          : _WorldBanner(
-                              key: ValueKey(_game.core.worldVisits),
-                              world: _game.core.world,
-                              title: _worldName(_game.core.world),
-                            ),
-                    ),
-                  ),
                 if (_menu case final page?)
                   GameMenu(
                     page: page,
@@ -588,6 +516,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     onPickPhoto: _pickPhoto,
                     onPage: _open,
                     onChallenge: (id) => _start(challenge: id),
+                    onRestart: () =>
+                        _start(challenge: _challenge?.definition.id),
                     importingPhoto: _importingPhoto,
                   ),
                 if (_challengeResult && _challenge != null)
@@ -607,6 +537,73 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
     ),
   );
+
+  /// The score of the round that just ended next to the record, as most
+  /// games show it. It lets touches through: a drag starts the next round.
+  Widget _gameOverCard() {
+    final score = _game.core.score;
+    final best = math.max(score, _profile.bestScore);
+    final record = score > 0 && score > _bestBefore;
+    return DecoratedBox(
+      key: const Key('game-over'),
+      decoration: BoxDecoration(
+        color: const Color(0xE612301F),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF5CD483), width: 3),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 18, 28, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              record
+                  ? _t('НОВЫЙ РЕКОРД!', 'NEW RECORD!')
+                  : _t('ИГРА ОКОНЧЕНА', 'GAME OVER'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: record ? const Color(0xFFFFD84A) : Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$score',
+              key: const Key('game-over-score'),
+              style: const TextStyle(
+                color: Color(0xFFFFF6C8),
+                fontFamily: 'PressStart2P',
+                fontSize: 40,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Color(0xFFFF8C00),
+                  size: 22,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _t('РЕКОРД  $best', 'BEST  $best'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _debugOverlay() {
     final core = _game.core;
@@ -635,72 +632,4 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
     );
   }
-}
-
-/// A big title that drops in when the round arrives in a new world.
-class _WorldBanner extends StatelessWidget {
-  const _WorldBanner({super.key, required this.world, required this.title});
-
-  final WorldId world;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 2200),
-    builder: (context, t, child) {
-      final opacity = t < 0.12
-          ? t / 0.12
-          : t > 0.75
-          ? (1 - t) / 0.25
-          : 1.0;
-      final pop = t < 0.18 ? Curves.elasticOut.transform(t / 0.18) : 1.0;
-      return Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: Align(
-          alignment: const Alignment(0, -0.25),
-          child: Transform.rotate(
-            angle: world == WorldId.comic ? -0.08 : 0,
-            child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
-          ),
-        ),
-      );
-    },
-    child: Text(
-      title,
-      key: const Key('world-banner'),
-      textAlign: TextAlign.center,
-      style: switch (world) {
-        WorldId.home => const TextStyle(
-          color: Color(0xFFFFF6C8),
-          fontFamily: 'PressStart2P',
-          fontSize: 26,
-          height: 1.4,
-          shadows: [Shadow(color: Color(0xFF12301F), offset: Offset(4, 4))],
-        ),
-        WorldId.rails => const TextStyle(
-          color: Color(0xFFFFFFFF),
-          fontSize: 40,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          shadows: [Shadow(color: Color(0xFFFF4FA0), offset: Offset(4, 4))],
-        ),
-        // Bangers has no Cyrillic letters; Russian titles use the system font.
-        WorldId.comic => TextStyle(
-          color: const Color(0xFFFFFFFF),
-          fontFamily: RegExp('[А-Яа-яЁё]').hasMatch(title) ? null : 'Bangers',
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          fontSize: 46,
-          letterSpacing: 2,
-          shadows: const [
-            Shadow(color: Color(0xFF0A0614), offset: Offset(6, 6)),
-            Shadow(color: Color(0xFFFF2E9A), offset: Offset(-4, 1)),
-            Shadow(color: Color(0xFF22E6FF), offset: Offset(4, -2)),
-            Shadow(color: Color(0xCCB6FF2E), blurRadius: 16),
-          ],
-        ),
-      },
-    ),
-  );
 }

@@ -95,10 +95,6 @@ const pixelLandsIslands = IslandPalette(
   ],
 );
 
-/// How an island is dressed: grass and soil in Pixel Lands, a strip of
-/// track on bricks in Rail Rush, a neon rooftop in Comic Verse.
-enum IslandStyle { grass, track, rooftop }
-
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
   IslandPixels(this.image, {required this.originX, required this.surfaceY});
@@ -118,22 +114,15 @@ class IslandPixels {
 IslandPixels generateIsland({
   required int seed,
   required int width,
-  IslandStyle style = IslandStyle.grass,
   IslandPalette palette = pixelLandsIslands,
-}) => _IslandBuilder(
-  math.Random(seed),
-  math.max(16, width),
-  palette,
-  style,
-).build();
+}) => _IslandBuilder(math.Random(seed), math.max(16, width), palette).build();
 
 class _IslandBuilder {
-  _IslandBuilder(this.random, this.w, this.p, this.style);
+  _IslandBuilder(this.random, this.w, this.p);
 
   final math.Random random;
   final int w;
   final IslandPalette p;
-  final IslandStyle style;
 
   static const _top = 15;
   static const _side = 5;
@@ -163,28 +152,14 @@ class _IslandBuilder {
 
   IslandPixels build() {
     _shape();
-    switch (style) {
-      case IslandStyle.grass:
-        _paintSoil();
-        _paintCap();
-        _mossySide();
-        _moss();
-        _roots();
-        if (random.nextDouble() < 0.55) _rock();
-        _vines();
-        _grass();
-      case IslandStyle.track:
-        _paintBricks();
-        _paintTrack();
-        _graffiti();
-        _cables();
-        _coins();
-      case IslandStyle.rooftop:
-        _paintBuilding();
-        _paintRoof();
-        _drips();
-        _rooftopProps();
-    }
+    _paintSoil();
+    _paintCap();
+    _mossySide();
+    _moss();
+    _roots();
+    if (random.nextDouble() < 0.55) _rock();
+    _vines();
+    _grass();
     return IslandPixels(image, originX: x0 + w ~/ 2, surfaceY: y0);
   }
 
@@ -684,317 +659,5 @@ class _IslandBuilder {
       image.put(x + i, y - 3, i == 0 ? spot : cap);
     }
     image.put(x - 1, y - 2, spot);
-  }
-
-  // ── Rail Rush: a strip of track on a chunk of brick wall ─────────────────
-
-  static const _mortar = 0xFFF3D6C2;
-  static const _bricks = [
-    0xFFF08A6C,
-    0xFFE47A5E,
-    0xFFD46C52,
-    0xFFC25E48,
-    0xFFAD513F,
-    0xFF934437,
-    0xFF7A3A30,
-  ];
-  static const _brickOutline = 0xFF3A2026;
-
-  void _paintBricks() {
-    final distance = _distanceToAir(2);
-    final grain = _grain();
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        if (_kind(x, y) != 2) continue;
-        final edge = distance[y * image.width + x];
-        if (edge == 1) {
-          image.put(x, y, _brickOutline);
-          continue;
-        }
-        // Courses two pixels high, bricks four wide, every other row offset.
-        final row = (y - y0) ~/ 3;
-        final mortar = (y - y0) % 3 == 2 || (x + (row.isOdd ? 2 : 0)) % 5 == 0;
-        var tone = switch (edge) {
-          2 => 1.0,
-          3 => 1.6,
-          4 => 2.2,
-          5 => 2.8,
-          6 => 3.4,
-          _ => 4.2,
-        };
-        if (_airBelow(x, y) == 2) tone = 0.3;
-        tone += grain[y * image.width + x] * 0.9;
-        if (mortar) {
-          image.put(x, y, tone > 3.2 ? _bricks[2] : _mortar);
-        } else {
-          // Each brick keeps one tone, with an odd darker one here and there.
-          final brick = (x + (row.isOdd ? 2 : 0)) ~/ 5 * 31 + row * 17;
-          final odd = ((brick * 2654435761) >> 7) & 7;
-          if (odd == 0) tone += 1.2;
-          image.put(x, y, _bricks[tone.round().clamp(0, _bricks.length - 1)]);
-        }
-      }
-    }
-  }
-
-  void _paintTrack() {
-    const outline = 0xFF2B2E3A;
-    const railShine = 0xFFF2F6FC;
-    const rail = 0xFFA9B4C6;
-    const railDark = 0xFF6E7A8E;
-    const sleeper = 0xFF8A5A36;
-    const sleeperDark = 0xFF5E3C24;
-    const ballast = [0xFFC9C0B6, 0xFFAFA59B, 0xFF8F857C];
-    final sleeperPhase = random.nextInt(4);
-    for (var cx = 0; cx < w; cx++) {
-      final x = x0 + cx;
-      final top = y0 + capTop[cx];
-      final bottom = y0 + capBottom[cx];
-      for (var y = top; y < bottom; y++) {
-        final row = y - top;
-        final airAbove = _kind(x, y - 1) == 0;
-        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
-        final airBelow = _kind(x, y + 1) == 0;
-        int color;
-        if (airAbove || airSide || airBelow) {
-          color = outline;
-        } else if (row == 1) {
-          color = railShine;
-        } else if (row == 2) {
-          color = rail;
-        } else if (row == 3) {
-          color = railDark;
-        } else {
-          // Sleepers stand in the gravel under the rail.
-          final onSleeper = (cx + sleeperPhase) % 4 < 2;
-          if (onSleeper) {
-            color = row == 4 ? sleeper : sleeperDark;
-          } else {
-            color = ballast[(random.nextDouble() * 3).floor()];
-          }
-        }
-        image.put(x, y, color);
-      }
-    }
-  }
-
-  void _graffiti() {
-    if (random.nextDouble() < 0.35) return;
-    const colors = [0xFFFF4FA0, 0xFF39C6FF, 0xFFFFD21F, 0xFF7CFF5B];
-    final color = colors[random.nextInt(colors.length)];
-    final cx = _range(w ~/ 4, w - 1 - w ~/ 4);
-    final depth = bodyBottom[cx] - capBottom[cx];
-    if (depth < 7) return;
-    var x = x0 + cx - 5;
-    var y = y0 + capBottom[cx] + _range(2, depth - 4);
-    // A loopy tag, a few strokes long.
-    for (var i = 0; i < 12; i++) {
-      if (_kind(x, y) == 2) image.put(x, y, color);
-      if (_kind(x, y + 1) == 2 && i.isEven) image.put(x, y + 1, 0xFFFFFFFF);
-      x += 1;
-      y += (i % 4 < 2) ? -1 : 1;
-    }
-  }
-
-  void _cables() {
-    const cable = 0xFF2B2E3A;
-    const plug = 0xFFFFD21F;
-    final count = _range(1, 2 + w ~/ 30);
-    for (var i = 0; i < count; i++) {
-      final cx = _range(2, w - 3);
-      final length = _range(5, 9 + w ~/ 7);
-      var x = x0 + cx;
-      final y = y0 + bodyBottom[cx];
-      final lean = random.nextBool() ? 1 : -1;
-      for (var k = 0; k < length; k++) {
-        image.under(x, y + k, cable);
-        if (k > 2 && k % 5 == 0) x += lean;
-      }
-      image.under(x, y + length, plug);
-      image.under(x + lean, y + length, plug);
-    }
-  }
-
-  void _coins() {
-    const gold = 0xFFFFD21F;
-    const shine = 0xFFFFF4A8;
-    const edge = 0xFFB8860B;
-    var cx = _range(3, 8);
-    while (cx < w - 3) {
-      if (random.nextDouble() < 0.3) {
-        final x = x0 + cx;
-        final y = y0 - _range(4, 7);
-        for (final (dx, dy, c) in [
-          (0, -1, edge),
-          (-1, 0, edge),
-          (1, 0, edge),
-          (0, 1, edge),
-          (0, 0, gold),
-          (-1, -1, shine),
-        ]) {
-          image.put(x + dx, y + dy, c);
-        }
-        cx += _range(5, 8);
-      } else {
-        cx += _range(3, 6);
-      }
-    }
-  }
-
-  // ── Comic Verse: a neon rooftop broken off a night-time block ───────────
-
-  static const _inkLine = 0xFF0A0614;
-  static const _wall = [
-    0xFF4B3A8C,
-    0xFF3E2F78,
-    0xFF322664,
-    0xFF281E52,
-    0xFF1E1742,
-    0xFF171234,
-  ];
-
-  void _paintBuilding() {
-    final distance = _distanceToAir(2);
-    final lit = random.nextDouble() * 0.25 + 0.25;
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        if (_kind(x, y) != 2) continue;
-        final edge = distance[y * image.width + x];
-        if (edge == 1) {
-          image.put(x, y, _inkLine);
-          continue;
-        }
-        final below = _airBelow(x, y);
-        if (below == 2) {
-          // Neon underglow along the broken bottom edge.
-          image.put(x, y, 0xFFFF3EA5);
-          continue;
-        }
-        var tone = (edge / 2.2).clamp(0.0, 4.0);
-        // Halftone: the dots grow denser towards the bottom.
-        final depth = (y - y0) / math.max(1, thickness + bodyDepth);
-        if ((x + y).isEven && depth > 0.45 && hash(x, y) < depth) tone += 1.5;
-        var color = _wall[tone.round().clamp(0, _wall.length - 1)];
-        // Windows: two by two, in a loose grid.
-        final wx = (x - x0) % 5;
-        final wy = (y - y0 - thickness - 1) % 5;
-        if (wx >= 1 && wx <= 2 && wy >= 1 && wy <= 2 && edge > 2) {
-          final window = ((x - x0) ~/ 5) * 7 + (y - y0) ~/ 5 * 13;
-          final roll = hash(window, 3);
-          color = roll < lit
-              ? (roll < lit * 0.3 ? 0xFFFFD83A : 0xFF22E6FF)
-              : 0xFF120D29;
-        }
-        image.put(x, y, color);
-      }
-    }
-  }
-
-  double hash(int a, int b) {
-    var h = a * 374761393 + b * 668265263 + w * 2246822519;
-    h = (h ^ (h >> 13)) * 1274126177;
-    return ((h ^ (h >> 16)) & 0xFFFF) / 0xFFFF;
-  }
-
-  void _paintRoof() {
-    const neon = 0xFFFF3EA5;
-    const neonLight = 0xFFFFA8DA;
-    const roof = [0xFF6A4CB0, 0xFF55399A, 0xFF432C80];
-    for (var cx = 0; cx < w; cx++) {
-      final x = x0 + cx;
-      final top = y0 + capTop[cx];
-      final bottom = y0 + capBottom[cx];
-      for (var y = top; y < bottom; y++) {
-        final row = y - top;
-        final airAbove = _kind(x, y - 1) == 0;
-        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
-        final airBelow = _kind(x, y + 1) == 0;
-        int color;
-        if (airAbove || airSide || airBelow) {
-          color = _inkLine;
-        } else if (row == 1) {
-          color = random.nextDouble() < 0.15 ? neonLight : neon;
-        } else if (bottom - 1 - y == 0) {
-          color = _inkLine;
-        } else {
-          color = roof[math.min(roof.length - 1, (row - 2) ~/ 2)];
-        }
-        image.put(x, y, color);
-      }
-    }
-  }
-
-  void _drips() {
-    const paints = [0xFFFF3EA5, 0xFF22E6FF, 0xFFB6FF2E, 0xFFFFD83A];
-    final count = _range(2, 3 + w ~/ 18);
-    for (var i = 0; i < count; i++) {
-      final cx = _range(2, w - 3);
-      final color = paints[random.nextInt(paints.length)];
-      final x = x0 + cx;
-      final y = y0 + bodyBottom[cx] - 1;
-      final length = _range(2, 7 + w ~/ 10);
-      for (var k = 0; k < length; k++) {
-        image.put(x, y + k, color);
-      }
-      // A drop about to fall, outlined in ink.
-      image.put(x, y + length, color);
-      image.put(x + 1, y + length, color);
-      image.under(x, y + length + 1, _inkLine);
-      image.under(x + 1, y + length + 1, _inkLine);
-      image.under(x + 2, y + length, _inkLine);
-      image.under(x - 1, y + length, _inkLine);
-    }
-  }
-
-  void _rooftopProps() {
-    var cx = _range(2, 6);
-    while (cx < w - 3) {
-      final roll = random.nextDouble();
-      final x = x0 + cx;
-      final y = y0 - 1;
-      if (roll < 0.16) {
-        // An antenna with a blinking red tip.
-        final height = _range(4, 9);
-        for (var k = 0; k < height; k++) {
-          image.under(x, y - k, _inkLine);
-        }
-        image.put(x, y - height, 0xFFFF2D55);
-        image.under(x - 1, y - height + 2, _inkLine);
-        image.under(x + 1, y - height + 2, _inkLine);
-        cx += _range(4, 8);
-      } else if (roll < 0.24 && cx < w - 9) {
-        // A water tank on legs.
-        for (var k = 0; k < 3; k++) {
-          image.under(x + 1, y - k, _inkLine);
-          image.under(x + 5, y - k, _inkLine);
-        }
-        for (var j = 3; j < 9; j++) {
-          for (var i = 0; i < 7; i++) {
-            final border = i == 0 || i == 6 || j == 3 || j == 8;
-            image.put(
-              x + i,
-              y - j,
-              border ? _inkLine : (i < 3 ? 0xFF8C6BD6 : 0xFF6A4CB0),
-            );
-          }
-        }
-        cx += _range(10, 14);
-      } else if (roll < 0.3 && cx < w - 10) {
-        // A small neon sign.
-        for (var i = 0; i < 8; i++) {
-          image.put(x + i, y - 5, 0xFF22E6FF);
-          image.put(x + i, y - 2, 0xFF22E6FF);
-        }
-        image.put(x, y - 4, 0xFF22E6FF);
-        image.put(x, y - 3, 0xFF22E6FF);
-        image.put(x + 7, y - 4, 0xFF22E6FF);
-        image.put(x + 7, y - 3, 0xFF22E6FF);
-        image.under(x + 2, y - 1, _inkLine);
-        image.under(x + 5, y - 1, _inkLine);
-        cx += _range(11, 15);
-      } else {
-        cx += _range(2, 5);
-      }
-    }
   }
 }

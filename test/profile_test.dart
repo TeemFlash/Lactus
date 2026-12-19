@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
@@ -255,14 +256,23 @@ void main() {
     },
   );
 
-  test('catalog ids are unique and the classic ball preserves its texture', () {
-    expect(ballStyles.length, 9);
+  test('catalog ids are unique and every ball has its pixel sprites', () {
+    expect(ballStyles.length, 10);
     expect(
       ballStyles.map((style) => style.id).toSet().length,
       ballStyles.length,
     );
     expect(ballStyles.first.id, 'classic');
-    expect(ballStyles.first.asset, 'assets/images/basketball.png');
+    expect(ballStyles.first.sheet, 'assets/images/pixel_balls/classic.png');
+    for (final style in ballStyles) {
+      expect(File(style.sheet).existsSync(), isTrue, reason: style.sheet);
+      expect(File(style.asset).existsSync(), isTrue, reason: style.asset);
+      expect(File(style.wings).existsSync(), style.winged, reason: style.id);
+    }
+    // The new winged ball is the only one with wings.
+    expect(ballStyles.where((style) => style.winged).map((style) => style.id), [
+      'golden',
+    ]);
     expect(
       backgroundStyles.map((style) => style.id).toSet().length,
       backgroundStyles.length,
