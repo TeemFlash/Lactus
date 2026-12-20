@@ -79,6 +79,21 @@ void main() {
     expect(horizon.at(135, top(135)), lunarSurface.first, reason: 'lit rim');
   });
 
+  test('the sun lights the Moon from the side: lit walls, long shadows', () {
+    final horizon = lunarHorizon(width: 270, height: 90, seed: 5);
+    final painted = horizon.pixels.where((c) => c != 0).toList();
+    final lit = painted
+        .where((c) => c == lunarSurface[0] || c == lunarSurface[1])
+        .length;
+    final shadows = painted.where((c) => !lunarSurface.contains(c)).length;
+    expect(lit, greaterThan(painted.length * 0.03));
+    expect(shadows, greaterThan(painted.length * 0.02));
+    // Every tone of the dust shows somewhere.
+    for (final tone in lunarSurface) {
+      expect(painted, contains(tone));
+    }
+  });
+
   test('ground starts on its surface line with a lit rim', () {
     final tops = [for (var x = 0; x < 60; x++) 10 + x ~/ 6];
     for (final craters in [false, true]) {

@@ -640,15 +640,8 @@ class FireSky extends WorldSky {
   @override
   void build(int width, int height) {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 14);
-    ashClouds(sky, count: 7, seed: 13);
-    ashClouds(
-      sky,
-      count: 4,
-      seed: 29,
-      dark: 0xFF3A1A18,
-      lit: 0xFF7A3018,
-      reach: 0.5,
-    );
+    emberClouds(sky, count: 6, seed: 13, from: 0.06, to: 0.4);
+    emberClouds(sky, count: 6, seed: 29, from: 0.35, to: 0.72);
     _sky = keep(sky);
     _volcanoHeight = math.max(24, (height * 0.3).round());
     _volcano = keep(
