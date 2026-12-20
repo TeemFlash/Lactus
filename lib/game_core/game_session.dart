@@ -105,6 +105,10 @@ class GameSession {
   /// A portal check waits for an ice slide to end.
   bool _portalCheckPending = false;
 
+  /// The lava surface in the Ember Lands, and when the ball got there.
+  double? _lavaTop;
+  double _lavaSince = 0;
+
   final Ball ball = Ball(position: const Vec2.zero());
   final scoring = ShotScore();
   final islands = <Island>[];
@@ -160,6 +164,16 @@ class GameSession {
   /// Sideways speed of an ice slide; zero when the ball holds still.
   double get slideSpeed => _slideSpeed;
   bool get sliding => _slideSpeed != 0;
+
+  /// Height of the rising lava in the Ember Lands; null in other worlds.
+  double? get lavaTop => _lavaTop;
+
+  /// How fast the lava rises now: a little faster every second there.
+  double get lavaSpeed => math.min(
+    GameConfig.lavaSpeedMax,
+    GameConfig.lavaSpeed +
+        GameConfig.lavaAccel * (_simulationTime - _lavaSince),
+  );
 
   /// The portal the ball is travelling through, while [state] is warping.
   Portal? get warpPortal => _warpPortal;
@@ -283,6 +297,7 @@ class GameSession {
       _accumulator = math.max(0, _accumulator - GameConfig.fixedDt);
       _simulationTime += GameConfig.fixedDt;
       _moveCamera();
+      if (_lavaTop != null) _riseLava();
       if (_state == GameState.flying) {
         _fly();
       } else if (_state == GameState.warping) {
@@ -476,6 +491,25 @@ class GameSession {
     }
   }
 
+  /// One tick of the Ember Lands' lava: it creeps up, never lags far below
+  /// the screen, and ends the round when it reaches the ball. It waits while
+  /// the ball rides a portal.
+  void _riseLava() {
+    if (_state == GameState.warping || _state == GameState.gameOver) return;
+    final lava = math.max(
+      _lavaTop! + lavaSpeed * GameConfig.fixedDt,
+      cameraBottom - GameConfig.lavaLag,
+    );
+    _lavaTop = lava;
+    if (ball.position.y - GameConfig.ballRadius > lava) return;
+    _aimStart = null;
+    _drag = const Vec2.zero();
+    _dragLength = 0;
+    _slideSpeed = 0;
+    _portalCheckPending = false;
+    _state = GameState.gameOver;
+  }
+
   void _moveCamera() {
     final t = ((_simulationTime - _cameraStart) / GameConfig.cameraTime).clamp(
       0.0,
@@ -598,6 +632,7 @@ class GameSession {
     worldVisits = 0;
     _slideSpeed = 0;
     _portalCheckPending = false;
+    _lavaTop = null;
     portals.reset();
     _startRound();
   }
@@ -709,6 +744,8 @@ class GameSession {
       _warpSwitched = true;
       _world = portal.destination;
       worldVisits += 1;
+      _lavaTop = _world.risingLava ? cameraBottom - GameConfig.lavaLag : null;
+      _lavaSince = _simulationTime;
       portals.arrived(score);
       ball.position = _launchOrigin;
       ball.velocity = const Vec2.zero();

@@ -405,6 +405,94 @@ void main() {
     }
   });
 
+  test('lava rises only in the Ember Lands, from just below the screen', () {
+    land();
+    expect(game.lavaTop, isNull, reason: 'none at home');
+    rideTo(WorldId.ice);
+    expect(game.lavaTop, isNull, reason: 'none on Ice Peak');
+    rideTo(WorldId.moon);
+    expect(game.lavaTop, isNull, reason: 'none on the Moon');
+    game.openPortal(destination: WorldId.fire);
+    flyIntoPortal();
+    game.update(GameConfig.warpTime * GameConfig.warpSwitch + 0.02);
+    expect(game.state, GameState.warping);
+    expect(game.world, WorldId.fire);
+    final start = game.lavaTop!;
+    expect(start, closeTo(game.cameraBottom - GameConfig.lavaLag, 1e-9));
+    // It waits while the portal closes behind the ball.
+    game.update(GameConfig.warpTime * 0.2);
+    expect(game.state, GameState.warping);
+    expect(game.lavaTop, start);
+    game.update(GameConfig.warpTime);
+    expect(game.state, GameState.idle);
+    final before = game.lavaTop!;
+    game.update(1);
+    final rise = game.lavaTop! - before;
+    expect(
+      rise,
+      inInclusiveRange(GameConfig.lavaSpeed, GameConfig.lavaSpeed + 0.05),
+    );
+    expect(game.lavaSpeed, lessThanOrEqualTo(GameConfig.lavaSpeedMax));
+  });
+
+  test('lava that reaches a ball standing still ends the round', () {
+    land();
+    rideTo(WorldId.fire);
+    final bottom = game.ball.position.y - GameConfig.ballRadius;
+    game.beginAim(const Vec2.zero());
+    expect(game.state, GameState.aiming);
+    var waited = 0.0;
+    while (game.state != GameState.gameOver) {
+      game.update(0.05);
+      waited += 0.05;
+      expect(waited, lessThan(30));
+    }
+    expect(game.lavaTop!, greaterThanOrEqualTo(bottom));
+    expect(game.lavaTop!, lessThan(bottom + 0.05));
+    // Once the round is over the lava stops where it is.
+    final lava = game.lavaTop;
+    game.update(1);
+    expect(game.lavaTop, lava);
+  });
+
+  test('lava keeps up with the climb and every landing scores triple', () {
+    land();
+    rideTo(WorldId.fire);
+    for (var hop = 0; hop < 6; hop++) {
+      final before = game.score;
+      final streak = game.scoring.perfectStreak;
+      land();
+      final award = game.lastAward!;
+      expect(award.multiplier, 3);
+      final single = ShotScore()..perfectStreak = streak;
+      final plain = single
+          .land(perfect: award.perfect, wallBounces: award.bounce ? 1 : 0)
+          .points;
+      expect(award.points, plain * 3);
+      expect(game.score, before + award.points);
+      // Never further than its lag below the screen, never up to the ball.
+      final lava = game.lavaTop!;
+      expect(
+        lava,
+        greaterThanOrEqualTo(game.cameraBottom - GameConfig.lavaLag - 1e-9),
+      );
+      expect(lava, lessThan(game.standing!.top), reason: 'hop $hop');
+    }
+  });
+
+  test('leaving the Ember Lands or starting again drains the lava', () {
+    land();
+    rideTo(WorldId.fire);
+    expect(game.lavaTop, isNotNull);
+    rideTo(WorldId.home);
+    expect(game.lavaTop, isNull);
+    rideTo(WorldId.fire);
+    expect(game.lavaTop, isNotNull);
+    game.reset();
+    expect(game.lavaTop, isNull);
+    expect(game.world, WorldId.home);
+  });
+
   test('an unused portal closes after the next landing', () {
     game.portalsEnabled = true;
     land();
@@ -482,8 +570,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 33));
     }
     expect(tester.takeException(), isNull);
+    await ride(WorldId.fire, 'Залети в портал: он ведёт в Огненные земли');
+    expect(find.text('ОГНЕННЫЕ ЗЕМЛИ'), findsOneWidget);
+    expect(find.text('Очки ×3 · снизу поднимается лава'), findsOneWidget);
+    expect(find.text('ОГНЕННЫЕ ЗЕМЛИ  ×3'), findsOneWidget);
+    expect(core.lavaTop, isNotNull);
+    // Wait until the lava shows on screen: the hint warns about it.
+    for (var frame = 0; frame < 120 && !game.lavaWarning; frame++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    expect(game.lavaWarning, isTrue);
+    expect(find.text('Лава поднимается, прыгай выше!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await ride(WorldId.home, 'Портал с домиком ведёт домой');
     expect(find.text('СНОВА ДОМА!'), findsOneWidget);
     expect(find.byKey(const Key('world-badge')), findsNothing);
+    expect(core.lavaTop, isNull);
   });
 }

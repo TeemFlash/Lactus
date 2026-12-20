@@ -11,8 +11,8 @@ this writes assets/images/portals/<world>.png, a sheet of CELL x CELL frames:
   overshoot, played once when it appears.
 
 and assets/images/portals/<world>_mark.png, the sign that bobs above the
-portal to say where it leads: a house for home, a snowflake for Ice Peak and
-a crescent for the Moon.
+portal to say where it leads: a house for home, a snowflake for Ice Peak, a
+crescent for the Moon and a flame for the Ember Lands.
 
 Everything comes from this script: no outside art. Run from the repository
 root:  python3 tool/pixel_portal.py
@@ -58,6 +58,18 @@ PALETTES = {
         (150, 226, 250),
         (212, 246, 255),
         (255, 255, 255),
+    ],
+    # Embers and flame: the way to the Ember Lands.
+    'fire': [
+        (26, 6, 4),
+        (60, 12, 8),
+        (110, 22, 10),
+        (166, 40, 14),
+        (214, 72, 20),
+        (240, 118, 34),
+        (255, 168, 52),
+        (255, 222, 120),
+        (255, 255, 230),
     ],
     # The grass of Pixel Lands with a golden rim: the way home.
     'home': [
@@ -192,6 +204,17 @@ MARKS = {
         '.w..w..w.',
         '....w....',
     ],
+    'fire': [
+        '....w....',
+        '...ww....',
+        '...wpw...',
+        '..wppw.w.',
+        '.wwpapwww',
+        '.wpaaapw.',
+        '.wpaaapw.',
+        '..wpapw..',
+        '...www...',
+    ],
     'moon': [
         '...www...',
         '..wwp....',
@@ -213,6 +236,9 @@ def mark(name: str, palette: list) -> Image.Image:
         tones = {'w': (255, 255, 255), 'a': palette[6], 'p': palette[3]}
     else:
         tones = {'w': palette[8], 'p': palette[6], 'a': palette[7]}
+    if name == 'fire':
+        # A flame: pale gold outside, a hot white heart.
+        tones = {'w': palette[6], 'p': palette[7], 'a': palette[8]}
     h, w = len(rows), len(rows[0])
     image = Image.new('RGBA', (w + 2, h + 2))
     filled = {(x + 1, y + 1) for y, row in enumerate(rows)

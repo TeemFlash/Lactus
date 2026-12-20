@@ -12,13 +12,18 @@ enum WorldId {
 
   /// The Moon: low gravity gives slow, floaty arcs that reach a little
   /// further for the same drag.
-  moon(scoreMultiplier: 2, gravityScale: 0.4, reachScale: 1.15);
+  moon(scoreMultiplier: 2, gravityScale: 0.4, reachScale: 1.15),
+
+  /// The Ember Lands: lava rises from below and catches a ball that waits
+  /// too long, so the climb has to keep going.
+  fire(scoreMultiplier: 3, risingLava: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
     this.gravityScale = 1,
     this.reachScale = 1,
     this.slides = false,
+    this.risingLava = false,
   });
 
   /// Landings away from home are worth more.
@@ -32,6 +37,9 @@ enum WorldId {
 
   /// Whether a landing ball slides on.
   final bool slides;
+
+  /// Whether lava rises from the bottom of the screen.
+  final bool risingLava;
 
   bool get isHome => this == WorldId.home;
 

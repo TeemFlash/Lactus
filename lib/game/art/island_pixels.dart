@@ -149,8 +149,36 @@ const moonIslands = IslandPalette(
   flowers: [(0xFF7DF0FF, 0xFFE9FFFF), (0xFFC59BFF, 0xFFF3E9FF)],
 );
 
+/// Cooled lava over dark basalt lit orange from below, with glowing seams
+/// and lava dripping off the underside.
+const fireIslands = IslandPalette(
+  grassOutline: 0xFF140A0C,
+  grass: [
+    0xFFB0948A,
+    0xFF8A7470,
+    0xFF6A5A58,
+    0xFF564848,
+    0xFF433838,
+    0xFF332A2C,
+  ],
+  soil: [
+    0xFFB65A36,
+    0xFF7E4436,
+    0xFF5E3A36,
+    0xFF4A3032,
+    0xFF3C282C,
+    0xFF2F2026,
+    0xFF241A20,
+  ],
+  soilOutline: 0xFF120A0E,
+  rock: [0xFF8C80A0, 0xFF5C5270, 0xFF403852, 0xFF2C263A],
+  rockOutline: 0xFF120E18,
+  root: [0xFFFFE27A, 0xFFFFA02E, 0xFFE0521C],
+  flowers: [(0xFFFFC04A, 0xFFFFF2B0), (0xFFFF6A3A, 0xFFFFD0A0)],
+);
+
 /// The look of an island in each world.
-enum IslandStyle { pixelLands, ice, moon }
+enum IslandStyle { pixelLands, ice, moon, fire }
 
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
@@ -179,6 +207,7 @@ IslandPixels generateIsland({
   IslandStyle.pixelLands => pixelLandsIslands,
   IslandStyle.ice => iceIslands,
   IslandStyle.moon => moonIslands,
+  IslandStyle.fire => fireIslands,
 }, style).build();
 
 class _IslandBuilder {
@@ -240,6 +269,13 @@ class _IslandBuilder {
         _pebbles();
         if (random.nextDouble() < 0.6) _rock();
         _moonTop();
+      case IslandStyle.fire:
+        _paintSoil();
+        _lavaVeins();
+        _paintCrust();
+        _lavaDrips();
+        if (random.nextDouble() < 0.45) _rock();
+        _fireTop();
     }
     return IslandPixels(image, originX: x0 + w ~/ 2, surfaceY: y0);
   }
@@ -1047,5 +1083,163 @@ class _IslandBuilder {
         cx += _range(1, 3);
       }
     }
+  }
+
+  // ── Ember Lands ─────────────────────────────────────────────────────────
+
+  /// A crust of cooled lava: a crisp outline, a warm lit rim and dark crust
+  /// split by glowing seams.
+  void _paintCrust() {
+    final g = p.grass;
+    for (var cx = 0; cx < w; cx++) {
+      final x = x0 + cx;
+      final top = y0 + capTop[cx];
+      final bottom = y0 + capBottom[cx];
+      for (var y = top; y < bottom; y++) {
+        final row = y - top;
+        final fromBottom = bottom - 1 - y;
+        final air =
+            _kind(x, y - 1) == 0 ||
+            _kind(x - 1, y) == 0 ||
+            _kind(x + 1, y) == 0 ||
+            _kind(x, y + 1) == 0;
+        int color;
+        if (air) {
+          color = p.grassOutline;
+        } else if (row == 1) {
+          color = random.nextDouble() < 0.3 ? g[0] : g[1];
+        } else if (fromBottom <= 1) {
+          color = fromBottom == 0 ? g[5] : g[4];
+        } else {
+          final r = random.nextDouble();
+          color = r < 0.15 ? g[1] : (r < 0.55 ? g[3] : g[2]);
+        }
+        image.put(x, y, color);
+      }
+    }
+    // Seams of lava still glowing through the crust.
+    final seams = _range(1, 2 + w ~/ 16);
+    for (var i = 0; i < seams; i++) {
+      var cx = _range(2, w - 3);
+      var y = y0 + capTop[cx] + 2;
+      final step = random.nextBool() ? 1 : -1;
+      final length = _range(4, 9);
+      for (var k = 0; k < length; k++) {
+        final x = x0 + cx;
+        if (cx < 1 || cx > w - 2) break;
+        final here = image.at(x, y);
+        if (_kind(x, y) != 1 || here == p.grassOutline) break;
+        final end = k == 0 || k == length - 1;
+        image.put(x, y, end ? p.root[2] : (k.isEven ? p.root[0] : p.root[1]));
+        cx += step;
+        if (random.nextDouble() < 0.35) y += 1;
+        if (y >= y0 + capBottom[cx.clamp(0, w - 1)] - 1) y -= 1;
+      }
+    }
+  }
+
+  /// Veins of lava wander down through the basalt.
+  void _lavaVeins() {
+    final count = _range(1, 2 + w ~/ 18);
+    for (var i = 0; i < count; i++) {
+      var x = x0 + _range(3, w - 4);
+      var y = y0 + capBottom[x - x0] + 1;
+      final length = _range(4, 10);
+      for (var k = 0; k < length; k++) {
+        if (_kind(x, y) != 2 || image.at(x, y) == p.soilOutline) break;
+        image.put(x, y, k.isEven ? p.root[1] : p.root[0]);
+        if (_kind(x + 1, y) == 2 && image.at(x + 1, y) != p.soilOutline) {
+          image.put(x + 1, y, p.root[2]);
+        }
+        y += 1;
+        if (random.nextDouble() < 0.45) x += random.nextBool() ? 1 : -1;
+      }
+    }
+  }
+
+  /// Lava drips off the underside, hot at the tip, some as falling drops.
+  void _lavaDrips() {
+    final count = _range(2, 3 + w ~/ 14);
+    final used = <int>{};
+    for (var i = 0; i < count; i++) {
+      final cx = _range(2, w - 3);
+      if (bodyBottom[cx] < 0 || used.any((u) => (u - cx).abs() < 3)) continue;
+      used.add(cx);
+      final x = x0 + cx;
+      final y = y0 + bodyBottom[cx];
+      final length = _range(2, 5);
+      for (var k = 0; k < length; k++) {
+        final tip = k == length - 1;
+        image.under(
+          x,
+          y + k,
+          tip ? p.root[0] : (k == 0 ? p.root[2] : p.root[1]),
+        );
+      }
+      if (random.nextBool()) {
+        image.under(x, y + length + _range(1, 2), p.root[0]);
+      }
+    }
+  }
+
+  /// Small flames, obsidian shards, charred trees and embers on top.
+  void _fireTop() {
+    var cx = _range(1, 5);
+    while (cx < w - 1) {
+      if (capTop[cx] != 0) {
+        cx++;
+        continue;
+      }
+      final x = x0 + cx;
+      final roll = random.nextDouble();
+      if (roll < 0.1 && cx > 2 && cx < w - 3) {
+        _flame(x, y0 - 1, _range(3, 5));
+        cx += _range(4, 7);
+      } else if (roll < 0.17 && cx > 3 && cx < w - 4) {
+        _charredTree(x, y0 - 1, _range(5, 8));
+        cx += _range(6, 9);
+      } else if (roll < 0.26) {
+        // An obsidian shard with a glint.
+        final height = _range(2, 4);
+        for (var k = 0; k < height; k++) {
+          image.under(x, y0 - 1 - k, k == height - 1 ? p.rock[0] : p.rock[2]);
+        }
+        image.under(x + 1, y0 - 1, p.rock[3]);
+        cx += _range(3, 5);
+      } else if (roll < 0.34) {
+        image.under(x, y0 - _range(2, 5), p.root[random.nextInt(2)]);
+        cx += _range(2, 4);
+      } else {
+        cx += _range(1, 3);
+      }
+    }
+  }
+
+  void _flame(int x, int y, int height) {
+    final c = p.root;
+    for (var k = 0; k < height; k++) {
+      final up = y - k;
+      final tip = k == height - 1;
+      image.under(x, up, tip ? c[0] : (k == 0 ? c[2] : c[1]));
+      if (!tip && k < height - 2) {
+        image.under(x - 1, up, k == 0 ? c[2] : c[1]);
+        image.under(x + 1, up, c[2]);
+      }
+    }
+    image.under(x + 1, y - height + 1, c[0]);
+  }
+
+  void _charredTree(int x, int y, int height) {
+    const bark = 0xFF1A1014;
+    const lit = 0xFF4A3638;
+    for (var k = 0; k < height; k++) {
+      image.under(x, y - k, k.isEven ? bark : lit);
+    }
+    final fork = y - height + 2;
+    image.under(x - 1, fork, bark);
+    image.under(x - 2, fork - 1, bark);
+    image.under(x + 1, fork - 1, lit);
+    image.under(x + 2, fork - 2, bark);
+    image.under(x + 1, y - height + 1, bark);
   }
 }

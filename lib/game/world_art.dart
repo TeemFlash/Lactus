@@ -160,7 +160,8 @@ void _paintSky(
 // and the screen is fully covered at GameConfig.warpSwitch, when the world
 // changes out of sight. Each world has its own way in: home builds up out of
 // blocks of sky, grass and soil, Ice Peak frosts over from the edges like a
-// window, and the Moon closes in an iris of stars rushing past.
+// window, the Moon closes in an iris of stars rushing past, and the Ember
+// Lands burn up from the bottom in tongues of flame.
 
 void paintWarpTransition(
   Canvas canvas,
@@ -185,6 +186,8 @@ void paintWarpTransition(
         k: k,
         focus: focus ?? Offset(size.width / 2, size.height * 0.45),
       );
+    case WorldId.fire:
+      _flames(canvas, size, closing: closing, k: k, t: t);
   }
 }
 
@@ -329,6 +332,53 @@ void _starIris(
         alpha: 1 - j / (length + 1),
       );
       canvas.drawRect(Rect.fromLTWH(x, y, dot + 0.3, dot + 0.3), paint);
+    }
+  }
+}
+
+/// Tongues of flame leap up from the bottom until they fill the screen, then
+/// sink away again; their tips flicker as they go.
+void _flames(
+  Canvas canvas,
+  Size size, {
+  required bool closing,
+  required double k,
+  required double t,
+}) {
+  final paint = Paint()..isAntiAlias = false;
+  const columns = 30;
+  final cell = size.width / columns;
+  final rows = (size.height / cell).ceil();
+  const tones = [
+    Color(0xFFFFF0A0),
+    Color(0xFFFFC24A),
+    Color(0xFFFF8A24),
+    Color(0xFFE0521C),
+    Color(0xFFA8301A),
+    Color(0xFF3A0A08),
+  ];
+  final flicker = (t * 24).floor();
+  final cover = closing ? k : 1 - k;
+  for (var x = 0; x < columns; x++) {
+    final tongue =
+        hash01(x, flicker, 71) * 0.1 + 0.08 * math.sin(x * 1.3 + t * 18);
+    final reach = cover * 1.25 - 0.1 + tongue;
+    final top = rows - (reach * rows).round();
+    for (var y = math.max(0, top); y < rows; y++) {
+      final depth = y - top;
+      paint.color =
+          tones[switch (depth) {
+            0 => 0,
+            1 => 1,
+            < 4 => 2,
+            < 7 => 3,
+            < 11 => 4,
+            _ => 5,
+          }];
+      canvas.drawRect(
+        Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
+        paint,
+      );
     }
   }
 }

@@ -16,19 +16,22 @@ Each round draws a seed (`roundSeed`) unless `seed` pins one, so a fixed seed re
 
 ## Portals and worlds
 
-In classic rounds (`portalsEnabled`), `PortalDirector` draws a random score threshold per portal. When it is due after a landing, a portal opens in the air beside the next island, away from the path of a plain hop, and closes at the next landing. Each portal has a `destination`: from home Ice Peak or the Moon, picked at random; away from home the way back (`leadsHome`) with a chance of `homePortalChance` (30%) that grows by `homePortalChanceStep` for every portal opened in that world, up to `homePortalChanceMax`, and otherwise the other far world. A portal never leads to the world the ball is in.
+In classic rounds (`portalsEnabled`), `PortalDirector` draws a random score threshold per portal. When it is due after a landing, a portal opens in the air beside the next island, away from the path of a plain hop, and closes at the next landing. Each portal has a `destination`: from home Ice Peak, the Moon or the Ember Lands, picked at random; away from home the way back (`leadsHome`) with a chance of `homePortalChance` (30%) that grows by `homePortalChanceStep` for every portal opened in that world, up to `homePortalChanceMax`, and otherwise another far world. A portal never leads to the world the ball is in.
 
 Flying into a portal switches the state to warping: the ball is pulled in, and at `warpSwitch`, while the screen is covered, `world` becomes the destination, `worldVisits` counts up and the ball is put back on the island it jumped from. The score and the streak carry on. `reset()` starts every round at home.
 
-| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` |
-| --- | --- | --- | --- | --- |
-| `home` | 1 | 1 | 1 | no |
-| `ice` | 2 | 1 | 1 | yes |
-| `moon` | 2 | 0.4 | 1.15 | no |
+| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` | `risingLava` |
+| --- | --- | --- | --- | --- | --- |
+| `home` | 1 | 1 | 1 | no | no |
+| `ice` | 2 | 1 | 1 | yes | no |
+| `moon` | 2 | 0.4 | 1.15 | no | no |
+| `fire` | 3 | 1 | 1 | no | yes |
 
 `gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
 
 On ice (`slides`) a landing ball keeps `iceKeep` of its sideways speed in `slideSpeed` and slides while idle or aiming, slowed by `iceFriction` and bounced by the side walls. The aim follows it: the throw starts wherever the ball has got to. A ball that slides past the edge of its island drops off it and flies (any aim is cancelled). A portal that is due waits until the slide stops, since the next hop starts from there.
+
+In the Ember Lands (`risingLava`) `lavaTop` starts `lavaLag` below `cameraBottom` when the world changes and rises every tick at `lavaSpeed`, which grows by `lavaAccel` per second spent there up to `lavaSpeedMax`. It is never more than `lavaLag` below the camera, so climbing fast does not leave it behind. It waits while the ball is warping, and when it reaches the bottom of the ball (standing, aiming or flying) the round is over. Leaving the world or `reset()` sets it back to null.
 
 ## Time
 

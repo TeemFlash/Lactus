@@ -299,3 +299,183 @@ PixelImage groundFill({
   }
   return image;
 }
+
+/// Basalt under a glowing rim: the start hill in the Ember Lands. The rim
+/// colour also marks embers caught in the rock.
+const fireGround = [
+  0xFFFF9A3A,
+  0xFF6A4A44,
+  0xFF4E3634,
+  0xFF3E2A2C,
+  0xFF322226,
+  0xFF261A20,
+];
+
+/// Smoke and ash hanging in the sky: dark, ragged clouds whose undersides
+/// are lit by the lava below.
+void ashClouds(
+  PixelImage image, {
+  required int count,
+  required int seed,
+  int dark = 0xFF2A1416,
+  int lit = 0xFF5A2418,
+  double reach = 0.75,
+}) {
+  final random = math.Random(seed);
+  for (var i = 0; i < count; i++) {
+    final cx = random.nextDouble() * image.width;
+    final cy = (0.05 + random.nextDouble() * reach) * image.height;
+    final rx = 30 + random.nextDouble() * 60;
+    final ry = 5 + random.nextDouble() * 9;
+    for (var y = (cy - ry - 3).floor(); y <= (cy + ry + 3).ceil(); y++) {
+      for (var x = (cx - rx - 6).floor(); x <= (cx + rx + 6).ceil(); x++) {
+        final px = x % image.width;
+        if (y < 0 || y >= image.height) continue;
+        final u = (x - cx) / rx;
+        final v = (y - cy) / ry;
+        // A lumpy top edge and a flatter bottom.
+        final lump =
+            hash01(x ~/ 5, i, seed) * 0.35 + hash01(x ~/ 11, i, 9) * 0.3;
+        final d = u * u + (v < 0 ? v * v * (1 - lump) : v * v * 1.4);
+        if (d > 1) continue;
+        final fade = 1 - d;
+        if (bayer(px, y) > fade * 2.2) continue;
+        final underside = v > 0.45 && d > 0.35;
+        image.put(px, y, underside ? lit : dark);
+      }
+    }
+  }
+}
+
+/// A great volcano on the horizon with smaller peaks around it: dark rock
+/// lit from the upper left, a glowing crater and lava running down its
+/// flanks. [crater] receives where the crater is, in image pixels.
+PixelImage volcanoRange({
+  required int width,
+  required int height,
+  required int seed,
+  void Function(int x, int y)? crater,
+}) {
+  const rockRidge = 0xFF4E3032;
+  const rockLit = 0xFF3E2428;
+  const rockMid = 0xFF331D22;
+  const rockShade = 0xFF28171C;
+  const rockDeep = 0xFF1F1116;
+  const farLit = 0xFF2E1A20;
+  const farShade = 0xFF221318;
+  const heat = 0xFF5A2218;
+  const lava = [0xFFFFE27A, 0xFFFFA02E, 0xFFE0521C, 0xFF9A2E16];
+  final image = PixelImage(width, height);
+  final random = math.Random(seed);
+  // Small far peaks first, then the volcano in front of them.
+  final peaks = <({double x, double top, double left, double right})>[];
+  var x = -random.nextDouble() * 20;
+  while (x < width + 30) {
+    peaks.add((
+      x: x,
+      top: height * (0.25 + random.nextDouble() * 0.25),
+      left: 0.7 + random.nextDouble() * 0.6,
+      right: 0.7 + random.nextDouble() * 0.6,
+    ));
+    x += 18 + random.nextDouble() * 30;
+  }
+  for (var cx = 0; cx < width; cx++) {
+    var best = 0.0;
+    var lit = true;
+    for (final peak in peaks) {
+      final d = cx - peak.x;
+      final y = d < 0 ? peak.top + d * peak.left : peak.top - d * peak.right;
+      if (y > best) {
+        best = y;
+        lit = d < 0;
+      }
+    }
+    final ridge = (best + (hash01(cx ~/ 2, seed, 5) - 0.5) * 2).round();
+    for (var up = 0; up < ridge && up < height; up++) {
+      image.put(cx, height - 1 - up, lit ? farLit : farShade);
+    }
+  }
+  // The volcano: a wide cone with a flat, broken top. Gullies fan out from
+  // the summit, with ridges caught by the light on the left flank.
+  final peakX = width * (0.3 + random.nextDouble() * 0.15);
+  final summit = height * 0.92;
+  final mouth = width * 0.045;
+  final slope = summit / (width * 0.38);
+  final apex = height - summit - mouth * 1.5;
+  final tops = List<int>.filled(width, 0);
+  for (var cx = 0; cx < width; cx++) {
+    final d = (cx - peakX).abs();
+    final rise = d < mouth
+        ? summit - (mouth - d) * 0.5
+        : summit - (d - mouth) * slope;
+    final top = (rise + (hash01(cx ~/ 3, seed, 6) - 0.5) * 2.5).round();
+    tops[cx] = top;
+    final left = cx < peakX;
+    for (var up = 0; up < top && up < height; up++) {
+      final y = height - 1 - up;
+      final spoke = (cx - peakX) / (y - apex);
+      final band = spoke * 8 + (hash01(cx ~/ 2, y ~/ 3, seed + 1) - 0.5) * 0.4;
+      final within = band - band.floor();
+      final gully = hash01(band.floor(), seed, 7) < 0.45;
+      final int color;
+      if (left) {
+        color = within < 0.2 ? rockRidge : (gully ? rockMid : rockLit);
+      } else {
+        color = within > 0.82 || gully ? rockDeep : rockShade;
+      }
+      image.put(cx, y, color);
+    }
+  }
+  final craterX = peakX.round();
+  final craterY = height - 1 - tops[craterX];
+  crater?.call(craterX, craterY);
+  // The crater glows.
+  for (var dx = -mouth.round(); dx <= mouth.round(); dx++) {
+    final cx = craterX + dx;
+    if (cx < 0 || cx >= width) continue;
+    final y = height - tops[cx];
+    image.put(cx, y, dx.abs() < mouth * 0.5 ? lava[0] : lava[1]);
+    image.put(cx, y + 1, lava[2]);
+  }
+  // Lava spills over the rim and runs down the gullies: wide and bright at
+  // the top, thinner and cooler further down, warming the rock beside it.
+  bool rock(int px, int py) {
+    if (px < 0 || px >= width || py < 0 || py >= height) return false;
+    final color = image.at(px, py);
+    return color != 0 && !lava.contains(color);
+  }
+
+  void flow(int px, int py, int span, int tone) {
+    if (rock(px - 1, py)) image.put(px - 1, py, heat);
+    if (rock(px + span, py)) image.put(px + span, py, heat);
+    for (var dx = 0; dx < span; dx++) {
+      if (image.at(px + dx, py) == 0) continue;
+      final edge = span > 1 && dx == span - 1 ? 1 : 0;
+      image.put(px + dx, py, lava[math.min(lava.length - 1, tone + edge)]);
+    }
+  }
+
+  const spokes = [-0.5, -0.1, 0.35];
+  for (final aim in spokes) {
+    final spoke = aim + (random.nextDouble() - 0.5) * 0.12;
+    final start = craterY + 1;
+    final length = (height - start) * (0.55 + random.nextDouble() * 0.4);
+    final phase = random.nextDouble() * 6;
+    int? last;
+    for (var py = start; py < height; py++) {
+      final k = (py - start) / length;
+      if (k > 1) break;
+      final wander = math.sin((py - start) * 0.11 + phase) * (1 + k * 3);
+      final px = (peakX + spoke * (py - apex) + wander).round();
+      final span = k < 0.35 ? 3 : (k < 0.75 ? 2 : 1);
+      final tone = k < 0.2 ? 0 : (k < 0.55 ? 1 : (k < 0.85 ? 2 : 3));
+      final from = last == null ? px : math.min(last, px);
+      final to = last == null ? px : math.max(last, px);
+      for (var fx = from; fx <= to; fx++) {
+        if (fx >= 0 && fx < width) flow(fx, py, span, tone);
+      }
+      last = px;
+    }
+  }
+  return image;
+}

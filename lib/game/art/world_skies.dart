@@ -407,3 +407,343 @@ class MoonSky extends WorldSky {
     );
   }
 }
+
+/// The Ember Lands: a sky of smoke glowing red over a great volcano whose
+/// crater pulses and smokes, ash drifting down and embers rising.
+class FireSky extends WorldSky {
+  static const _stops = [
+    0xFF0E0406,
+    0xFF1C070A,
+    0xFF2E0B0D,
+    0xFF461210,
+    0xFF621A10,
+    0xFF7E2611,
+    0xFF983614,
+  ];
+
+  late Image _sky;
+  late Image _volcano;
+  late int _volcanoHeight;
+  var _craterX = 0;
+  var _craterY = 0;
+
+  @override
+  void build(int width, int height) {
+    final sky = bandedSky(width, height, _stops, seam: height ~/ 14);
+    ashClouds(sky, count: 7, seed: 13);
+    ashClouds(
+      sky,
+      count: 4,
+      seed: 29,
+      dark: 0xFF3A1A18,
+      lit: 0xFF7A3018,
+      reach: 0.5,
+    );
+    _sky = keep(sky);
+    _volcanoHeight = math.max(24, (height * 0.3).round());
+    _volcano = keep(
+      volcanoRange(
+        width: width,
+        height: _volcanoHeight,
+        seed: 17,
+        crater: (x, y) {
+          _craterX = x;
+          _craterY = y;
+        },
+      ),
+    );
+  }
+
+  @override
+  void draw(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    final height = frame.height;
+    blit(canvas, _sky, 0, 0, pixel);
+    final top = height - _volcanoHeight + (frame.climb * 0.08).floor();
+    if (top < height) {
+      _smoke(canvas, frame, _craterX, top + _craterY);
+      blit(canvas, _volcano, 0, top, pixel);
+      _craterGlow(canvas, frame, _craterX, top + _craterY);
+    }
+    _embers(canvas, frame);
+  }
+
+  /// A plume of smoke rolls up out of the crater and drifts aside, its
+  /// puffs lit from below by the fire.
+  void _smoke(Canvas canvas, SkyFrame frame, int x, int y) {
+    final pixel = frame.pixel;
+    const count = 12;
+    for (var i = 0; i < count; i++) {
+      final age = (frame.time * 0.1 + i / count) % 1;
+      final r = (2 + age * 10).round();
+      final px = (x + age * age * 46 + math.sin(age * 5 + i) * 2).round();
+      final py = (y - 3 - age * 80).round();
+      final alpha = 0.5 * (1 - age) * math.min(1.0, age * 8);
+      _puff(canvas, px, py + 1, r, const Color(0xFF8A3A1E), alpha * 0.7, pixel);
+      _puff(canvas, px, py - 1, r, const Color(0xFF3A2020), alpha, pixel);
+    }
+  }
+
+  /// A round puff of whole art pixels.
+  void _puff(
+    Canvas canvas,
+    int x,
+    int y,
+    int r,
+    Color color,
+    double alpha,
+    double pixel,
+  ) {
+    for (var dy = -r; dy <= r; dy++) {
+      final half = math.sqrt(r * r - dy * dy).round();
+      block(canvas, x - half, y + dy, half * 2 + 1, 1, color, alpha, pixel);
+    }
+  }
+
+  /// The crater breathes: its glow swells and fades.
+  void _craterGlow(Canvas canvas, SkyFrame frame, int x, int y) {
+    final pulse = 0.5 + 0.5 * math.sin(frame.time * 1.7);
+    final pixel = frame.pixel;
+    for (var ring = 0; ring < 4; ring++) {
+      final half = 5 + ring * 4;
+      block(
+        canvas,
+        x - half,
+        y - 1 - ring * 2,
+        half * 2 + 1,
+        2 + ring * 2,
+        const Color(0xFFFF8A2A),
+        (0.22 - ring * 0.045) * (0.6 + 0.4 * pulse),
+        pixel,
+      );
+    }
+  }
+
+  /// Embers rise from the lava far below and fade; ash drifts down.
+  void _embers(Canvas canvas, SkyFrame frame) {
+    final width = frame.width;
+    final height = frame.height;
+    final pixel = frame.pixel;
+    final count = (width * height / 3000).round();
+    final span = height + 8;
+    for (var i = 0; i < count; i++) {
+      final ash = i % 3 == 0;
+      final speed = ash ? 6 + hash01(i, 41) * 6 : 14 + hash01(i, 41) * 16;
+      final drift = frame.time * speed + frame.climb * (ash ? 0.3 : 0.15);
+      final y = ash
+          ? (hash01(i, 42) * span + drift) % span - 4
+          : span - (hash01(i, 42) * span + drift) % span - 4;
+      final sway =
+          math.sin(frame.time * (0.7 + hash01(i, 43)) + i) *
+          (2 + hash01(i, 44) * 4);
+      final x = (hash01(i, 45) * width + sway) % width;
+      final life = (y / height).clamp(0.0, 1.0);
+      if (ash) {
+        block(
+          canvas,
+          x.floor(),
+          y.floor(),
+          1,
+          1,
+          const Color(0xFF8A7A78),
+          0.6,
+          pixel,
+        );
+      } else {
+        block(
+          canvas,
+          x.floor(),
+          y.floor(),
+          1,
+          1,
+          i % 2 == 0 ? const Color(0xFFFFC24A) : const Color(0xFFFF7A24),
+          0.25 + 0.75 * life,
+          pixel,
+        );
+      }
+    }
+  }
+}
+
+/// The lava of the Ember Lands, drawn in front of everything at the level
+/// the game reports: a glow above it, a wavy bright surface, bubbles that
+/// pop, and a molten body with darker crust that slowly flows sideways.
+class LavaLayer {
+  Image? _body;
+  int _width = 0;
+  static const bodyRows = 96;
+  final _image = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+  final _dot = Paint()..isAntiAlias = false;
+
+  static const deep = Color(0xFF7A1E12);
+
+  void _build(int width) {
+    _body?.dispose();
+    _width = width;
+    final body = PixelImage(width, bodyRows);
+    const tones = [
+      0xFFFF9A2C,
+      0xFFFF8A24,
+      0xFFF06A1C,
+      0xFFD8501A,
+      0xFFB43C18,
+      0xFF962E14,
+      0xFF7A1E12,
+    ];
+    final last = tones.length - 1;
+    // Rafts of cooling crust float in the melt, wider than they are tall
+    // and ringed by brighter cracks. The pattern wraps across so the body
+    // can scroll sideways without a seam.
+    final cells = math.max(1, (width / 14).round());
+    final cell = width / cells;
+    for (var y = 0; y < bodyRows; y++) {
+      final depth = y / (bodyRows - 1);
+      final t = math.pow(depth, 0.8) * last;
+      for (var x = 0; x < width; x++) {
+        var tone = (t + bayer(x, y) - 0.5).round().clamp(0, last);
+        final n = smoothNoise(
+          x / cell,
+          y / (cell * 0.45),
+          period: cells,
+          seed: 77,
+        );
+        if (n > 0.64) {
+          tone = math.min(last, tone + 2);
+        } else if (n > 0.58 && depth < 0.7) {
+          tone = math.max(0, tone - 2);
+        }
+        var color = tones[tone];
+        if (hash01(x, y, 78) < 0.012 * (1 - depth)) color = 0xFFFFE27A;
+        body.put(x, y, color);
+      }
+    }
+    _body = rasterizePixels(body);
+  }
+
+  /// Draws lava whose surface is at screen [surface] pixels from the top.
+  void paint(
+    Canvas canvas,
+    Size size, {
+    required double pixel,
+    required double surface,
+    required double time,
+  }) {
+    final width = (size.width / pixel).ceil();
+    if (width != _width || _body == null) _build(width);
+    final top = (surface / pixel).round();
+    final height = (size.height / pixel).ceil();
+    if (top - 14 > height) return;
+    // Heat glow above the surface.
+    for (var g = 1; g <= 14; g++) {
+      final k = 1 - g / 15;
+      _dot.color = const Color(0xFFFF6A1E).withValues(alpha: 0.3 * k * k);
+      canvas.drawRect(
+        Rect.fromLTWH(0, (top - g) * pixel, size.width, pixel),
+        _dot,
+      );
+    }
+    // The molten body flows slowly sideways.
+    final body = _body!;
+    final shift = (time * 3).floor() % _width;
+    for (final offset in [-shift, _width - shift]) {
+      canvas.drawImageRect(
+        body,
+        Rect.fromLTWH(0, 0, body.width.toDouble(), body.height.toDouble()),
+        Rect.fromLTWH(
+          offset * pixel,
+          (top + 3) * pixel,
+          body.width * pixel,
+          body.height * pixel,
+        ),
+        _image,
+      );
+    }
+    final below = top + 3 + bodyRows;
+    if (below < height) {
+      _dot.color = deep;
+      canvas.drawRect(
+        Rect.fromLTRB(0, below * pixel, size.width, size.height),
+        _dot,
+      );
+    }
+    // The surface rolls in waves.
+    for (var x = 0; x < width; x += 2) {
+      final wave =
+          (1.6 * math.sin(x * 0.21 + time * 2.2) +
+                  1.1 * math.sin(x * 0.07 - time * 1.3))
+              .round();
+      final y = top + wave;
+      _column(canvas, x, y, 1, const Color(0xFFFFF0A0), pixel);
+      _column(canvas, x, y + 1, 2, const Color(0xFFFFC24A), pixel);
+      _column(canvas, x, y + 3, top + 4 - y, const Color(0xFFFF8A24), pixel);
+    }
+    // Bubbles swell and pop.
+    for (var i = 0; i < 7; i++) {
+      final phase = (time * (0.35 + hash01(i, 81) * 0.3) + hash01(i, 82)) % 1;
+      final x = (hash01(i, 83) * width).floor();
+      final y = top + 4 + (hash01(i, 84) * 6).floor();
+      if (phase < 0.75) {
+        final r = (phase / 0.75 * 2.5).ceil();
+        _dot.color = const Color(0xFFFFE27A);
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (x - r) * pixel,
+            (y - r) * pixel,
+            (2 * r) * pixel,
+            pixel,
+          ),
+          _dot,
+        );
+        _dot.color = const Color(0xFFB43C18);
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (x - r + 1) * pixel,
+            (y - r + 1) * pixel,
+            (2 * r - 2) * pixel,
+            (r) * pixel,
+          ),
+          _dot,
+        );
+      } else {
+        // The pop throws a few drops up.
+        final k = (phase - 0.75) / 0.25;
+        _dot.color = const Color(0xFFFFC24A).withValues(alpha: 1 - k);
+        for (final dx in [-2, 0, 2]) {
+          canvas.drawRect(
+            Rect.fromLTWH(
+              (x + dx * (1 + k * 2)) * pixel,
+              (top - 1 - k * 6 + dx.abs() * k * 2) * pixel,
+              pixel,
+              pixel,
+            ),
+            _dot,
+          );
+        }
+      }
+    }
+  }
+
+  void _column(
+    Canvas canvas,
+    int x,
+    int y,
+    int rows,
+    Color color,
+    double pixel,
+  ) {
+    if (rows <= 0) return;
+    _dot.color = color;
+    canvas.drawRect(
+      Rect.fromLTWH(x * pixel, y * pixel, 2 * pixel, rows * pixel),
+      _dot,
+    );
+  }
+
+  void dispose() {
+    _body?.dispose();
+    _body = null;
+    _width = 0;
+  }
+}

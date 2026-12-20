@@ -60,6 +60,14 @@ abstract final class GameConfig {
   static const iceFriction = 4.0;
   static const iceStopSpeed = 0.15;
 
+  // Ember Lands: lava starts [lavaLag] below the bottom of the screen and
+  // rises at [lavaSpeed] u/s, a little faster every second, up to
+  // [lavaSpeedMax]. It never falls further behind than [lavaLag].
+  static const lavaLag = 2.5;
+  static const lavaSpeed = 0.75;
+  static const lavaAccel = 0.012;
+  static const lavaSpeedMax = 1.4;
+
   static const debugInput = bool.fromEnvironment('HOOPFLICK_DEBUG');
   static const debugEventLimit = 4;
   static const debugFontSize = 11.0;

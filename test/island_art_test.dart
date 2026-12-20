@@ -93,7 +93,11 @@ void main() {
   test('every world keeps the shape of a seed and changes its look', () {
     for (var seed = 0; seed < 20; seed++) {
       final home = generateIsland(seed: seed, width: 50);
-      for (final style in [IslandStyle.ice, IslandStyle.moon]) {
+      for (final style in [
+        IslandStyle.ice,
+        IslandStyle.moon,
+        IslandStyle.fire,
+      ]) {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
         expect(island.surfaceY, home.surfaceY, reason: where);
@@ -107,10 +111,11 @@ void main() {
     }
   });
 
-  test('ice and moon islands use their own colours', () {
+  test('islands of other worlds use their own colours', () {
     for (final (style, palette) in [
       (IslandStyle.ice, iceIslands),
       (IslandStyle.moon, moonIslands),
+      (IslandStyle.fire, fireIslands),
     ]) {
       final colors = {
         palette.grassOutline,

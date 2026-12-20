@@ -292,6 +292,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.home => _t('Снова дома!', 'Back home!'),
     WorldId.ice => _t('Ледяной пик', 'Ice Peak'),
     WorldId.moon => _t('Луна', 'The Moon'),
+    WorldId.fire => _t('Огненные земли', 'Ember Lands'),
   };
 
   /// What is different there, under the title on arrival.
@@ -302,6 +303,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Очки ×2 · слабая гравитация',
       'Points ×2 · low gravity',
     ),
+    WorldId.fire => _t(
+      'Очки ×3 · снизу поднимается лава',
+      'Points ×3 · the lava is rising',
+    ),
   };
 
   /// Rim and shadow colours of each world's HUD.
@@ -309,12 +314,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.home => const Color(0xFF12301F),
     WorldId.ice => const Color(0xFF152B57),
     WorldId.moon => const Color(0xFF2A1B4F),
+    WorldId.fire => const Color(0xFF3A0E0A),
   };
 
   static Color _worldAccent(WorldId world) => switch (world) {
     WorldId.home => const Color(0xFF5CD483),
     WorldId.ice => const Color(0xFF8FDDF5),
     WorldId.moon => const Color(0xFFC59BFF),
+    WorldId.fire => const Color(0xFFFF8A2A),
   };
 
   /// Under the score away from home: where the ball is and that points
@@ -378,9 +385,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         : null,
   );
 
+  Widget _hint(String text, bool light) {
+    final label = Text(
+      text,
+      key: const Key('game-hint'),
+      textAlign: TextAlign.center,
+      style: _hudTextStyle(light),
+    );
+    if (_game.core.world != WorldId.fire) return label;
+    // The hint sits over the lava there, so a dark chip keeps it readable.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xB33A0E0A),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: label,
+      ),
+    );
+  }
+
   String? get _instruction => switch (_game.core.state) {
     GameState.idle when _game.core.portal != null => _portalHint(
       _game.core.portal!.destination,
+    ),
+    // The lava warning comes first: it is the one that cannot wait.
+    GameState.idle || GameState.aiming when _game.lavaWarning => _t(
+      'Лава поднимается, прыгай выше!',
+      'The lava is rising: jump higher!',
     ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
@@ -406,6 +439,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Залети в портал: он ведёт на Луну',
       'Fly into the portal to reach the Moon',
     ),
+    WorldId.fire => _t(
+      'Залети в портал: он ведёт в Огненные земли',
+      'Fly into the portal to reach the Ember Lands',
+    ),
   };
 
   String? get _challengeLabel => _challenge == null
@@ -421,6 +458,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       : switch (_game.core.world) {
           WorldId.ice => const Color(0xFF0F2547),
           WorldId.moon => const Color(0xFF0B0B1E),
+          WorldId.fire => const Color(0xFF2A0B0D),
           WorldId.home =>
             _profile.selectedBackground == 'night'
                 ? const Color(0xFF172230)
@@ -529,12 +567,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   : const SizedBox.shrink(),
                             ),
                             if (_instruction case final instruction?)
-                              Text(
-                                instruction,
-                                key: const Key('game-hint'),
-                                textAlign: TextAlign.center,
-                                style: _hudTextStyle(night),
-                              ),
+                              _hint(instruction, night),
                           ],
                         ),
                       ),

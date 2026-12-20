@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
 
@@ -89,6 +90,86 @@ void main() {
         expect(ground.at(x, tops[x]), isNot(0), reason: 'surface at $x');
         expect(ground.at(x, ground.height - 1), isNot(0), reason: 'solid');
       }
+    }
+  });
+
+  test(
+    'a volcano stands over far peaks and lava runs down from its crater',
+    () {
+      var craterX = -1;
+      var craterY = -1;
+      final volcano = volcanoRange(
+        width: 270,
+        height: 144,
+        seed: 17,
+        crater: (x, y) {
+          craterX = x;
+          craterY = y;
+        },
+      );
+      for (var x = 0; x < volcano.width; x++) {
+        expect(
+          volcano.at(x, volcano.height - 1),
+          isNot(0),
+          reason: 'column $x',
+        );
+      }
+      // The crater is the top of the cone, with sky above it.
+      expect(craterY, lessThan(volcano.height * 0.2));
+      expect(volcano.at(craterX, craterY - 1), 0);
+      for (var x = 0; x < volcano.width; x++) {
+        if ((x - craterX).abs() < 20) continue;
+        expect(volcano.at(x, craterY), 0, reason: 'nothing as high at $x');
+      }
+      // Glowing lava shows at the rim and well down the flanks.
+      const glowing = {0xFFFFE27A, 0xFFFFA02E, 0xFFE0521C};
+      var rim = 0;
+      var flanks = 0;
+      for (var y = 0; y < volcano.height; y++) {
+        for (var x = 0; x < volcano.width; x++) {
+          if (!glowing.contains(volcano.at(x, y))) continue;
+          if (y <= craterY + 3) rim++;
+          if (y > craterY + volcano.height * 0.4) flanks++;
+        }
+      }
+      expect(rim, greaterThan(8));
+      expect(flanks, greaterThan(20));
+    },
+  );
+
+  test('ash clouds only darken the sky they hang in', () {
+    const stops = [0xFF000010, 0xFF000020, 0xFF000030];
+    final sky = bandedSky(120, 200, stops, seam: 12);
+    final clear = List.of(sky.pixels);
+    ashClouds(sky, count: 6, seed: 4, dark: 0xFF000001, lit: 0xFF000002);
+    var changed = 0;
+    for (var i = 0; i < sky.pixels.length; i++) {
+      if (sky.pixels[i] == clear[i]) continue;
+      changed++;
+      expect(sky.pixels[i], anyOf(0xFF000001, 0xFF000002));
+    }
+    expect(changed, greaterThan(200));
+    // The bottom of the sky stays clear above the volcano.
+    for (var x = 0; x < sky.width; x++) {
+      expect(sky.at(x, sky.height - 1), stops.last);
+    }
+  });
+
+  test('smooth noise wraps across so a scrolling texture has no seam', () {
+    for (var y = 0.0; y < 6; y += 0.37) {
+      expect(
+        smoothNoise(0, y, period: 9, seed: 3),
+        smoothNoise(9, y, period: 9, seed: 3),
+      );
+      final value = smoothNoise(4.2, y, period: 9, seed: 3);
+      expect(value, inInclusiveRange(0, 1));
+    }
+    // Neighbouring samples are close: it is smooth, not static.
+    for (var x = 0.0; x < 9; x += 0.05) {
+      final step =
+          smoothNoise(x + 0.05, 1.3, period: 9) -
+          smoothNoise(x, 1.3, period: 9);
+      expect(step.abs(), lessThan(0.2));
     }
   });
 

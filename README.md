@@ -65,20 +65,24 @@ In a classic round, portals open at random scores: each round draws new threshol
 | Pixel Lands (home) | Green with a gold rim, a house above | The world every round starts in. Pixel blocks cover the screen on the way back |
 | Ice Peak | Ice blue, a snowflake above | Points ×2. The ice is slippery: a ball keeps part of its sideways speed, slides on and can slide off the edge. You can aim while it slides. A night sky with the northern lights, snowy ranges and falling snow; frost creeps over the screen on the way in |
 | The Moon | Violet with stars, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Grey cratered islands with floating pebbles, the Milky Way, and the Earth turning slowly in the sky (one turn in 48 seconds); a star iris closes on the portal on the way in |
+| Ember Lands | Orange and red, a flame above | Points ×3. Lava rises from below. It starts just under the screen, creeps up a little faster every second you stay, and never drops far behind as you climb; it waits while the ball rides a portal. If it reaches the ball, the round is over. Dark stone islands with glowing veins, dripping lava and small fires, a volcano with lava running down its flanks and a plume of smoke, ash clouds and rising embers; flames lick up over the screen on the way in |
 
-From home a portal leads to Ice Peak or the Moon. Away from home, only the portal with the house leads back, and it turns up more often the longer you search: 30% for the first portal in a world, 15% more for each one after, up to 75%. A new round always starts at home.
+From home a portal leads to Ice Peak, the Moon or the Ember Lands. Away from home, only the portal with the house leads back, and it turns up more often the longer you search: 30% for the first portal in a world, 15% more for each one after, up to 75%. A new round always starts at home.
 
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/portal.png" width="230" alt="An ice-blue portal with a snowflake beside the next island and the hint to fly in to reach Ice Peak"><br><b>Find the portal</b></td>
     <td align="center"><img src="docs/screenshots/ice.png" width="230" alt="Ice Peak: snowy islands with icicles under the northern lights, the Ice Peak ×2 badge and a dotted aim"><br><b>Ice Peak</b></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/moon.png" width="230" alt="The Moon: grey cratered islands, the Earth in the sky and the curve of the Moon below, The Moon ×2 badge"><br><b>The Moon</b></td>
+    <td align="center"><img src="docs/screenshots/fire.png" width="230" alt="Ember Lands: dark stone islands over a volcano, lava rising at the bottom with the warning to jump higher, the Ember Lands ×3 badge and a dotted aim"><br><b>Ember Lands</b></td>
   </tr>
 </table>
 
 Portals are 32-bit pixel sprites: a three-armed swirl with a bright rim, a glint running round it and sparks. They open in six frames and then loop at 12 frames per second.
 
-The game starts in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. Ice Peak and the Moon reuse the shapes and draw them as snow over glacier ice with icicles, or as dust over cratered rock. Their skies are drawn in code too, on the same pixel grid.
+The game starts in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. Ice Peak, the Moon and the Ember Lands reuse the shapes and draw them as snow over glacier ice with icicles, as dust over cratered rock, or as ash over dark stone with glowing cracks. Their skies are drawn in code too, on the same pixel grid.
 
 ## Star challenges
 
@@ -139,7 +143,7 @@ The game works offline. There is no registration, advertising, in-app purchasing
 
 | Layer | Responsibility |
 | --- | --- |
-| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, ice slides, and scoring without Flutter or Flame dependencies |
+| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, ice slides, rising lava, and scoring without Flutter or Flame dependencies |
 | Flame / `game` | Rendering, generated pixel islands and world skies, pixel ball, portal and Earth sprites, transitions, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
 | `data` | Player profile, ball catalog, languages, and challenge rules |
@@ -187,7 +191,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **152 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all three styles, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon and back home, where each portal may lead, ice slides that stop or run off the edge, aiming during a slide, Moon gravity and reach, double points away from home, the pixel skies and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
+Both checks were run before publication: no analyzer issues and **159 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon, the Ember Lands and back home, where each portal may lead, ice slides that stop or run off the edge, aiming during a slide, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies, the volcano and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
 
 ### Build for Android
 
@@ -218,6 +222,6 @@ More worlds, moving islands, obstacles, rewarded missions, and an online leaderb
 
 ## Assets and rights
 
-The logo, balls, and court were created for the project. The pixel balls and the portals are drawn by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Ice Peak and the Moon are drawn in code; the Earth is drawn by `tool/pixel_earth.py` from public domain Natural Earth coastlines. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
+The logo, balls, and court were created for the project. The pixel balls and the portals are drawn by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Ice Peak, the Moon and the Ember Lands are drawn in code; the Earth is drawn by `tool/pixel_earth.py` from public domain Natural Earth coastlines. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
 
 A separate license for reusing the project's own code has not been selected. Making this repository public does not change the licenses of third-party assets.

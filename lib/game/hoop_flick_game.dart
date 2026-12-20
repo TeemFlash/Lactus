@@ -69,6 +69,9 @@ class HoopFlickGame extends FlameGame {
   WorldPicture? _backdrop;
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
+  final _fireSky = FireSky();
+  final _lava = LavaLayer();
+  bool _lastLavaWarning = false;
   Image? _groundImage;
   String? _groundKey;
 
@@ -262,6 +265,7 @@ class HoopFlickGame extends FlameGame {
           core.state == GameState.warping ||
           core.portal?.id != _lastPortal ||
           core.touchdowns != _lastTouchdowns ||
+          lavaWarning != _lastLavaWarning ||
           (core.sliding && core.state == GameState.aiming) ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
@@ -271,6 +275,7 @@ class HoopFlickGame extends FlameGame {
       _lastState = core.state;
       _lastPortal = core.portal?.id;
       _lastTouchdowns = core.touchdowns;
+      _lastLavaWarning = lavaWarning;
       _lastFeedbackVisible = feedbackVisible;
     }
   }
@@ -289,6 +294,8 @@ class HoopFlickGame extends FlameGame {
     _moonSky.earth = null;
     _iceSky.dispose();
     _moonSky.dispose();
+    _fireSky.dispose();
+    _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
     _backdrop?.dispose();
@@ -321,7 +328,14 @@ class HoopFlickGame extends FlameGame {
     WorldId.home => IslandStyle.pixelLands,
     WorldId.ice => IslandStyle.ice,
     WorldId.moon => IslandStyle.moon,
+    WorldId.fire => IslandStyle.fire,
   };
+
+  /// The lava of the Ember Lands has come up into view.
+  bool get lavaWarning =>
+      core.lavaTop != null &&
+      core.lavaTop! > core.cameraBottom &&
+      core.state != GameState.gameOver;
 
   double _screenX(double x) => x * _unit;
   double _screenY(double y) => size.y - (y - core.cameraBottom) * _unit;
@@ -338,6 +352,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.home => null,
     WorldId.ice => _iceSky,
     WorldId.moon => _moonSky,
+    WorldId.fire => _fireSky,
   };
 
   void _paintBackdrop(Canvas canvas) {
@@ -394,7 +409,11 @@ class HoopFlickGame extends FlameGame {
               ((hillTop - groundHeight(core.ground, (x + 0.5) / ppu)) * ppu)
                   .round(),
           ],
-          colors: core.world == WorldId.ice ? snowGround : lunarSurface,
+          colors: switch (core.world) {
+            WorldId.ice => snowGround,
+            WorldId.fire => fireGround,
+            _ => lunarSurface,
+          },
           seed: 3,
           craters: core.world == WorldId.moon,
         ),
@@ -483,6 +502,15 @@ class HoopFlickGame extends FlameGame {
     }
     _drawDust(canvas);
     _drawBall(canvas);
+    if (core.lavaTop case final lava?) {
+      _lava.paint(
+        canvas,
+        Size(size.x, size.y),
+        pixel: _pixel,
+        surface: _screenY(lava),
+        time: core.simulationTime,
+      );
+    }
     _drawWarp(canvas);
   }
 
@@ -533,6 +561,7 @@ class HoopFlickGame extends FlameGame {
       WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
+      WorldId.fire => const [Color(0xFFFFA02E), Color(0xFF6A5A58)],
     };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {

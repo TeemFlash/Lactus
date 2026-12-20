@@ -7,8 +7,9 @@ A world can use a painted picture instead of its code-drawn backdrop. Put the fi
 | Pixel Lands (home) | `home.jpg` (in the game) | `home_ground.webp` (in the game) | `home_tile.jpg` |
 | Ice Peak | none: drawn in code | none | none |
 | The Moon | none: drawn in code | none | none |
+| Ember Lands | none: drawn in code | none | none |
 
-Ice Peak and the Moon have no pictures: their skies are drawn in code (see below). Rail Rush and Comic Verse were switched off; their code art is in the git history.
+Ice Peak, the Moon and the Ember Lands have no pictures: their skies are drawn in code (see below). Rail Rush and Comic Verse were switched off; their code art is in the git history.
 
 ## What the pictures must look like
 
@@ -31,23 +32,24 @@ The floating islands are not pictures. `lib/game/art/island_pixels.dart` generat
 
 `home.jpg` and `home_ground.webp` come from the owner's Gemini picture: the islands at the top were painted out with the surrounding sky, the hill was cut onto its own transparent layer, and the sky behind the hill was filled in.
 
-## Ice Peak and the Moon
+## Ice Peak, the Moon and the Ember Lands
 
-Both worlds keep the island shapes of each seed and paint them in their own style (`IslandStyle` in `island_pixels.dart`): on Ice Peak a snow cap over faceted glacier ice with cracks and icicles, snowy pines and crystals; on the Moon a pale dust cap over dark cratered rock with grains, boulders, glowing crystals and pebbles floating under it.
+These worlds keep the island shapes of each seed and paint them in their own style (`IslandStyle` in `island_pixels.dart`): on Ice Peak a snow cap over faceted glacier ice with cracks and icicles, snowy pines and crystals; on the Moon a pale dust cap over dark cratered rock with grains, boulders, glowing crystals and pebbles floating under it; in the Ember Lands an ash-grey crust with glowing seams over dark stone, lava veins and drips, small fires and charred trees.
 
 Their skies are drawn on the same 27-pixels-per-unit grid by `lib/game/art/sky_pixels.dart` (pure Dart, tested) and `lib/game/art/world_skies.dart`. The still layers are made once per screen size and kept as images; the moving parts are a few hundred rectangles a frame.
 
-| Layer | Ice Peak | The Moon |
-| --- | --- | --- |
-| Sky | Night blue in flat bands with dithered seams, faint stars | Black to indigo, the Milky Way in a dithered diagonal band, dim stars |
-| Moving | Two curtains of northern lights that sway and shimmer; snow in two depths | Bright stars that twinkle; the Earth, turning once every 48 seconds |
-| Far below | Two snowy ranges, lit from the upper left, that sink away as the ball climbs | The grey curve of the Moon with craters, which sinks away too |
-| On the way in | Frost creeps in from the edges and later melts from the middle | A star iris closes on the portal and opens around the ball |
+| Layer | Ice Peak | The Moon | Ember Lands |
+| --- | --- | --- | --- |
+| Sky | Night blue in flat bands with dithered seams, faint stars | Black to indigo, the Milky Way in a dithered diagonal band, dim stars | Near black to glowing red, with ragged ash clouds lit from below |
+| Moving | Two curtains of northern lights that sway and shimmer; snow in two depths | Bright stars that twinkle; the Earth, turning once every 48 seconds | A plume of smoke from the crater, a crater glow that breathes, embers rising and ash falling |
+| Far below | Two snowy ranges, lit from the upper left, that sink away as the ball climbs | The grey curve of the Moon with craters, which sinks away too | A volcano with gullies fanning out from the summit and lava running down its flanks, cooling as it goes, over far dark peaks; it sinks away too |
+| In front | Nothing | Nothing | The rising lava: a heat glow, a wavy bright surface, bubbles that pop and a molten body with rafts of crust that flows sideways |
+| On the way in | Frost creeps in from the edges and later melts from the middle | A star iris closes on the portal and opens around the ball | Tongues of flame lick up from the bottom and later fall back |
 
 The Earth (`assets/images/earth.png`) is drawn by `tool/pixel_earth.py`: 120 frames of 84-pixel planet in 88×88 cells, 12 columns. The coastlines are a 512×256 mask from Natural Earth's public domain 1:110m land polygons (`tool/data/earth_land.png`, rebuilt with `--mask-from`). Land is coloured by latitude (forest, desert, tundra, ice), the clouds come from layered noise with dithered edges, the day side is lit from the upper left like the rest of the game, and the night side shows city lights. It stays put in the upper right while the ball climbs, as a far away planet would.
 
-If a portal opens while the start hill is still on screen, the hill is drawn as snow or grey dust in the other worlds.
+If a portal opens while the start hill is still on screen, the hill is drawn as snow, grey dust or dark ash in the other worlds.
 
 ## Ball and portal sprites
 
-The ball and the portals are drawn on the same grid: 27 art pixels per world unit, scaled up without smoothing, so the ball's pixels line up with the islands'. The ball rests exactly on the grass line of the island under it, and on ice it rolls while it slides. `tool/pixel_portal.py` draws one portal per destination, each with 12 loop frames of a three-armed dithered swirl with a bright rim, a running glint, sparks and motes, plus 6 opening frames, in 56×56 cells: green and gold for home, ice blue for Ice Peak, violet with stars for the Moon. An 11×11 mark bobs above each one: a house, a snowflake or a crescent. Flying in plays the transition of the destination: the 12-column block wipe in the Pixel Lands colours on the way home, frost to Ice Peak, the star iris to the Moon. The world changes while the screen is covered and the ball comes out over the island it jumped from.
+The ball and the portals are drawn on the same grid: 27 art pixels per world unit, scaled up without smoothing, so the ball's pixels line up with the islands'. The ball rests exactly on the grass line of the island under it, and on ice it rolls while it slides. `tool/pixel_portal.py` draws one portal per destination, each with 12 loop frames of a three-armed dithered swirl with a bright rim, a running glint, sparks and motes, plus 6 opening frames, in 56×56 cells: green and gold for home, ice blue for Ice Peak, violet with stars for the Moon, orange and red for the Ember Lands. An 11×11 mark bobs above each one: a house, a snowflake, a crescent or a flame. Flying in plays the transition of the destination: the 12-column block wipe in the Pixel Lands colours on the way home, frost to Ice Peak, the star iris to the Moon, flames to the Ember Lands. The world changes while the screen is covered and the ball comes out over the island it jumped from.
