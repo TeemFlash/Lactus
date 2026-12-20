@@ -134,15 +134,15 @@ const moonIslands = IslandPalette(
     0xFF65676D,
   ],
   soil: [
-    0xFFA4A6AC,
-    0xFF83868E,
-    0xFF6B6E77,
-    0xFF585B64,
-    0xFF484A53,
-    0xFF3A3C45,
-    0xFF2C2E36,
+    0xFFA39C98,
+    0xFF857E7B,
+    0xFF6B6562,
+    0xFF575150,
+    0xFF464142,
+    0xFF373335,
+    0xFF2A2729,
   ],
-  soilOutline: 0xFF14151B,
+  soilOutline: 0xFF141215,
   rock: [0xFFCBCBC8, 0xFFA5A5A3, 0xFF808183, 0xFF5F6065],
   rockOutline: 0xFF22232A,
   root: [0xFF9C9EA4, 0xFF7C7E85, 0xFF585A61],
@@ -245,7 +245,11 @@ class _IslandBuilder {
   int get y0 => _top;
 
   IslandPixels build() {
-    _shape();
+    if (style == IslandStyle.moon) {
+      _meteoriteShape();
+    } else {
+      _shape();
+    }
     switch (style) {
       case IslandStyle.pixelLands:
         _paintSoil();
@@ -263,11 +267,11 @@ class _IslandBuilder {
         if (random.nextDouble() < 0.3) _rock();
         _snowTop();
       case IslandStyle.moon:
-        _paintSoil();
+        _paintMeteorite();
         _paintDust();
         _craters();
+        _flecks();
         _pebbles();
-        if (random.nextDouble() < 0.6) _rock();
         _moonTop();
       case IslandStyle.fire:
         _paintSoil();
@@ -957,6 +961,160 @@ class _IslandBuilder {
   }
 
   // ── Moon ────────────────────────────────────────────────────────────────
+
+  /// A meteorite: a chunk of rock as deep as it is wide, round underneath
+  /// and lumpy, with a flat top worn smooth where the ball lands.
+  void _meteoriteShape() {
+    final corner = w >= 40 ? [3, 1] : [2, 1];
+    for (var i = 0; i < corner.length; i++) {
+      capTop[i] = corner[i];
+      capTop[w - 1 - i] = corner[i];
+    }
+    for (var x = 0; x < w; x++) {
+      capBottom[x] = capTop[x] + 2 + (random.nextDouble() < 0.3 ? 1 : 0);
+    }
+    final room = thickness + bodyDepth + 22;
+    final depth = (w * (0.6 + random.nextDouble() * 0.2)).round().clamp(
+      15,
+      room,
+    );
+    // Heavier to one side, with a lumpy outline.
+    final lean = (random.nextDouble() - 0.5) * 0.5;
+    final power = 1.5 + random.nextDouble() * 0.6;
+    var lump = 0.0;
+    for (var x = 0; x < w; x++) {
+      final u =
+          ((x + 0.5) / w * 2 - 1 - lean).clamp(-1.0, 1.0) / (1 + lean.abs());
+      final round = math.pow(
+        1 - math.pow(u.abs(), power).toDouble(),
+        1 / power,
+      );
+      lump = (lump + (random.nextDouble() - 0.5) * 2.2).clamp(-4.0, 4.0);
+      final bottom = (depth * round.toDouble() + lump).round();
+      bodyBottom[x] = math.max(capBottom[x] + 2, bottom);
+    }
+    // Chips knocked out of the rim.
+    final chips = _range(1, 2 + w ~/ 20);
+    for (var i = 0; i < chips; i++) {
+      final at = _range(1, w - 2);
+      final bite = _range(1, 3);
+      for (var dx = -2; dx <= 2; dx++) {
+        final x = at + dx;
+        if (x < 0 || x >= w) continue;
+        bodyBottom[x] = math.max(
+          capBottom[x] + 2,
+          bodyBottom[x] - math.max(0, bite - dx.abs()),
+        );
+      }
+    }
+    for (var x = 0; x < w; x++) {
+      for (var y = capTop[x]; y < capBottom[x]; y++) {
+        kind[(y0 + y) * image.width + x0 + x] = 1;
+      }
+      for (var y = capBottom[x]; y < bodyBottom[x]; y++) {
+        kind[(y0 + y) * image.width + x0 + x] = 2;
+      }
+    }
+  }
+
+  /// The rock of a meteorite, lit from the upper left like a ball: bright
+  /// on that shoulder, dark on the far underside, with a thin rim of earth
+  /// light along the bottom and a mottled, scorched surface.
+  void _paintMeteorite() {
+    final distance = _distanceToAir(2);
+    final grain = _grain();
+    var deepest = 1;
+    for (final bottom in bodyBottom) {
+      deepest = math.max(deepest, bottom);
+    }
+    final lightX = x0 + w * 0.3;
+    final lightY = y0 + deepest * 0.15;
+    final reach = math.sqrt(w * w * 0.6 + deepest * deepest * 1.0);
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        if (_kind(x, y) != 2) continue;
+        final index = y * image.width + x;
+        if (distance[index] == 1) {
+          image.put(x, y, p.soilOutline);
+          continue;
+        }
+        final dx = x - lightX;
+        final dy = (y - lightY) * 1.2;
+        var tone = math.sqrt(dx * dx + dy * dy) / reach * 6.5;
+        // Earth light catches the very bottom edge.
+        final below = _airBelow(x, y);
+        if (below == 2) tone = math.min(tone, 2.0);
+        tone += grain[index] * 1.2;
+        image.put(x, y, p.soil[tone.round().clamp(0, p.soil.length - 1)]);
+      }
+    }
+    _hotSide(distance);
+  }
+
+  /// Still hot from its fall: the lower right of the rock glows orange
+  /// through cracks in its dark crust, and embers trail off behind it.
+  void _hotSide(List<int> distance) {
+    const glow = [0xFFFFE08A, 0xFFFF9A3C, 0xFFE0531E, 0xFF8E2A18];
+    var deepest = 1;
+    for (final bottom in bodyBottom) {
+      deepest = math.max(deepest, bottom);
+    }
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        if (_kind(x, y) != 2) continue;
+        final cx = (x - x0) / w;
+        final cy = (y - y0) / deepest;
+        final heat = cx * 0.9 + cy * 1.1 - 1.05;
+        if (heat <= 0) continue;
+        final edge = distance[y * image.width + x];
+        if (edge == 1) {
+          image.put(x, y, heat > 0.3 ? glow[2] : glow[3]);
+        } else if (edge == 2 && heat > 0.15) {
+          image.put(x, y, random.nextDouble() < 0.5 ? glow[1] : glow[2]);
+        } else if (edge == 3 && heat > 0.35 && random.nextDouble() < 0.4) {
+          image.put(x, y, glow[2]);
+        }
+      }
+    }
+    // A glowing crack or two runs in from the hot side.
+    final cracks = _range(1, 1 + w ~/ 30);
+    for (var i = 0; i < cracks; i++) {
+      var cx = _range(w ~/ 2, w - 3);
+      var cy = bodyBottom[cx] - 2;
+      final length = _range(4, 4 + w ~/ 6);
+      for (var k = 0; k < length; k++) {
+        final x = x0 + cx;
+        final y = y0 + cy;
+        if (_kind(x, y) != 2 || cy <= capBottom[cx]) break;
+        image.put(x, y, k < 2 ? glow[1] : glow[2]);
+        cy -= 1;
+        cx += random.nextInt(3) - 1;
+        if (cx < 1 || cx >= w - 1) break;
+      }
+    }
+    // Embers left behind, down and to the left.
+    final embers = _range(3, 4 + w ~/ 10);
+    for (var i = 0; i < embers; i++) {
+      final cx = _range(w ~/ 3, w - 2);
+      final x = x0 + cx - _range(0, 4);
+      final y = y0 + bodyBottom[cx] + _range(1, 7);
+      image.under(x, y, glow[random.nextInt(3) + 1]);
+    }
+  }
+
+  /// Specks of iron catch the light on the rock.
+  void _flecks() {
+    final count = w ~/ 3;
+    for (var i = 0; i < count; i++) {
+      final cx = _range(1, w - 2);
+      final depth = bodyBottom[cx] - capBottom[cx];
+      if (depth < 3) continue;
+      final x = x0 + cx;
+      final y = y0 + capBottom[cx] + _range(1, depth - 2);
+      if (_kind(x, y) != 2 || image.at(x, y) == p.soilOutline) continue;
+      image.put(x, y, random.nextBool() ? 0xFFC9B48A : 0xFF9FB8D8);
+    }
+  }
 
   /// Pale dust over the rock: a crisp outline and soft grey layers.
   void _paintDust() {

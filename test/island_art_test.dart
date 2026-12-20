@@ -111,6 +111,34 @@ void main() {
     }
   });
 
+  test('on the Moon the islands are glowing meteorites', () {
+    const glow = {0xFFFFE08A, 0xFFFF9A3C, 0xFFE0531E, 0xFF8E2A18};
+    for (var seed = 0; seed < 20; seed++) {
+      final rock = generateIsland(
+        seed: seed,
+        width: 50,
+        style: IslandStyle.moon,
+      );
+      int depth(IslandPixels island) {
+        var deepest = 0;
+        for (var y = 0; y < island.image.height; y++) {
+          for (var x = 0; x < island.image.width; x++) {
+            if (island.image.at(x, y) != 0) deepest = y;
+          }
+        }
+        return deepest - island.surfaceY;
+      }
+
+      // A round rock: at least half as deep as it is wide.
+      expect(depth(rock), greaterThan(25), reason: 'seed $seed');
+      expect(
+        rock.image.pixels.where(glow.contains).length,
+        greaterThan(10),
+        reason: 'seed $seed has a hot side',
+      );
+    }
+  });
+
   test('islands of other worlds use their own colours', () {
     for (final (style, palette) in [
       (IslandStyle.ice, iceIslands),
