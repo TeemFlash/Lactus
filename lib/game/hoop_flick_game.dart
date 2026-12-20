@@ -75,6 +75,7 @@ class HoopFlickGame extends FlameGame {
   bool _lastRolling = false;
   bool _lastFrost = false;
   bool _lastCrumble = false;
+  bool _lastEruption = false;
   Image? _groundImage;
   String? _groundKey;
 
@@ -272,6 +273,7 @@ class HoopFlickGame extends FlameGame {
           core.rolling != _lastRolling ||
           frostWarning != _lastFrost ||
           crumbleWarning != _lastCrumble ||
+          eruptionWarning != _lastEruption ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -284,6 +286,7 @@ class HoopFlickGame extends FlameGame {
       _lastRolling = core.rolling;
       _lastFrost = frostWarning;
       _lastCrumble = crumbleWarning;
+      _lastEruption = eruptionWarning;
       _lastFeedbackVisible = feedbackVisible;
     }
   }
@@ -342,6 +345,10 @@ class HoopFlickGame extends FlameGame {
       core.standing?.crumbleStart != null &&
       (core.state == GameState.idle || core.state == GameState.aiming);
 
+  /// The volcano is erupting and the lava rises faster.
+  bool get eruptionWarning =>
+      core.eruption != null && core.state != GameState.gameOver;
+
   /// The lava of the Ember Lands has come up into view.
   bool get lavaWarning =>
       core.lavaTop != null &&
@@ -378,6 +385,7 @@ class HoopFlickGame extends FlameGame {
               math.max(0.0, core.cameraBottom - _arrivalCamera) *
               GameConfig.islandPixelsPerUnit,
           time: core.simulationTime,
+          eruption: core.eruption,
         ),
       );
       _paintFarGround(canvas);

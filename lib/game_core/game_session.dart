@@ -264,12 +264,30 @@ class GameSession {
   /// Height of the rising lava in the Ember Lands; null in other worlds.
   double? get lavaTop => _lavaTop;
 
-  /// How fast the lava rises now: a little faster every second there.
-  double get lavaSpeed => math.min(
-    GameConfig.lavaSpeedMax,
-    GameConfig.lavaSpeed +
-        GameConfig.lavaAccel * (_simulationTime - _lavaSince),
-  );
+  /// How fast the lava rises now: a little faster every second there, and
+  /// faster still while the volcano erupts.
+  double get lavaSpeed =>
+      math.min(
+        GameConfig.lavaSpeedMax,
+        GameConfig.lavaSpeed +
+            GameConfig.lavaAccel * (_simulationTime - _lavaSince),
+      ) *
+      (eruption == null ? 1 : GameConfig.eruptionBoost);
+
+  /// How far the volcano's eruption has got, 0 to 1, in the Ember Lands;
+  /// null between eruptions. The first comes a while after arriving.
+  double? get eruption {
+    if (_lavaTop == null) return null;
+    final since = _simulationTime - _lavaSince;
+    final into =
+        since % GameConfig.eruptionEvery -
+        (GameConfig.eruptionEvery - GameConfig.eruptionTime);
+    if (since < GameConfig.eruptionEvery - GameConfig.eruptionTime ||
+        into < 0) {
+      return null;
+    }
+    return into / GameConfig.eruptionTime;
+  }
 
   /// The portal the ball is travelling through, while [state] is warping.
   Portal? get warpPortal => _warpPortal;

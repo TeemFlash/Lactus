@@ -476,7 +476,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   String? get _instruction => switch (_game.core.state) {
-    // The lava warning comes first: it is the one that cannot wait.
+    // The lava warnings come first: they are the ones that cannot wait.
+    GameState.idle || GameState.aiming when _game.eruptionWarning => _t(
+      'Извержение! Лава поднимается быстрее',
+      'Eruption! The lava rises faster',
+    ),
     GameState.idle || GameState.aiming when _game.lavaWarning => _t(
       'Лава поднимается, прыгай выше!',
       'The lava is rising: jump higher!',

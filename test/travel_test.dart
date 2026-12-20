@@ -157,6 +157,48 @@ void main() {
     expect(standing.crumbleTime, GameConfig.lavaCrumbleTime);
   });
 
+  test('the volcano erupts now and then, and the lava rises faster', () {
+    final core = roundIn(WorldId.fire);
+    expect(core.eruption, isNull, reason: 'it waits a while first');
+    final seen = <double>[];
+    double? before;
+    double? during;
+    var waited = 0.0;
+    while (waited < GameConfig.eruptionEvery * 2 + 1) {
+      final speed = core.lavaSpeed;
+      core.update(0.05);
+      waited += 0.05;
+      final eruption = core.eruption;
+      if (eruption != null) {
+        seen.add(waited);
+        expect(eruption, inInclusiveRange(0, 1));
+        if (during == null) {
+          before = speed;
+          during = core.lavaSpeed;
+        }
+      }
+    }
+    expect(seen, isNotEmpty);
+    // The first comes a while after arriving, not at once.
+    final start = seen.first;
+    expect(start, greaterThan(GameConfig.eruptionEvery / 2));
+    // It stops between eruptions and comes back a cycle later.
+    const every = GameConfig.eruptionEvery;
+    const lasts = GameConfig.eruptionTime;
+    expect(
+      seen.where((t) => t > start + lasts + 0.1 && t < start + every - 0.1),
+      isEmpty,
+    );
+    expect(seen.any((t) => t >= start + every), isTrue);
+    expect(during! / before!, closeTo(GameConfig.eruptionBoost, 0.05));
+  });
+
+  test('only the Ember Lands erupt', () {
+    final core = roundIn(WorldId.ice);
+    core.update(GameConfig.eruptionEvery);
+    expect(core.eruption, isNull);
+  });
+
   test('a saved round carries on where it was left', () {
     final core = roundIn(WorldId.moon, seed: 23);
     jumpToNext(core);

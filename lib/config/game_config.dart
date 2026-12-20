@@ -104,6 +104,12 @@ abstract final class GameConfig {
   static const lavaAccel = 0.012;
   static const lavaSpeedMax = 1.4;
 
+  // The volcano erupts every [eruptionEvery] s for [eruptionTime] s, and
+  // the lava rises [eruptionBoost] times as fast meanwhile.
+  static const eruptionEvery = 14.0;
+  static const eruptionTime = 4.0;
+  static const eruptionBoost = 1.8;
+
   static const debugInput = bool.fromEnvironment('HOOPFLICK_DEBUG');
   static const debugEventLimit = 4;
   static const debugFontSize = 11.0;

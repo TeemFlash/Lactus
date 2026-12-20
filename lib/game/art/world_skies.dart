@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'island_pixels.dart' show PixelImage;
+import 'ice_art.dart';
+import 'moon_art.dart';
 import 'island_sprites.dart' show rasterizePixels;
 import 'noise.dart';
 import 'sky_pixels.dart';
@@ -13,9 +15,13 @@ class SkyFrame {
     required this.pixel,
     required this.climb,
     required this.time,
+    this.eruption,
   });
 
   final Size size;
+
+  /// How far an eruption of the volcano has got, 0 to 1; null when quiet.
+  final double? eruption;
 
   /// Screen pixels per art pixel.
   final double pixel;
@@ -116,69 +122,120 @@ abstract class WorldSky {
   }
 }
 
-/// Ice Peak at night: a deep blue sky with stars and the northern lights,
-/// snowy ranges that sink away as the ball climbs, and falling snow.
+/// Ice Peak at night: a deep blue sky with stars and curtains of northern
+/// lights, three alpine ranges fading into the haze and a snowy pine forest
+/// that sink away as the ball climbs, falling snow, and now and then Santa's
+/// sleigh crossing the sky.
 class IceSky extends WorldSky {
   static const _stops = [
-    0xFF07122B,
-    0xFF0A1A3B,
-    0xFF0F284F,
-    0xFF153764,
-    0xFF1D4A7B,
-    0xFF285F92,
-    0xFF3776A6,
+    0xFF050C22,
+    0xFF081331,
+    0xFF0C1B42,
+    0xFF112553,
+    0xFF173166,
+    0xFF1E3F79,
+    0xFF284F8C,
   ];
 
+  /// Santa crosses the sky every [santaEvery] seconds, taking [santaTime].
+  static const santaEvery = 26.0;
+  static const santaTime = 9.0;
+
   late Image _sky;
-  late Image _far;
-  late Image _near;
-  late int _farHeight;
-  late int _nearHeight;
+  late List<(Image, int, double)> _layers;
+  late List<Image> _sleigh;
+  late List<Image> _sleighBack;
 
   @override
   void build(int width, int height) {
-    final sky = bandedSky(width, height, _stops, seam: height ~/ 14);
+    final sky = bandedSky(width, height, _stops, seam: height ~/ 10);
     scatterStars(
       sky,
-      count: width ~/ 3,
+      count: width ~/ 2,
       seed: 11,
-      reach: 0.6,
-      colors: const [0xFF5E78B0, 0xFF9DB4E6, 0xFFE9F2FF],
+      reach: 0.75,
+      colors: const [0xFF4A5F96, 0xFF8EA6DC, 0xFFE9F2FF],
     );
     _sky = keep(sky);
-    _farHeight = math.max(24, (height * 0.26).round());
-    _far = keep(
-      mountainRange(
-        width: width,
-        height: _farHeight,
-        seed: 23,
-        colors: const RangeColors(
-          rockLit: 0xFF3A5D8C,
-          rockShade: 0xFF2C4874,
-          snowLit: 0xFFBBD5F0,
-          snowShade: 0xFF88A6CC,
+    final far = math.max(30, (height * 0.34).round());
+    final mid = math.max(24, (height * 0.25).round());
+    final near = math.max(18, (height * 0.17).round());
+    final trees = math.max(14, (height * 0.1).round());
+    _layers = [
+      (
+        keep(
+          alpineRange(
+            width: width,
+            height: far,
+            seed: 23,
+            low: 0.45,
+            high: 0.98,
+            snowDepth: 0.3,
+            haze: 0.4,
+            colors: const AlpineColors(
+              snow: 0xFFAFC6E6,
+              snowShade: 0xFF7F9AC6,
+              rock: 0xFF4F6A9C,
+              rockShade: 0xFF3C5487,
+              rockDark: 0xFF33497A,
+              haze: 0xFF2D4C84,
+            ),
+          ),
         ),
-        low: _farHeight * 0.55,
-        high: _farHeight * 0.98,
+        far,
+        0.05,
       ),
-    );
-    _nearHeight = math.max(16, (height * 0.18).round());
-    _near = keep(
-      mountainRange(
-        width: width,
-        height: _nearHeight,
-        seed: 41,
-        colors: const RangeColors(
-          rockLit: 0xFF4C6890,
-          rockShade: 0xFF2C3F62,
-          snowLit: 0xFFF3F9FF,
-          snowShade: 0xFFB2C7E3,
-          ground: [0xFFFFFFFF, 0xFFE4F0FC, 0xFFC7DCF3, 0xFFA9C6E8],
+      (
+        keep(
+          alpineRange(
+            width: width,
+            height: mid,
+            seed: 41,
+            low: 0.4,
+            high: 0.96,
+            snowDepth: 0.3,
+            haze: 0.3,
+            colors: const AlpineColors(
+              snow: 0xFFE3EEFB,
+              snowShade: 0xFF9DB4DA,
+              rock: 0xFF3E5888,
+              rockShade: 0xFF2A3F6A,
+              rockDark: 0xFF22355C,
+              haze: 0xFF35588E,
+            ),
+          ),
         ),
-        low: _nearHeight * 0.45,
-        high: _nearHeight * 0.95,
+        mid,
+        0.09,
       ),
-    );
+      (
+        keep(
+          alpineRange(
+            width: width,
+            height: near,
+            seed: 57,
+            low: 0.35,
+            high: 0.95,
+            snowDepth: 0.28,
+            haze: 0.22,
+            roughness: 0.6,
+            colors: const AlpineColors(
+              snow: 0xFFF6FAFF,
+              snowShade: 0xFFB4C8E6,
+              rock: 0xFF324A75,
+              rockShade: 0xFF1F3054,
+              rockDark: 0xFF172644,
+              haze: 0xFF2A4677,
+            ),
+          ),
+        ),
+        near,
+        0.13,
+      ),
+      (keep(pineForest(width: width, height: trees, seed: 7)), trees, 0.18),
+    ];
+    _sleigh = [keep(sleigh(0)), keep(sleigh(1))];
+    _sleighBack = [keep(mirrored(sleigh(0))), keep(mirrored(sleigh(1)))];
   }
 
   @override
@@ -187,59 +244,147 @@ class IceSky extends WorldSky {
     final height = frame.height;
     blit(canvas, _sky, 0, 0, pixel);
     _aurora(canvas, frame);
-    final farY = height - _farHeight + (frame.climb * 0.08).floor();
-    if (farY < height) blit(canvas, _far, 0, farY, pixel);
-    final nearY = height - _nearHeight + (frame.climb * 0.15).floor();
-    if (nearY < height) blit(canvas, _near, 0, nearY, pixel);
+    _santa(canvas, frame);
+    for (final (image, rows, parallax) in _layers) {
+      final y = height - rows + (frame.climb * parallax).floor();
+      if (y < height) blit(canvas, image, 0, y, pixel);
+    }
     _snow(canvas, frame);
   }
 
-  /// Two curtains of light that sway and shimmer in vertical rays: a pale
-  /// green hem, green and teal folds and a violet fringe on top.
+  /// Where Santa is at [time]: null while he is away, else how far across
+  /// (0 to 1) and which way, left to right on even trips.
+  static ({double across, bool right})? santaAt(double time) {
+    final trip = (time / santaEvery).floor();
+    final into = time - trip * santaEvery - (santaEvery - santaTime) / 2;
+    if (into < 0 || into > santaTime) return null;
+    return (across: into / santaTime, right: trip.isEven);
+  }
+
+  /// Santa's sleigh and reindeer fly across the sky, rising and dipping a
+  /// little, with a trail of sparkles behind.
+  void _santa(Canvas canvas, SkyFrame frame) {
+    final at = santaAt(frame.time);
+    if (at == null) return;
+    final pixel = frame.pixel;
+    final width = frame.width;
+    final image = (at.right
+        ? _sleigh
+        : _sleighBack)[(frame.time * 6).floor() % 2];
+    final span = width + image.width * 2;
+    final x = at.right
+        ? (-image.width + at.across * span).round()
+        : (width + image.width - at.across * span).round() - image.width;
+    final y =
+        (frame.height * 0.11 +
+                math.sin(at.across * math.pi * 3) * 6 -
+                math.sin(at.across * math.pi) * 10)
+            .round();
+    // Sparkles left behind the sleigh.
+    for (var i = 1; i <= 14; i++) {
+      final back = i * 3;
+      final sx = at.right ? x - back : x + image.width + back;
+      final sy =
+          y +
+          16 +
+          (math.sin((at.across * span - back) * 0.12) * 3).round() +
+          (hash01(i, (frame.time * 8).floor()) * 3).floor();
+      final alpha = (1 - i / 15) * 0.9;
+      block(
+        canvas,
+        sx,
+        sy,
+        1,
+        1,
+        i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFFFFFFFF),
+        alpha,
+        pixel,
+      );
+    }
+    blit(canvas, image, x, y, pixel);
+  }
+
+  /// Curtains of light hanging in the sky. Each has a bright mint hem that
+  /// folds and sways; above it rays of green rise into teal and fade to
+  /// violet. The rays brighten and dim as ripples run along the curtain.
   void _aurora(Canvas canvas, SkyFrame frame) {
     final width = frame.width;
     final height = frame.height;
     final pixel = frame.pixel;
     final t = frame.time;
-    for (var band = 0; band < 2; band++) {
-      final phase = band * 2.3;
-      final strength = band == 0 ? 1.0 : 0.55;
-      final base = height * (0.21 + band * 0.09);
-      for (var x = 0; x < width; x += 2) {
+    // Top colour first.
+    const bands = [
+      (Color(0xFFB45CE8), 0.07),
+      (Color(0xFF5A86E8), 0.09),
+      (Color(0xFF22C9B4), 0.24),
+      (Color(0xFF34F0A2), 0.42),
+      (Color(0xFF9CFFC8), 0.62),
+    ];
+    final climb = (frame.climb * 0.03).floor();
+    for (var curtain = 0; curtain < 3; curtain++) {
+      final phase = curtain * 2.1;
+      final strength = const [1.0, 0.7, 0.45][curtain];
+      final base = height * (0.24 + curtain * 0.07) + climb;
+      final reach = height * (0.16 - curtain * 0.03);
+      for (var x = 0; x < width; x++) {
         final u = x / width;
-        final wave =
-            math.sin(u * 5.2 + t * 0.22 + phase) * height * 0.045 +
-            math.sin(u * 12.5 - t * 0.37 + phase * 1.7) * height * 0.014;
-        final bottom = (base + wave).round();
-        final rays =
+        final hem =
+            base +
+            math.sin(u * 4.1 + t * 0.18 + phase) * height * 0.05 +
+            math.sin(u * 11.3 - t * 0.31 + phase * 1.3) * height * 0.018;
+        // Folds: where the hem turns, the curtain is seen edge on.
+        final slope =
+            math.cos(u * 4.1 + t * 0.18 + phase) * 4.1 * 0.05 +
+            math.cos(u * 11.3 - t * 0.31 + phase * 1.3) * 11.3 * 0.018;
+        final fold = (slope.abs() * 2.2).clamp(0.0, 1.0);
+        final ripple =
+            0.5 +
+            0.5 *
+                math.sin(u * 9 - t * 1.1 + phase) *
+                math.sin(u * 3.1 + t * 0.4);
+        final ray =
             0.55 +
             0.45 *
-                math.sin(u * 46 + t * 0.8 + phase) *
-                math.sin(u * 15 - t * 0.31 + phase);
-        final swell = 0.5 + 0.5 * math.sin(u * 2.7 - t * 0.17 + phase);
-        final glow = strength * rays * (0.25 + 0.75 * swell);
-        if (glow < 0.06) continue;
-        final tall = (height * (0.08 + 0.09 * swell)).round();
-        final low = (tall * 0.35).round();
-        final mid = (tall * 0.35).round();
-        final top = tall - low - mid;
-        var y = bottom - 2;
-        block(canvas, x, y, 2, 2, const Color(0xFFC8FFE4), 0.8 * glow, pixel);
-        y -= low;
-        block(canvas, x, y, 2, low, const Color(0xFF45F0A4), 0.5 * glow, pixel);
-        y -= mid;
-        block(canvas, x, y, 2, mid, const Color(0xFF2CC4B8), 0.3 * glow, pixel);
-        y -= top;
+                (smoothNoise(x / 2.2 + t * 2.5, curtain * 7.0, period: 4096) *
+                            2 -
+                        1)
+                    .abs();
+        final glow = strength * ray * (0.35 + 0.65 * ripple) * (1 + fold * 0.6);
+        if (glow < 0.05) continue;
+        final tall = reach * (0.55 + 0.45 * ripple) * (1 + fold * 0.3);
+        final bottom = hem.round();
+        // The bands from the top down, each a share of the height.
+        var y = (bottom - tall).round();
+        const shares = [0.14, 0.14, 0.22, 0.34, 0.16];
+        for (var b = 0; b < bands.length; b++) {
+          final rows = math.max(1, (tall * shares[b]).round());
+          final (color, alpha) = bands[b];
+          block(canvas, x, y, 1, rows, color, alpha * glow, pixel);
+          y += rows;
+        }
+        // The hem: a bright line, with a soft glow just under it.
         block(
           canvas,
           x,
-          y,
-          2,
-          top,
-          const Color(0xFF8A6CF0),
-          0.16 * glow,
+          bottom,
+          1,
+          1,
+          const Color(0xFFE4FFF0),
+          (0.75 * glow).clamp(0.0, 0.95),
           pixel,
         );
+        if (bayer(x, bottom + 1) < 0.5) {
+          block(
+            canvas,
+            x,
+            bottom + 1,
+            1,
+            1,
+            const Color(0xFF7CFFB8),
+            0.35 * glow,
+            pixel,
+          );
+        }
       }
     }
   }
@@ -304,6 +449,9 @@ class MoonSky extends WorldSky {
   late Image _sky;
   late Image _surface;
   late int _surfaceHeight;
+  late Image _flag;
+  var _flagX = 0;
+  var _flagGround = 0;
 
   /// The Earth frame shown at [time].
   static int earthFrame(double time) =>
@@ -321,9 +469,22 @@ class MoonSky extends WorldSky {
     );
     _sky = keep(sky);
     _surfaceHeight = math.max(16, (height * 0.16).round());
-    _surface = keep(
-      lunarHorizon(width: width, height: _surfaceHeight, seed: 5),
-    );
+    final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
+    // The flag stands on the near slope, left of the middle.
+    _flagX = (width * 0.2).round();
+    var ground = 0;
+    while (ground < surface.height - 1 && surface.at(_flagX + 1, ground) == 0) {
+      ground++;
+    }
+    _flagGround = ground + 3;
+    bootprints(surface, _flagX + 6, _flagGround + 2);
+    bootprints(surface, _flagX - 26, _flagGround + 5, count: 5);
+    // The pole's shadow across the dust.
+    for (var i = 0; i < 12; i++) {
+      surface.put(_flagX + 2 + i, _flagGround + 1, 0xFF50525D);
+    }
+    _surface = keep(surface);
+    _flag = keep(kazakhFlag(poleHeight: math.max(26, (height * 0.07).round())));
   }
 
   /// A faint, clumpy band of dust and crowded stars from the upper left to
@@ -353,7 +514,10 @@ class MoonSky extends WorldSky {
     _stars(canvas, frame);
     _earth(canvas, frame);
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
-    if (y < frame.height) blit(canvas, _surface, 0, y, pixel);
+    if (y < frame.height) {
+      blit(canvas, _flag, _flagX, y + _flagGround - _flag.height + 1, pixel);
+      blit(canvas, _surface, 0, y, pixel);
+    }
   }
 
   void _stars(Canvas canvas, SkyFrame frame) {
@@ -460,12 +624,202 @@ class FireSky extends WorldSky {
     final height = frame.height;
     blit(canvas, _sky, 0, 0, pixel);
     final top = height - _volcanoHeight + (frame.climb * 0.08).floor();
+    final eruption = frame.eruption;
     if (top < height) {
       _smoke(canvas, frame, _craterX, top + _craterY);
+      if (eruption != null) {
+        _plume(canvas, frame, _craterX, top + _craterY, eruption);
+      }
       blit(canvas, _volcano, 0, top, pixel);
       _craterGlow(canvas, frame, _craterX, top + _craterY);
+      if (eruption != null) {
+        _erupt(canvas, frame, _craterX, top + _craterY, eruption);
+      }
     }
     _embers(canvas, frame);
+    if (eruption != null && eruption < 0.15) {
+      // The blast lights the whole sky for a moment.
+      block(
+        canvas,
+        0,
+        0,
+        frame.width,
+        height,
+        const Color(0xFFFF7A2A),
+        0.22 * (1 - eruption / 0.15),
+        pixel,
+      );
+    }
+  }
+
+  /// How strong an eruption is at [t]: it bursts, holds and dies down.
+  static double eruptionStrength(double t) =>
+      t < 0.1 ? t / 0.1 : (t > 0.7 ? (1 - t) / 0.3 : 1.0);
+
+  /// A dark column of ash boils up over the crater while it erupts.
+  void _plume(Canvas canvas, SkyFrame frame, int x, int y, double t) {
+    final strength = eruptionStrength(t);
+    final pixel = frame.pixel;
+    // A wide glow over the crater lights the bottom of the column.
+    _puff(
+      canvas,
+      x,
+      y - 6,
+      26,
+      const Color(0xFFFF6A1E),
+      0.28 * strength,
+      pixel,
+    );
+    _puff(canvas, x, y - 4, 14, const Color(0xFFFFB040), 0.3 * strength, pixel);
+    const puffs = 28;
+    for (var i = 0; i < puffs; i++) {
+      final age = (t * 2.2 + i / puffs) % 1;
+      final r = (6 + age * 28).round();
+      final px = (x + math.sin(i * 1.7 + age * 4) * (3 + age * 16)).round();
+      final py = (y - 6 - age * 220 * (0.45 + strength * 0.55)).round();
+      final alpha = 0.85 * strength * (1 - age) * math.min(1.0, age * 6);
+      _puff(canvas, px, py + 3, r, const Color(0xFFC0501C), alpha * 0.7, pixel);
+      _puff(canvas, px, py, r, const Color(0xFF2A1416), alpha, pixel);
+      _puff(
+        canvas,
+        px - r ~/ 3,
+        py - r ~/ 3,
+        r ~/ 2,
+        const Color(0xFF4A2A26),
+        alpha * 0.6,
+        pixel,
+      );
+    }
+  }
+
+  /// Lava fountains out of the crater: glowing blobs fly up and fall back
+  /// on the slopes, bombs trail smoke, and bright rivers run down the
+  /// flanks.
+  void _erupt(Canvas canvas, SkyFrame frame, int x, int y, double t) {
+    final strength = eruptionStrength(t);
+    final pixel = frame.pixel;
+    const blobs = 64;
+    const fall = 70.0;
+    for (var i = 0; i < blobs; i++) {
+      // Each blob is thrown once per cycle of its own length.
+      final cycle = 0.9 + hash01(i, 61) * 0.8;
+      final life = (t * 4 / cycle + hash01(i, 62)) % 1;
+      final speed = (60 + hash01(i, 63) * 90) * strength;
+      final angle = (hash01(i, 64) - 0.5) * 1.4;
+      final time = life * cycle * 1.6;
+      double ax(double s) => x + math.sin(angle) * speed * s;
+      double ay(double s) => y - 3 - math.cos(angle) * speed * s + fall * s * s;
+      final px = ax(time);
+      final py = ay(time);
+      if (py > y + 40) continue;
+      final hot = life < 0.45;
+      final size = i % 5 == 0 ? 3 : 2;
+      // Every blob leaves a short trail: smoke behind bombs, sparks
+      // behind the rest.
+      for (var k = 1; k <= (size == 3 ? 5 : 2); k++) {
+        final back = time - k * 0.035;
+        if (back < 0) break;
+        block(
+          canvas,
+          ax(back).floor(),
+          ay(back).floor(),
+          size == 3 ? 2 : 1,
+          size == 3 ? 2 : 1,
+          size == 3 ? const Color(0xFF3A2224) : const Color(0xFFFF8A24),
+          0.6 * strength * (1 - k / 6),
+          pixel,
+        );
+      }
+      // A soft glow, then the blob with a bright core.
+      block(
+        canvas,
+        px.floor() - 1,
+        py.floor() - 1,
+        size + 2,
+        size + 2,
+        const Color(0xFFFF5A1A),
+        0.35 * strength,
+        pixel,
+      );
+      block(
+        canvas,
+        px.floor(),
+        py.floor(),
+        size,
+        size,
+        hot ? const Color(0xFFFFB43A) : const Color(0xFFE0501A),
+        (0.95 * strength).clamp(0.0, 1.0),
+        pixel,
+      );
+      if (hot) {
+        block(
+          canvas,
+          px.floor(),
+          py.floor(),
+          1,
+          1,
+          const Color(0xFFFFF4B0),
+          strength,
+          pixel,
+        );
+      }
+    }
+    // A fountain of lava over the vent, widest at its root.
+    final jet = (34 * strength).round();
+    for (var k = 0; k < jet; k++) {
+      final share = k / math.max(1, jet);
+      final wobble = (math.sin(frame.time * 18 + k * 0.4) * (1 + share * 2))
+          .round();
+      final w = (7 - share * 4).round();
+      block(
+        canvas,
+        x - w ~/ 2 - 1 + wobble,
+        y - 2 - k,
+        w + 2,
+        1,
+        const Color(0xFFFF5A1A),
+        0.4 * strength,
+        pixel,
+      );
+      block(
+        canvas,
+        x - w ~/ 2 + wobble,
+        y - 2 - k,
+        w,
+        1,
+        share < 0.5 ? const Color(0xFFFFF0A0) : const Color(0xFFFFA02E),
+        0.95 * strength,
+        pixel,
+      );
+    }
+    // Rivers of lava run down both flanks as the eruption goes on.
+    for (final side in [-1, 1]) {
+      final length = (t * 90).round();
+      for (var k = 0; k < length; k++) {
+        final rx = x + side * (2 + k * 0.9 + math.sin(k * 0.3 + side) * 2);
+        final ry = y + 1 + k * 0.55;
+        block(
+          canvas,
+          rx.floor() - 1,
+          ry.floor(),
+          5,
+          2,
+          const Color(0xFFFF5A1A),
+          0.3 * strength,
+          pixel,
+        );
+        block(
+          canvas,
+          rx.floor(),
+          ry.floor(),
+          3,
+          1,
+          k > length - 5 ? const Color(0xFFFFF0A0) : const Color(0xFFFF9A2A),
+          0.9 * strength,
+          pixel,
+        );
+      }
+    }
   }
 
   /// A plume of smoke rolls up out of the crater and drifts aside, its

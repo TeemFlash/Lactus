@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/game/art/ice_art.dart';
+import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
@@ -184,5 +186,46 @@ void main() {
     expect(MoonSky.earthFrame(MoonSky.earthTurn + step / 2), 0);
     // Slowly: one full turn takes well over half a minute.
     expect(MoonSky.earthTurn, greaterThan(30));
+  });
+
+  test('alpine peaks stand on the bottom edge and carry snow', () {
+    const colors = AlpineColors(
+      snow: 0xFF000001,
+      snowShade: 0xFF000002,
+      rock: 0xFF000003,
+      rockShade: 0xFF000004,
+      rockDark: 0xFF000005,
+      haze: 0xFF000006,
+    );
+    final range = alpineRange(width: 160, height: 70, seed: 5, colors: colors);
+    for (var x = 0; x < range.width; x++) {
+      expect(range.at(x, range.height - 1) >>> 24, isNonZero, reason: '$x');
+    }
+    final top = [for (var x = 0; x < range.width; x++) range.at(x, 0)];
+    expect(top.where((c) => c == 0).length, greaterThan(range.width ~/ 2));
+    expect(range.pixels.where((c) => c == colors.snow).length, greaterThan(40));
+  });
+
+  test('Santa flies across the ice sky now and then, each way in turn', () {
+    expect(IceSky.santaAt(0), isNull);
+    final first = IceSky.santaAt(IceSky.santaEvery / 2)!;
+    final second = IceSky.santaAt(IceSky.santaEvery * 1.5)!;
+    expect(first.across, closeTo(0.5, 0.01));
+    expect(first.right, isNot(second.right));
+    final later = IceSky.santaAt(IceSky.santaEvery / 2 + 1)!;
+    expect(later.across, greaterThan(first.across));
+  });
+
+  test('the flag on the Moon is sky blue with a gold sun', () {
+    final flag = kazakhFlag();
+    final colors = flag.pixels.toList();
+    int count(bool Function(int r, int g, int b) test) => colors
+        .where((c) => c >>> 24 != 0)
+        .where((c) => test((c >> 16) & 255, (c >> 8) & 255, c & 255))
+        .length;
+    final blue = count((r, g, b) => b > 150 && g > 120 && r < 120);
+    final gold = count((r, g, b) => r > 200 && g > 150 && b < 110);
+    expect(blue, greaterThan(300));
+    expect(gold, greaterThan(30));
   });
 }
