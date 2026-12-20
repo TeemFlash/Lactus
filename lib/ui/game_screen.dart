@@ -14,6 +14,7 @@ import '../game/hoop_flick_game.dart';
 import '../game_core/game_session.dart';
 import 'game_background.dart';
 import 'game_menu.dart';
+import 'menu_theme.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -661,6 +662,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     onRestart: () =>
                         _start(challenge: _challenge?.definition.id),
                     importingPhoto: _importingPhoto,
+                    theme: WorldMenuTheme.of(_game.core.world),
                   ),
                 if (_challengeResult && _challenge != null)
                   ChallengeResultPanel(

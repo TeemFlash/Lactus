@@ -33,12 +33,12 @@ The ball rests on a pixel hill under a sky full of floating islands. Pull back, 
 | Step | Action | What happens |
 | --- | --- | --- |
 | Start | Tap anywhere outside the buttons on the main menu | Classic begins on the hill; a pulsing TAP TO PLAY replaces a Play button |
-| Aim | Touch anywhere and pull back | The dotted arc previews the jump, wall bounces included |
+| Aim | Touch anywhere and pull back | The ball stays put; the dotted arc previews the jump, wall bounces included |
 | Jump | Release your finger | The ball flies the opposite way; drag distance sets the power |
 | Score | Come down on a higher island | The camera rises to it and new islands appear above |
 | Miss | The ball falls below the screen | A card shows the score and your best; a new drag starts another attempt |
 
-Islands are solid from above only: the ball flies up through them and lands when it comes down. The first island always floats over open ground right of the start. Higher up, islands get narrower and further apart. Landing back on the same island, or on the hill, earns nothing and breaks the streak.
+Islands are solid from above only: the ball flies up through them and lands when it comes down. The ball has inertia: after a landing it rolls on a little in the direction it was flying, rolls down slopes of the hill, and rolls off an edge it hangs over. You can jump while it rolls, but the jump is weaker (60% of the speed) and the aiming dots turn amber. The first island always floats over open ground right of the start. Higher up, islands get narrower and further apart. Landing back on the same island, or on the hill, earns nothing and breaks the streak.
 
 ### What a landing is worth
 
@@ -63,8 +63,8 @@ In a classic round, portals open at random scores: each round draws new threshol
 | World | Portal | What changes |
 | --- | --- | --- |
 | Pixel Lands (home) | Green with a gold rim, a house above | The world every round starts in. Pixel blocks cover the screen on the way back |
-| Ice Peak | Ice blue, a snowflake above | Points ×2. The ice is slippery: a ball keeps part of its sideways speed, slides on and can slide off the edge. You can aim while it slides. A night sky with the northern lights, snowy ranges and falling snow; frost creeps over the screen on the way in |
-| The Moon | Violet with stars, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Grey cratered islands with floating pebbles, the Milky Way, and the Earth turning slowly in the sky (one turn in 48 seconds); a star iris closes on the portal on the way in |
+| Ice Peak | Ice blue, a snowflake above | Points ×2. The ice is slippery: the ball keeps more of its speed and rolls much further, often off the edge. A night sky with the northern lights, snowy ranges and falling snow; frost creeps over the screen on the way in |
+| The Moon | Violet with stars, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Instead of islands the ball hops across meteorites: round cratered rocks, still glowing orange on the side that burned on the way in, with cracks and sparks, the Milky Way, and the Earth turning slowly in the sky (one turn in 48 seconds); a star iris closes on the portal on the way in |
 | Ember Lands | Orange and red, a flame above | Points ×3. Lava rises from below. It starts just under the screen, creeps up a little faster every second you stay, and never drops far behind as you climb; it waits while the ball rides a portal. If it reaches the ball, the round is over. Dark stone islands with glowing veins, dripping lava and small fires, a volcano with lava running down its flanks and a plume of smoke, ash clouds and rising embers; flames lick up over the screen on the way in |
 
 From home a portal leads to Ice Peak, the Moon or the Ember Lands. Away from home, only the portal with the house leads back, and it turns up more often the longer you search: 30% for the first portal in a world, 15% more for each one after, up to 75%. A new round always starts at home.
@@ -75,7 +75,7 @@ From home a portal leads to Ice Peak, the Moon or the Ember Lands. Away from hom
     <td align="center"><img src="docs/screenshots/ice.png" width="230" alt="Ice Peak: snowy islands with icicles under the northern lights, the Ice Peak ×2 badge and a dotted aim"><br><b>Ice Peak</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/moon.png" width="230" alt="The Moon: grey cratered islands, the Earth in the sky and the curve of the Moon below, The Moon ×2 badge"><br><b>The Moon</b></td>
+    <td align="center"><img src="docs/screenshots/moon.png" width="230" alt="The Moon: the ball aims at meteorites glowing orange on one side, the Earth in the sky and the curve of the Moon below, The Moon ×2 badge"><br><b>The Moon</b></td>
     <td align="center"><img src="docs/screenshots/fire.png" width="230" alt="Ember Lands: dark stone islands over a volcano, lava rising at the bottom with the warning to jump higher, the Ember Lands ×3 badge and a dotted aim"><br><b>Ember Lands</b></td>
   </tr>
 </table>
@@ -113,7 +113,7 @@ Choose the painted islands sky, a light background, an indoor court, or its even
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Ball catalog: Classic, Graffiti, Galaxy, Lava, Ice, and Chrome"><br><b>Your shot, your style</b></td>
-    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Lactus settings: sound, vibration, and Russian or English language selection"><br><b>Your settings</b></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Settings on Ice Peak in frost blue: sound, vibration, and Russian or English language selection, with snowflakes and an icy ground strip"><br><b>Your settings</b></td>
   </tr>
 </table>
 
@@ -130,8 +130,10 @@ The menus follow four classic rules of interface design.
 | Jakob's law: people expect what other games do | Tap to play, pause in the corner, a game over card with score and best, a standard back arrow |
 | Law of proximity: related things sit together | Best score sits by the trophy, score and best share the pause header, sound and vibration share one card |
 
+The start screen has one look. Once a round is on, pause, settings and the pages opened from them take the look of the world the ball is in: its colours, pixel titles and a strip of its ground. A forest night with wooden buttons at home, frost blue on Ice Peak, space violet with a falling meteorite on the Moon, ash and sparks in the Ember Lands. The buttons stay in the same places in every world.
+
 <p align="center">
-  <img src="docs/screenshots/pause.png" width="280" alt="Pause menu: score 9 and best 14 at the top, a large Resume button, Restart and Menu, then My ball and High scores links">
+  <img src="docs/screenshots/pause.png" width="280" alt="Pause on the Moon in space violet: score 13 at the top, pixel PAUSED title, a large violet Resume button, Restart and Menu in meteorite orange, then My ball and High scores links over a strip of moon dust">
   <img src="docs/screenshots/game-over.png" width="280" alt="Game over card with a score of 9 and a best of 14 over the island sky">
 </p>
 
@@ -143,7 +145,7 @@ The game works offline. There is no registration, advertising, in-app purchasing
 
 | Layer | Responsibility |
 | --- | --- |
-| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, ice slides, rising lava, and scoring without Flutter or Flame dependencies |
+| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, rolling with inertia, rising lava, and scoring without Flutter or Flame dependencies |
 | Flame / `game` | Rendering, generated pixel islands and world skies, pixel ball, portal and Earth sprites, transitions, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
 | `data` | Player profile, ball catalog, languages, and challenge rules |
@@ -191,7 +193,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **159 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon, the Ember Lands and back home, where each portal may lead, ice slides that stop or run off the edge, aiming during a slide, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies, the volcano and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
+Both checks were run before publication: no analyzer issues and **168 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles with meteorites on the Moon, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon, the Ember Lands and back home, where each portal may lead, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies, the volcano and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
 
 ### Build for Android
 

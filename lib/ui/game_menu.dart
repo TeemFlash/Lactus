@@ -8,6 +8,7 @@ import '../data/app_language.dart';
 import '../data/challenges.dart';
 import '../data/customization_catalog.dart';
 import '../data/player_profile.dart';
+import 'menu_theme.dart';
 
 enum MenuPage { home, pause, balls, backgrounds, records, settings, challenges }
 
@@ -26,6 +27,7 @@ class GameMenu extends StatelessWidget {
     required this.onChallenge,
     this.onRestart,
     this.importingPhoto = false,
+    this.theme = WorldMenuTheme.classic,
   });
 
   final MenuPage page;
@@ -43,11 +45,23 @@ class GameMenu extends StatelessWidget {
   final VoidCallback? onRestart;
   final bool importingPhoto;
 
-  static const _ink = Color(0xFF606060);
-  static const _muted = Color(0xFFA4A4A4);
-  static const _orange = Color(0xFFFF8C00);
-  static const _blue = Color(0xFF12AFEC);
-  static const _paper = Color(0xFFE8E8E8);
+  /// The look of every page but the start screen, which stays [WorldMenuTheme.classic].
+  final WorldMenuTheme theme;
+
+  WorldMenuTheme get _look =>
+      page == MenuPage.home ? WorldMenuTheme.classic : theme;
+  Color get _ink => _look.ink;
+  Color get _muted => _look.muted;
+  Color get _orange => _look.accent;
+  Color get _blue => _look.primary;
+
+  TextStyle _titleStyle(double size) => TextStyle(
+    color: _look.title,
+    fontFamily: _look.titleFont,
+    fontSize: _look.titleFont == null ? size : size * 0.72,
+    fontWeight: FontWeight.w900,
+    height: _look.titleFont == null ? null : 1.4,
+  );
 
   String _t(String ru, String en) => profile.language.text(ru, en);
 
@@ -62,37 +76,41 @@ class GameMenu extends StatelessWidget {
         key: Key('menu-${page.name}'),
         color: page == MenuPage.home
             ? Colors.transparent
-            : (page == MenuPage.settings ? const Color(0xFFF3F1EE) : _paper)
+            : (page == MenuPage.settings && _look == WorldMenuTheme.classic
+                      ? const Color(0xFFF3F1EE)
+                      : _look.background)
                   .withValues(alpha: page == MenuPage.pause ? 0.90 : 0.98),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: DefaultTextStyle(
-                    style: const TextStyle(
-                      color: _ink,
-                      fontSize: 16,
-                      fontFamily: 'Roboto',
-                      fontWeight: FontWeight.w700,
+        child: _withScenery(
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: DefaultTextStyle(
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 16,
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.w700,
+                      ),
+                      child: switch (page) {
+                        MenuPage.home => _fill(
+                          constraints.maxHeight - 32,
+                          _home(context, constraints.biggest),
+                        ),
+                        MenuPage.pause => _fill(
+                          constraints.maxHeight - 32,
+                          _pause(context),
+                        ),
+                        MenuPage.balls => _balls(context),
+                        MenuPage.backgrounds => _backgrounds(context),
+                        MenuPage.records => _records(),
+                        MenuPage.settings => _settings(context),
+                        MenuPage.challenges => _challenges(context),
+                      },
                     ),
-                    child: switch (page) {
-                      MenuPage.home => _fill(
-                        constraints.maxHeight - 32,
-                        _home(context, constraints.biggest),
-                      ),
-                      MenuPage.pause => _fill(
-                        constraints.maxHeight - 32,
-                        _pause(context),
-                      ),
-                      MenuPage.balls => _balls(context),
-                      MenuPage.backgrounds => _backgrounds(context),
-                      MenuPage.records => _records(),
-                      MenuPage.settings => _settings(context),
-                      MenuPage.challenges => _challenges(context),
-                    },
                   ),
                 ),
               ),
@@ -102,6 +120,13 @@ class GameMenu extends StatelessWidget {
       ),
     ),
   );
+
+  /// The world's scenery under the page, when the page has one.
+  Widget _withScenery(Widget child) {
+    final world = page == MenuPage.home ? null : _look.scenery;
+    if (world == null) return child;
+    return CustomPaint(painter: MenuScenery(world), child: child);
+  }
 
   /// At least a screen tall, so [child] can push its actions down to the
   /// thumb; it still scrolls when the text is very large.
@@ -229,14 +254,10 @@ class GameMenu extends StatelessWidget {
                 children: [
                   Text(
                     '${profile.bestScore}',
-                    style: const TextStyle(color: _ink, fontSize: 24),
+                    style: TextStyle(color: _ink, fontSize: 24),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(
-                    Icons.emoji_events_rounded,
-                    color: _orange,
-                    size: 28,
-                  ),
+                  Icon(Icons.emoji_events_rounded, color: _orange, size: 28),
                 ],
               ),
             ),
@@ -266,7 +287,7 @@ class GameMenu extends StatelessWidget {
                   _t('СЧЁТ  $score', 'SCORE  $score'),
                   key: const Key('pause-score'),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: _ink, fontSize: 22),
+                  style: TextStyle(color: _ink, fontSize: 22),
                 ),
                 Text(
                   _t(
@@ -275,7 +296,7 @@ class GameMenu extends StatelessWidget {
                   ),
                   key: const Key('pause-best'),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: _muted, fontSize: 15),
+                  style: TextStyle(color: _muted, fontSize: 15),
                 ),
               ],
             ),
@@ -286,11 +307,17 @@ class GameMenu extends StatelessWidget {
       Text(
         _t('ПАУЗА', 'PAUSED'),
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: _muted,
-          fontSize: 46,
-          fontWeight: FontWeight.w900,
-        ),
+        style: _look.titleFont == null
+            ? TextStyle(
+                color: _muted,
+                fontSize: 46,
+                fontWeight: FontWeight.w900,
+              )
+            : _titleStyle(46).copyWith(
+                shadows: [
+                  Shadow(color: _look.background, offset: const Offset(3, 3)),
+                ],
+              ),
       ),
       const Spacer(),
       const SizedBox(height: 28),
@@ -316,14 +343,14 @@ class GameMenu extends StatelessWidget {
                   key: 'restart-game',
                   label: _t('ЗАНОВО', 'RESTART'),
                   icon: Icons.replay_rounded,
-                  color: _orange,
+                  color: _look.secondary,
                   onTap: onRestart,
                 ),
               _pill(
                 key: 'go-home',
                 label: _t('В МЕНЮ', 'MENU'),
                 icon: Icons.home_rounded,
-                color: _orange,
+                color: _look.secondary,
                 onTap: onHome,
               ),
             ]),
@@ -439,7 +466,7 @@ class GameMenu extends StatelessWidget {
             preview: ColoredBox(
               color: Color(background.color),
               child: background.asset == null
-                  ? const Center(
+                  ? Center(
                       child: Icon(
                         Icons.wallpaper_rounded,
                         color: _muted,
@@ -468,7 +495,7 @@ class GameMenu extends StatelessWidget {
               File(path),
               cacheWidth: 256,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => const Center(
+              errorBuilder: (context, error, stackTrace) => Center(
                 child: Icon(Icons.photo_outlined, color: _muted, size: 36),
               ),
             ),
@@ -495,7 +522,7 @@ class GameMenu extends StatelessWidget {
       Text(
         _t('НА ЭТОМ ТЕЛЕФОНЕ', 'ON THIS PHONE'),
         textAlign: TextAlign.center,
-        style: const TextStyle(color: _muted, fontSize: 13),
+        style: TextStyle(color: _muted, fontSize: 13),
       ),
       const SizedBox(height: 24),
       if (profile.highScores.isEmpty)
@@ -503,7 +530,7 @@ class GameMenu extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Column(
             children: [
-              const Icon(Icons.emoji_events_outlined, size: 64, color: _orange),
+              Icon(Icons.emoji_events_outlined, size: 64, color: _orange),
               const SizedBox(height: 20),
               Text(
                 _t('Первый рекорд впереди', 'Your first record awaits'),
@@ -516,8 +543,10 @@ class GameMenu extends StatelessWidget {
         for (var index = 0; index < profile.highScores.length; index++)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 19),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFD3D3D3))),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: _muted.withValues(alpha: .35)),
+              ),
             ),
             child: Row(
               children: [
@@ -542,7 +571,7 @@ class GameMenu extends StatelessWidget {
                 Flexible(
                   child: Text(
                     _t('ОЧКОВ', 'POINTS'),
-                    style: const TextStyle(color: _muted, fontSize: 14),
+                    style: TextStyle(color: _muted, fontSize: 14),
                   ),
                 ),
               ],
@@ -564,22 +593,15 @@ class GameMenu extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              _t('Настройки', 'Settings'),
-              style: const TextStyle(
-                color: Color(0xFF383642),
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+            child: Text(_t('Настройки', 'Settings'), style: _titleStyle(28)),
           ),
         ],
       ),
       const SizedBox(height: 34),
       // What the game sounds and feels like, in one card; language apart.
       Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        color: _look.card,
+        shape: _cardShape,
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
@@ -591,7 +613,12 @@ class GameMenu extends StatelessWidget {
               onChanged: (value) =>
                   _save(context, () => profile.setSoundEnabled(value)),
             ),
-            const Divider(height: 1, indent: 18, endIndent: 18),
+            Divider(
+              height: 1,
+              indent: 18,
+              endIndent: 18,
+              color: _muted.withValues(alpha: .3),
+            ),
             _toggle(
               key: 'vibration-switch',
               label: _t('Вибрация', 'Vibration'),
@@ -605,13 +632,13 @@ class GameMenu extends StatelessWidget {
       ),
       const SizedBox(height: 28),
       Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        color: _look.card,
+        shape: _cardShape,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.language_rounded, color: Color(0xFF85818B)),
+              Icon(Icons.language_rounded, color: _label),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -619,8 +646,8 @@ class GameMenu extends StatelessWidget {
                   children: [
                     Text(
                       _t('Язык', 'Language'),
-                      style: const TextStyle(
-                        color: Color(0xFF85818B),
+                      style: TextStyle(
+                        color: _label,
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
                       ),
@@ -631,7 +658,9 @@ class GameMenu extends StatelessWidget {
                       isExpanded: true,
                       underline: const SizedBox.shrink(),
                       borderRadius: BorderRadius.circular(18),
-                      style: const TextStyle(
+                      dropdownColor: _look.card,
+                      iconEnabledColor: _muted,
+                      style: TextStyle(
                         color: _ink,
                         fontFamily: 'Roboto',
                         fontSize: 17,
@@ -815,10 +844,22 @@ class GameMenu extends StatelessWidget {
         onPressed: () => _showPhotoCredits(context),
         child: Text(
           _t('Авторы фото', 'Photo credits'),
-          style: const TextStyle(color: _ink, fontSize: 13),
+          style: TextStyle(color: _ink, fontSize: 13),
         ),
       ),
     ],
+  );
+
+  /// Labels inside the settings cards.
+  Color get _label =>
+      _look == WorldMenuTheme.classic ? const Color(0xFF85818B) : _look.ink;
+
+  ShapeBorder get _cardShape => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(_look.titleFont == null ? 24 : 6),
+    side: BorderSide(
+      color: _look.cardBorder,
+      width: _look.titleFont == null ? 0 : 3,
+    ),
   );
 
   Widget _header(String title) => Row(
@@ -833,11 +874,13 @@ class GameMenu extends StatelessWidget {
         child: Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF929292),
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-          ),
+          style: _look.titleFont == null
+              ? const TextStyle(
+                  color: Color(0xFF929292),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                )
+              : _titleStyle(22),
         ),
       ),
       const SizedBox(width: 48),
@@ -968,12 +1011,12 @@ class GameMenu extends StatelessWidget {
     selected: selected,
     label: name,
     child: Material(
-      color: selected ? const Color(0xFFFFE9CD) : const Color(0xFFF1F1F1),
+      color: selected ? _look.choiceSelected : _look.choice,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(5),
         side: BorderSide(
-          color: selected ? _orange : const Color(0xFFD5D5D5),
+          color: selected ? _orange : _look.choiceBorder,
           width: selected ? 3 : 1,
         ),
       ),
@@ -991,7 +1034,8 @@ class GameMenu extends StatelessWidget {
                   Expanded(
                     child: Text(
                       name.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
+                        color: _look == WorldMenuTheme.classic ? null : _ink,
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                       ),
@@ -999,11 +1043,7 @@ class GameMenu extends StatelessWidget {
                   ),
                   if (selected) ...[
                     const SizedBox(width: 6),
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 21,
-                      color: _orange,
-                    ),
+                    Icon(Icons.check_circle_rounded, size: 21, color: _orange),
                   ],
                 ],
               ),
@@ -1025,19 +1065,19 @@ class GameMenu extends StatelessWidget {
     child: SwitchListTile(
       key: Key(key),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      secondary: Icon(icon, color: const Color(0xFF85818B)),
+      secondary: Icon(icon, color: _label),
       title: Text(
         label,
-        style: const TextStyle(
-          color: Color(0xFF85818B),
+        style: TextStyle(
+          color: _label,
           fontSize: 19,
           fontWeight: FontWeight.w800,
         ),
       ),
-      activeThumbColor: const Color(0xFFFF762E),
-      activeTrackColor: const Color(0xFFFFBE98),
+      activeThumbColor: _look.switchThumb,
+      activeTrackColor: _look.switchTrack,
       inactiveThumbColor: Colors.white,
-      inactiveTrackColor: const Color(0xFFB5B2B5),
+      inactiveTrackColor: _look.switchOff,
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       value: value,
       onChanged: onChanged,
@@ -1300,14 +1340,20 @@ class _PillButton extends StatelessWidget {
                   children: [
                     Icon(icon, color: Colors.white, size: large ? 36 : 31),
                     const SizedBox(width: 9),
+                    // One line: a word too long for a half-width button
+                    // shrinks a little instead of breaking in two.
                     Expanded(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: large ? 21 : 17,
-                          fontWeight: FontWeight.w900,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: large ? 21 : 17,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),

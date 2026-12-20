@@ -5,7 +5,9 @@ import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/data/challenges.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
+import 'package:hoop_flick/game_core/worlds.dart';
 import 'package:hoop_flick/ui/game_menu.dart';
+import 'package:hoop_flick/ui/menu_theme.dart';
 
 Widget _menu({
   required PlayerProfile profile,
@@ -18,6 +20,7 @@ Widget _menu({
   VoidCallback? onResume,
   VoidCallback? onRestart,
   VoidCallback? onPickPhoto,
+  WorldMenuTheme theme = WorldMenuTheme.classic,
 }) => MaterialApp(
   home: Scaffold(
     body: Builder(
@@ -36,6 +39,7 @@ Widget _menu({
           onPage: onPage ?? (_) {},
           onChallenge: onChallenge ?? (_) {},
           onRestart: onRestart,
+          theme: theme,
         ),
       ),
     ),
@@ -43,6 +47,61 @@ Widget _menu({
 );
 
 void main() {
+  testWidgets('pause and settings take the look of the world', (tester) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    for (final world in WorldId.values) {
+      final theme = WorldMenuTheme.of(world);
+      for (final page in [MenuPage.pause, MenuPage.settings]) {
+        await tester.pumpWidget(
+          _menu(profile: profile, page: page, score: 3, theme: theme),
+        );
+        final sheet = tester.widget<Material>(
+          find.byKey(Key('menu-${page.name}')),
+        );
+        expect(
+          sheet.color!.withValues(alpha: 1),
+          theme.background,
+          reason: '${world.name} ${page.name}',
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(Key('menu-${page.name}')),
+            matching: find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is MenuScenery,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.pumpWidget(
+        _menu(profile: profile, page: MenuPage.pause, theme: theme),
+      );
+      final resume = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('resume-game')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(resume.color, theme.primary, reason: world.name);
+    }
+    // The start screen keeps its own look in every world.
+    await tester.pumpWidget(
+      _menu(profile: profile, theme: WorldMenuTheme.moon),
+    );
+    final tile = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('open-backgrounds')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(tile.color, const Color(0xFF12AFEC));
+  });
+
   testWidgets('home exposes actual menu actions and starts play', (
     tester,
   ) async {

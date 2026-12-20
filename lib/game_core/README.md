@@ -2,7 +2,7 @@
 
 Pure Dart with no Flutter, Flame, `dart:ui`, or platform services. `game_session.dart` holds the vector and ball types, the islands, the states (idle, aiming, flying, warping, game over), input in world units, fixed-step physics, landings, the camera and island spawning. `worlds.dart` lists the worlds and their rules, `portals.dart` decides when a portal opens and where it leads, `shot_score.dart` holds scoring and the PERFECT streak, and `terrain.dart` traces the walkable line of the starting hill. Numeric settings are in `../config/game_config.dart`.
 
-Flutter passes coordinates already converted to world units: a width of 10 u, an upward Y axis, and the camera offset included. A drag is capped at `maxDrag`; releasing it launches the ball the opposite way, and the drag length sets the speed. New aims are refused while the ball flies or rides a portal; on ice an aim may start while the ball still slides.
+Flutter passes coordinates already converted to world units: a width of 10 u, an upward Y axis, and the camera offset included. A drag is capped at `maxDrag`; releasing it launches the ball the opposite way, and the drag length sets the speed. New aims are refused while the ball flies or rides a portal; an aim may start while the ball still rolls.
 
 ## Flight and landings
 
@@ -29,7 +29,9 @@ Flying into a portal switches the state to warping: the ball is pulled in, and a
 
 `gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
 
-On ice (`slides`) a landing ball keeps `iceKeep` of its sideways speed in `slideSpeed` and slides while idle or aiming, slowed by `iceFriction` and bounced by the side walls. The aim follows it: the throw starts wherever the ball has got to. A ball that slides past the edge of its island drops off it and flies (any aim is cancelled). A portal that is due waits until the slide stops, since the next hop starts from there.
+## Rolling
+
+A landing ball keeps the part of its velocity along the ground, times `rollKeep` (`iceKeep` on ice, where `slides` is set), in `rollSpeed`, and rolls while idle or aiming. `_rest(x)` is the height of the ball's centre where it would touch the ground: the flat top of an island plus the radius, a quarter circle round its corner once the centre is past the edge, and on the hill `groundRest`, the highest point of the profile under the ball's footprint. The slope of that line pulls the ball down (`rollInertia` · g · sinθ) and `rollFriction` (`iceFriction` on ice, both scaled by gravity, so the Moon rolls further) slows it. So a ball rolls on after a landing, rolls down slopes of the hill, and rolls off an edge it hangs over even from a standstill. It drops into flight when the ground falls away faster than gravity, bounces off a step steeper than `rollWallSlope`, and stops below `rollStopSpeed` once nothing pulls it on. The throw starts wherever the ball has got to, at `rollJumpScale` of the speed while it rolls (`launchSpeed`); the preview uses the same speed. A portal that is due waits until the ball stops, since the next hop starts from there.
 
 In the Ember Lands (`risingLava`) `lavaTop` starts `lavaLag` below `cameraBottom` when the world changes and rises every tick at `lavaSpeed`, which grows by `lavaAccel` per second spent there up to `lavaSpeedMax`. It is never more than `lavaLag` below the camera, so climbing fast does not leave it behind. It waits while the ball is warping, and when it reaches the bottom of the ball (standing, aiming or flying) the round is over. Leaving the world or `reset()` sets it back to null.
 
