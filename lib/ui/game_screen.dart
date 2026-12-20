@@ -415,6 +415,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Лава поднимается, прыгай выше!',
       'The lava is rising: jump higher!',
     ),
+    GameState.aiming when _game.core.rolling => _t(
+      'Мяч катится: прыжок слабее',
+      'The ball is rolling: a weaker jump',
+    ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
       'Drag and release to jump onto an island',

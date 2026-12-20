@@ -99,10 +99,11 @@ class GameSession {
   /// World changes this round, the way home included.
   int worldVisits = 0;
 
-  /// Sideways speed of a ball sliding on ice; zero when it holds still.
-  double _slideSpeed = 0;
+  /// Speed along the ground of a rolling ball, + to the right; zero when it
+  /// holds still.
+  double _rollSpeed = 0;
 
-  /// A portal check waits for an ice slide to end.
+  /// A portal check waits for a roll to end.
   bool _portalCheckPending = false;
 
   /// The lava surface in the Ember Lands, and when the ball got there.
@@ -161,9 +162,24 @@ class GameSession {
   /// Launch speed of a full drag in the current world.
   double get maxLaunchSpeed => GameConfig.vMax * _world.speedScale;
 
-  /// Sideways speed of an ice slide; zero when the ball holds still.
-  double get slideSpeed => _slideSpeed;
-  bool get sliding => _slideSpeed != 0;
+  /// Speed of a rolling ball along the ground, + to the right; zero when
+  /// it holds still.
+  double get rollSpeed => _rollSpeed;
+  bool get rolling => _rollSpeed != 0;
+
+  /// Friction that slows a rolling ball, in u/s²: far less on ice, and less
+  /// where gravity is weak, as the ball presses on the ground less.
+  double get rollFriction =>
+      (_world.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
+      _world.gravityScale;
+
+  /// Share of its speed along the ground that a landing ball keeps.
+  double get rollKeep =>
+      _world.slides ? GameConfig.iceKeep : GameConfig.rollKeep;
+
+  /// Launch speed of a full drag right now: weaker while the ball rolls.
+  double get launchSpeed =>
+      maxLaunchSpeed * (rolling ? GameConfig.rollJumpScale : 1);
 
   /// Height of the rising lava in the Ember Lands; null in other worlds.
   double? get lavaTop => _lavaTop;
@@ -192,7 +208,9 @@ class GameSession {
 
   /// Height of the surface the ball rests on.
   double get standingTop =>
-      standing?.top ?? groundHeight(ground, _launchOrigin.x);
+      standing?.top ??
+      groundRest(ground, _launchOrigin.x, GameConfig.ballRadius) -
+          GameConfig.ballRadius;
 
   void resize(double worldHeight) {
     if (!worldHeight.isFinite ||
@@ -207,8 +225,8 @@ class GameSession {
 
   // ── aiming ──────────────────────────────────────────────────────────────
 
-  /// Starts an aim. The ball may still be sliding on ice: the throw then
-  /// starts from wherever it has got to.
+  /// Starts an aim. The ball may still be rolling: the throw then starts
+  /// from wherever it has got to, and is weaker unless it has stopped.
   bool beginAim(Vec2 point) {
     if (_state != GameState.idle || !point.isFinite) return false;
     _aimStart = point;
@@ -245,7 +263,7 @@ class GameSession {
     _aimStart = null;
     _accumulator = 0;
     wallBounces = 0;
-    _slideSpeed = 0;
+    _rollSpeed = 0;
     _portalCheckPending = false;
     _state = GameState.flying;
     return true;
@@ -259,7 +277,7 @@ class GameSession {
     _state = GameState.idle;
   }
 
-  Vec2 get _launchVelocity => _drag * (-maxLaunchSpeed / GameConfig.maxDrag);
+  Vec2 get _launchVelocity => _drag * (-launchSpeed / GameConfig.maxDrag);
 
   /// The first moments of the flight the current drag would launch.
   List<Vec2> previewTrajectory() {
@@ -302,9 +320,9 @@ class GameSession {
         _fly();
       } else if (_state == GameState.warping) {
         _advanceWarp();
-      } else if (_slideSpeed != 0 &&
+      } else if (_rollSpeed != 0 &&
           (_state == GameState.idle || _state == GameState.aiming)) {
-        _slide();
+        _roll();
       }
     }
   }
@@ -366,9 +384,12 @@ class GameSession {
       }
       best = (island: island, top: top, x: x);
     }
-    final hill = groundHeight(ground, target.position.x);
-    if (from >= hill && to < hill && (best == null || hill > best.top)) {
-      best = (island: null, top: hill, x: crossX(hill));
+    // The hill: the ball's centre comes down onto where it would rest.
+    final rest = groundRest(ground, target.position.x, r, ceiling: previous.y);
+    if (previous.y >= rest &&
+        target.position.y < rest &&
+        (best == null || rest - r > best.top)) {
+      best = (island: null, top: rest - r, x: target.position.x);
     }
     return best;
   }
@@ -376,28 +397,28 @@ class GameSession {
   void _land(Touchdown touch) {
     final island = touch.island;
     final incoming = ball.velocity;
-    final x = island == null
-        ? touch.x.clamp(
-            GameConfig.ballRadius,
-            GameConfig.worldWidth - GameConfig.ballRadius,
-          )
-        : touch.x.clamp(island.left, island.right);
+    const r = GameConfig.ballRadius;
+    final x = touch.x.clamp(r, GameConfig.worldWidth - r);
     final fromTop = standingTop;
-    ball.position = Vec2(x, touch.top + GameConfig.ballRadius);
+    standing = island;
+    // On the hill the touchdown already knows the height it came down on.
+    final rest = island == null ? touch.top + r : _rest(x);
+    ball.position = Vec2(x, rest.isFinite ? rest : touch.top + r);
     ball.velocity = const Vec2.zero();
     _launchOrigin = ball.position;
     touchdowns += 1;
     landTime = _simulationTime;
     island?.landTime = _simulationTime;
-    standing = island;
     _state = GameState.idle;
-    _slideSpeed = 0;
     _portalCheckPending = false;
-    // On ice the ball keeps part of its sideways speed and slides on.
-    if (_world.slides && island != null) {
-      final speed = incoming.x * GameConfig.iceKeep;
-      if (speed.abs() > GameConfig.iceStopSpeed) _slideSpeed = speed;
-    }
+    // Inertia: the ball keeps part of its speed along the ground and rolls
+    // on, much further on ice.
+    final slope = _restSlope(x);
+    final along =
+        (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
+    final speed = along * rollKeep;
+    _rollSpeed = speed.abs() > GameConfig.rollStopSpeed ? speed : 0;
+    _startRollingIfLoose();
     final scored =
         island != null &&
         !island.visited &&
@@ -429,8 +450,8 @@ class GameSession {
     _spawnIslands();
     // A portal stays open for one landing; then the next one may open.
     _portal = null;
-    // A sliding ball decides where the hop starts once it stops.
-    if (_slideSpeed != 0) {
+    // A rolling ball decides where the hop starts once it stops.
+    if (_rollSpeed != 0) {
       _portalCheckPending = true;
     } else {
       _openDuePortal();
@@ -447,44 +468,134 @@ class GameSession {
     }
   }
 
-  /// One tick of an ice slide: friction slows the ball until it stops, the
-  /// side walls bounce it, and a ball that runs off its island falls.
-  void _slide() {
+  /// Height of the ball's centre resting at [x] on what it stands on: an
+  /// island's flat top, its corners rounded by the ball, or the hill. Minus
+  /// infinity past an island's corner, where nothing holds it up.
+  /// On the hill, ground higher than [ceiling] is left out: it is a wall
+  /// beside the ball, not ground under it.
+  double _rest(double x, {double ceiling = double.infinity}) {
+    const r = GameConfig.ballRadius;
     final island = standing;
-    if (island == null) {
-      _slideSpeed = 0;
-      return;
+    if (island == null) return groundRest(ground, x, r, ceiling: ceiling);
+    final out = (x - island.x).abs() - island.halfWidth;
+    if (out <= 0) return island.top + r;
+    if (out >= r) return double.negativeInfinity;
+    return island.top + math.sqrt(r * r - out * out);
+  }
+
+  /// Rise over run of [_rest] at [x], for the ball where it is now.
+  double _restSlope(double x) {
+    const step = 0.01;
+    final ceiling = ball.position.y + 0.05;
+    final left = _rest(x - step, ceiling: ceiling);
+    final right = _rest(x + step, ceiling: ceiling);
+    if (!left.isFinite || !right.isFinite) {
+      // At the very lip of an island: the ground falls away outwards.
+      return x > standing!.x ? -10 : 10;
     }
-    final before = _slideSpeed;
-    const decel = GameConfig.iceFriction * GameConfig.fixedDt;
-    var speed = before.abs() <= decel ? 0.0 : before - before.sign * decel;
-    var x = ball.position.x + (before + speed) / 2 * GameConfig.fixedDt;
-    const left = GameConfig.ballRadius;
-    const right = GameConfig.worldWidth - GameConfig.ballRadius;
+    return (right - left) / (2 * step);
+  }
+
+  /// Whether the ball's centre is past the edge of its island, where it
+  /// rests on the corner alone and nothing can hold it there.
+  bool _pastEdge(double x) {
+    final island = standing;
+    return island != null && (x - island.x).abs() > island.halfWidth;
+  }
+
+  /// The pull of gravity along the ground at [x], + towards +x.
+  double _pullAt(double x) {
+    final slope = _restSlope(x);
+    return -gravity *
+        GameConfig.rollInertia *
+        slope /
+        math.sqrt(1 + slope * slope);
+  }
+
+  /// A ball put down where the ground cannot hold it starts to roll: past an
+  /// island's edge, or on a slope steeper than friction allows.
+  void _startRollingIfLoose() {
+    if (_rollSpeed != 0) return;
+    final x = ball.position.x;
+    final pull = _pullAt(x);
+    if (_pastEdge(x)) {
+      _rollSpeed = (x > standing!.x ? 1 : -1) * 1e-6;
+    } else if (pull.abs() > rollFriction) {
+      _rollSpeed = pull.sign * 1e-6;
+    }
+  }
+
+  /// One tick of a rolling ball. Slopes pull it down and friction slows it;
+  /// it stops where the ground is gentle enough to hold it, bounces off the
+  /// side walls and off steps too steep to roll up, and flies off wherever
+  /// the ground falls away faster than it can follow: over an island's edge
+  /// or the cliff.
+  void _roll() {
+    const dt = GameConfig.fixedDt;
+    const r = GameConfig.ballRadius;
+    final x0 = ball.position.x;
+    final y0 = ball.position.y;
+    final slope = _restSlope(x0);
+    final norm = math.sqrt(1 + slope * slope);
+    final pull = -gravity * GameConfig.rollInertia * slope / norm;
+    // On an island's corner nothing holds the ball: friction lets go.
+    final friction = _pastEdge(x0) ? 0.0 : rollFriction;
+    final before = _rollSpeed;
+    var speed = before + (pull - friction * before.sign) * dt;
+    if (speed.sign != before.sign) {
+      // Friction stops the ball; the slope may set it off the other way.
+      speed = pull.abs() > friction ? pull.sign * 1e-6 : 0.0;
+    }
+    final vx = speed / norm;
+    final vy = speed * slope / norm;
+    var x = x0 + vx * dt;
+    const left = r;
+    const right = GameConfig.worldWidth - r;
     if (x < left || x > right) {
       final edge = x < left ? left : right;
       x = 2 * edge - x;
       speed = -speed * GameConfig.wallRestitution;
     }
-    final reach =
-        island.halfWidth + GameConfig.ballRadius * GameConfig.landSlack;
-    if ((x - island.x).abs() > reach) {
-      // Off the edge: the ball drops from the lip of the island and any aim
-      // in progress is lost.
-      _slideSpeed = 0;
+    // Ground it can roll onto, and anything taller ahead: a wall.
+    final y = _rest(
+      x,
+      ceiling: y0 + 0.002 + (x - x0).abs() * GameConfig.rollWallSlope,
+    );
+    final wall = _rest(x);
+    if (wall > y + 0.01 && wall > _rest(x0)) {
+      // Too slow to bounce back: it comes to rest against the wall.
+      final back = -speed * GameConfig.wallRestitution;
+      _rollSpeed = back.abs() < GameConfig.rollStopSpeed ? 0 : back;
+      if (_rollSpeed == 0 && _portalCheckPending) {
+        _portalCheckPending = false;
+        _openDuePortal();
+      }
+      return;
+    }
+    // The ground falls away faster than a free fall: the ball flies off,
+    // and any aim in progress is lost.
+    final fall = y0 + vy * dt - gravity * dt * dt / 2;
+    if (!y.isFinite || y < fall) {
+      _rollSpeed = 0;
       _portalCheckPending = false;
       _aimStart = null;
       _drag = const Vec2.zero();
       _dragLength = 0;
-      ball.position = Vec2(x, ball.position.y);
-      ball.velocity = Vec2(speed, 0);
+      ball.position = Vec2(x, fall);
+      ball.velocity = Vec2(vx, vy - gravity * dt);
       wallBounces = 0;
       _state = GameState.flying;
       return;
     }
-    ball.position = Vec2(x, ball.position.y);
+    ball.position = Vec2(x, y);
     _launchOrigin = ball.position;
-    _slideSpeed = speed;
+    // Slow on ground gentle enough to hold it: the ball stops.
+    if (speed.abs() < GameConfig.rollStopSpeed &&
+        !_pastEdge(x) &&
+        _pullAt(x).abs() <= rollFriction) {
+      speed = 0;
+    }
+    _rollSpeed = speed;
     if (speed == 0 && _portalCheckPending) {
       _portalCheckPending = false;
       _openDuePortal();
@@ -505,7 +616,7 @@ class GameSession {
     _aimStart = null;
     _drag = const Vec2.zero();
     _dragLength = 0;
-    _slideSpeed = 0;
+    _rollSpeed = 0;
     _portalCheckPending = false;
     _state = GameState.gameOver;
   }
@@ -533,7 +644,7 @@ class GameSession {
     standing = null;
     _launchOrigin = Vec2(
       GameConfig.startX,
-      groundHeight(ground, GameConfig.startX) + GameConfig.ballRadius,
+      groundRest(ground, GameConfig.startX, GameConfig.ballRadius),
     );
     ball.position = _launchOrigin;
     ball.velocity = const Vec2.zero();
@@ -630,7 +741,7 @@ class GameSession {
     _world = WorldId.home;
     _warpFrom = WorldId.home;
     worldVisits = 0;
-    _slideSpeed = 0;
+    _rollSpeed = 0;
     _portalCheckPending = false;
     _lavaTop = null;
     portals.reset();
@@ -749,6 +860,8 @@ class GameSession {
       portals.arrived(score);
       ball.position = _launchOrigin;
       ball.velocity = const Vec2.zero();
+      _rollSpeed = 0;
+      _startRollingIfLoose();
     }
     if (t >= 1) {
       _warpPortal = null;

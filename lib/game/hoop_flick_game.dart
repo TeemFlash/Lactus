@@ -72,6 +72,7 @@ class HoopFlickGame extends FlameGame {
   final _fireSky = FireSky();
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
+  bool _lastRolling = false;
   Image? _groundImage;
   String? _groundKey;
 
@@ -239,15 +240,15 @@ class HoopFlickGame extends FlameGame {
     } else if (core.state == GameState.warping &&
         core.warpProgress < GameConfig.warpSwitch) {
       _ballRotation += 14 * dt;
-    } else if (core.sliding) {
-      _ballRotation += core.slideSpeed * GameConfig.ballSpin * dt;
+    } else if (core.rolling) {
+      // Rolling, it turns as far as it travels.
+      _ballRotation += core.rollSpeed / GameConfig.ballRadius * dt;
     }
-    // On ice the throw starts wherever the sliding ball has got to.
-    if (core.state != GameState.aiming) {
-      _preview = const [];
-    } else if (core.sliding) {
-      _preview = core.previewTrajectory();
-    }
+    // The throw starts wherever a rolling ball has got to, and grows to
+    // full strength once it stops.
+    _preview = core.state == GameState.aiming
+        ? core.previewTrajectory()
+        : const [];
     if (core.world != _shownWorld) {
       _shownWorld = core.world;
       _arrivalCamera = core.cameraBottom;
@@ -266,7 +267,7 @@ class HoopFlickGame extends FlameGame {
           core.portal?.id != _lastPortal ||
           core.touchdowns != _lastTouchdowns ||
           lavaWarning != _lastLavaWarning ||
-          (core.sliding && core.state == GameState.aiming) ||
+          core.rolling != _lastRolling ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -276,6 +277,7 @@ class HoopFlickGame extends FlameGame {
       _lastPortal = core.portal?.id;
       _lastTouchdowns = core.touchdowns;
       _lastLavaWarning = lavaWarning;
+      _lastRolling = core.rolling;
       _lastFeedbackVisible = feedbackVisible;
     }
   }
@@ -584,7 +586,10 @@ class HoopFlickGame extends FlameGame {
     _dot.color = const Color(0xFF12301F).withValues(alpha: alpha);
     final outer = _artSquare(at, size);
     canvas.drawRect(outer, _dot);
-    _dot.color = const Color(0xFFFFF6C8).withValues(alpha: alpha);
+    // Amber while the ball rolls and the throw is weaker.
+    _dot.color =
+        (core.rolling ? const Color(0xFFFFB347) : const Color(0xFFFFF6C8))
+            .withValues(alpha: alpha);
     canvas.drawRect(outer.deflate(_pixel), _dot);
   }
 
@@ -656,11 +661,9 @@ class HoopFlickGame extends FlameGame {
     final sheet = _ballSheets[style.id];
     if (sheet == null) return;
     final pixel = _pixel;
-    final aiming = core.state == GameState.aiming;
-    final pull = aiming
-        ? core.drag * (GameConfig.aimStretch / GameConfig.maxDrag)
-        : const Vec2.zero();
-    final position = core.ball.position + pull;
+    // The ball stays where it is while the player aims: the dots show the
+    // throw.
+    final position = core.ball.position;
     var shrink = 1.0;
     if (core.state == GameState.warping &&
         core.warpProgress < GameConfig.warpSwitch) {
@@ -679,15 +682,18 @@ class HoopFlickGame extends FlameGame {
     final width = _ballCellWidth * pixel * shrink;
     final height = _ballCellHeight * pixel * shrink;
     final x = _screenX(position.x);
-    // Resting on an island, the ball sits on the grass line exactly as the
-    // island was drawn, dipping with it.
-    final surface = core.state == GameState.idle
-        ? _surfaces[core.standing?.id]
-        : null;
-    final bottom =
-        surface ??
-        (_screenY(position.y) + GameConfig.ballRadius * _unit * shrink)
-            .roundToDouble();
+    // On an island, the ball sits on the grass line exactly as the island
+    // was drawn, dipping with it, and drops below it as it rolls over the
+    // edge.
+    final grounded =
+        core.state == GameState.idle || core.state == GameState.aiming;
+    final island = grounded ? core.standing : null;
+    final surface = _surfaces[island?.id];
+    final bottom = surface != null
+        ? (surface - (position.y - GameConfig.ballRadius - island!.top) * _unit)
+              .roundToDouble()
+        : (_screenY(position.y) + GameConfig.ballRadius * _unit * shrink)
+              .roundToDouble();
     final rect = Rect.fromLTWH(
       (x - width / 2).roundToDouble(),
       bottom - height,

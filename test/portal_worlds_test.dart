@@ -277,12 +277,12 @@ void main() {
     land();
     rideTo(WorldId.ice);
     final drop = dropOnNext(2.5, from: 0.6);
-    expect(game.sliding, isTrue);
-    expect(game.slideSpeed.sign, drop.side);
-    expect(game.slideSpeed.abs(), closeTo(2.5 * GameConfig.iceKeep, 0.05));
+    expect(game.rolling, isTrue);
+    expect(game.rollSpeed.sign, drop.side);
+    expect(game.rollSpeed.abs(), closeTo(2.5 * GameConfig.iceKeep, 0.05));
     final landedX = game.ball.position.x;
     var ticks = 0;
-    while (game.sliding) {
+    while (game.rolling) {
       game.update(GameConfig.fixedDt);
       expect(ticks++, lessThan(600));
     }
@@ -296,24 +296,37 @@ void main() {
     expect(game.launchOrigin, game.ball.position);
   });
 
-  test('at home a landing ball stops dead', () {
+  test('at home a landing ball rolls on a little, much less than on ice', () {
     land();
-    dropOnNext(2.5, from: 0.6);
-    expect(game.sliding, isFalse);
+    final drop = dropOnNext(2.5, from: 0.6);
+    expect(game.rolling, isTrue);
+    expect(game.rollSpeed.sign, drop.side);
+    expect(game.rollSpeed.abs(), closeTo(2.5 * GameConfig.rollKeep, 0.05));
+    final landedX = game.ball.position.x;
+    while (game.rolling) {
+      game.update(GameConfig.fixedDt);
+    }
+    expect(game.state, GameState.idle);
+    expect(game.standing, same(drop.island));
+    final travel = (game.ball.position.x - landedX) * drop.side;
+    final expected =
+        math.pow(2.5 * GameConfig.rollKeep, 2) / (2 * GameConfig.rollFriction);
+    expect(travel, closeTo(expected, 0.03));
+    expect(travel, lessThan(0.2));
   });
 
   test('a ball that slides off the edge of its island falls', () {
     land();
     rideTo(WorldId.ice);
     final drop = dropOnNext(6, from: 0);
-    expect(game.sliding, isTrue);
+    expect(game.rolling, isTrue);
     var ticks = 0;
     while (game.state == GameState.idle) {
       game.update(GameConfig.fixedDt);
       expect(ticks++, lessThan(600));
     }
     expect(game.state, GameState.flying);
-    expect(game.sliding, isFalse);
+    expect(game.rolling, isFalse);
     expect(
       (game.ball.position.x - drop.island.x).abs(),
       greaterThan(drop.island.halfWidth),
@@ -339,7 +352,7 @@ void main() {
     final origin = game.launchOrigin;
     expect(game.releaseAim(const Vec2(0, -2)), isTrue);
     expect(game.state, GameState.flying);
-    expect(game.sliding, isFalse);
+    expect(game.rolling, isFalse);
     expect(game.ball.position, origin);
   });
 
@@ -349,9 +362,9 @@ void main() {
     rideTo(WorldId.ice);
     game.portals.nextPortalScore = 0;
     dropOnNext(2.5, from: 0.6);
-    expect(game.sliding, isTrue);
+    expect(game.rolling, isTrue);
     expect(game.portal, isNull);
-    while (game.sliding) {
+    while (game.rolling) {
       game.update(GameConfig.fixedDt);
     }
     expect(game.portal, isNotNull);
@@ -515,7 +528,7 @@ void main() {
     expect(game.portal, isNull);
     expect(game.score, 0);
     expect(game.standing, isNull);
-    expect(game.sliding, isFalse);
+    expect(game.rolling, isFalse);
   });
 
   test('a fast ball cannot skip through the ring between ticks', () {

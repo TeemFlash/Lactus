@@ -94,7 +94,7 @@ void main() {
     final core = game.core;
     // A perfect hop onto the next island.
     core.beginAim(const Vec2.zero());
-    core.releaseAim(dragOnto(core, core.nextIsland!));
+    core.releaseAim(dragOnto(core, core.nextIsland!, roll: false));
     for (var step = 0; step < 240 && core.state == GameState.flying; step++) {
       game.update(1 / 120);
     }

@@ -57,7 +57,7 @@ void main() {
   test('perfect landings build a streak whose bonus is capped', () {
     final points = <int>[];
     for (var i = 0; i < 6; i++) {
-      jumpToNext(core);
+      jumpToNext(core, roll: false);
       expect(core.lastAward!.perfect, isTrue);
       points.add(core.lastAward!.points);
     }
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('an edge landing scores one point and ends the streak', () {
-    jumpToNext(core);
+    jumpToNext(core, roll: false);
     expect(core.lastAward!.streak, 1);
     final target = jumpToNext(core, offset: 0.8);
     expect(core.standing, same(target));
@@ -155,18 +155,40 @@ void main() {
     expect(core.standing, same(high));
   });
 
-  test('a ball may hang over the edge by part of its radius', () {
+  test('a ball on the edge stays; one hanging over it rolls off', () {
     final island = Island(id: 99, x: 5, top: 9, halfWidth: 1, seed: 1);
     const reach = GameConfig.ballRadius * GameConfig.landSlack;
     core.islands
       ..clear()
       ..add(island);
-    fling(Vec2(island.right + reach - 0.02, 9.5), const Vec2(0, -1));
+    fling(Vec2(island.right - 0.02, 9.5), const Vec2(0, -1));
     settle(core);
+    expect(core.state, GameState.idle);
     expect(core.standing, same(island));
-    // The ball comes to rest on the island, not in the air beside it.
-    expect(core.ball.position.x, island.right);
+    expect(core.ball.position.x, closeTo(island.right - 0.02, 1e-9));
 
+    // Over the edge it touches down on the corner, then tips off it.
+    core.reset();
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(Vec2(island.right + reach - 0.02, 9.5), const Vec2(0, -1));
+    while (core.state == GameState.flying) {
+      core.update(GameConfig.fixedDt);
+    }
+    expect(core.touchdowns, 1);
+    expect(core.standing, same(island));
+    expect(core.rolling, isTrue);
+    while (core.state == GameState.idle) {
+      core.update(GameConfig.fixedDt);
+    }
+    expect(core.state, GameState.flying);
+    expect(core.ball.velocity.x, greaterThan(0));
+    settle(core);
+    expect(core.ball.position.x, greaterThan(island.right));
+    expect(core.standing, isNull, reason: 'down on the hill');
+
+    // Further out it misses the island altogether.
     core.reset();
     core.islands
       ..clear()
@@ -232,7 +254,10 @@ void main() {
     expect(preview.last, isNot(core.launchOrigin));
     expect(preview[preview.length - 2].x, preview.last.x);
     core.releaseAim(const Vec2(0.25, -0.4));
-    settle(core);
+    while (core.state == GameState.flying) {
+      core.update(GameConfig.fixedDt);
+    }
+    // Where it touches down; it may roll on from there.
     expect(core.state, GameState.idle);
     expect(core.ball.position.x, closeTo(preview.last.x, 1e-9));
     expect(core.ball.position.y, closeTo(preview.last.y, 1e-9));

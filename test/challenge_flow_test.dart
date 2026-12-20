@@ -84,12 +84,14 @@ Future<void> _hop(
   final core = game.core;
   final drag = sameIsland
       ? const Vec2(0, -0.6)
-      : dragOnto(core, core.nextIsland!, offset: offset);
+      : dragOnto(core, core.nextIsland!, offset: offset, roll: false);
   expect(core.beginAim(const Vec2.zero()), isTrue);
   core.moveAim(drag);
   expect(core.releaseAim(drag), isTrue);
   for (var step = 0; step < 600; step++) {
-    if (game.paused || core.state != GameState.flying) break;
+    if (game.paused || (core.state != GameState.flying && !core.rolling)) {
+      break;
+    }
     game.update(GameConfig.fixedDt);
   }
   await tester.pump();

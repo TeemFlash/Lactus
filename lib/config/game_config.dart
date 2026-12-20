@@ -13,7 +13,6 @@ abstract final class GameConfig {
   static const wallRestitution = 0.85;
   static const previewDots = 9;
   static const previewStep = 0.06;
-  static const aimStretch = 0.5;
   static const previewDotRadius = 0.075;
   static const previewOpacity = 0.7;
   static const landSlack = 0.5; // Fraction of the radius that may hang off.
@@ -54,11 +53,22 @@ abstract final class GameConfig {
   static const warpSwitch = 0.5;
   static const portalAppearTime = 0.45;
 
-  // Ice Peak: a landing ball keeps this share of its sideways speed and
-  // slides on until friction (u/s²) stops it.
+  // A landing ball keeps [rollKeep] of its speed along the ground and rolls
+  // on until friction (u/s² at home gravity) stops it. Slopes pull it down
+  // ([rollInertia] of gravity along the slope, as for a solid ball), and it
+  // rolls off island edges and cliffs. While it rolls it can still be
+  // thrown, at [rollJumpScale] of the usual speed. A step steeper than
+  // [rollWallSlope] turns it back like a wall.
+  static const rollKeep = 0.45;
+  static const rollFriction = 7.0;
+  static const rollInertia = 5 / 7;
+  static const rollStopSpeed = 0.15;
+  static const rollJumpScale = 0.6;
+  static const rollWallSlope = 2.5;
+
+  // Ice Peak: the ice keeps more of the speed and slows it far less.
   static const iceKeep = 0.55;
   static const iceFriction = 4.0;
-  static const iceStopSpeed = 0.15;
 
   // Ember Lands: lava starts [lavaLag] below the bottom of the screen and
   // rises at [lavaSpeed] u/s, a little faster every second, up to

@@ -34,7 +34,7 @@ void main() {
     final core = await fixedRound(tester, game);
     expect(core.standing, isNull, reason: 'a round starts on the hill');
     final target = core.nextIsland!;
-    final drag = dragOnto(core, target);
+    final drag = dragOnto(core, target, roll: false);
     // 360 px across 10 world units; the screen's y axis points down.
     const pixelsPerUnit = 36.0;
     final gesture = await tester.startGesture(const Offset(180, 400));

@@ -6,8 +6,8 @@ import 'dart:math' as math;
 enum WorldId {
   home,
 
-  /// Ice Peak: a ball that lands keeps sliding on the ice until friction
-  /// stops it, and may slide off the edge.
+  /// Ice Peak: the ice is slippery, so a ball that lands slides on much
+  /// further and may slide off the edge.
   ice(scoreMultiplier: 2, slides: true),
 
   /// The Moon: low gravity gives slow, floaty arcs that reach a little
@@ -35,7 +35,8 @@ enum WorldId {
   /// How much further and higher the same drag throws than at home.
   final double reachScale;
 
-  /// Whether a landing ball slides on.
+  /// Whether the ground is ice: a landing ball keeps more of its speed and
+  /// friction hardly slows it.
   final bool slides;
 
   /// Whether lava rises from the bottom of the screen.

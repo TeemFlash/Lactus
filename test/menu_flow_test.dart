@@ -29,10 +29,14 @@ class LandingFeedback extends GameFeedback {
 /// A real hop onto the middle of the next island, stepped by the game.
 Future<void> hop(WidgetTester tester, HoopFlickGame game) async {
   final core = game.core;
-  final drag = dragOnto(core, core.nextIsland!);
+  final drag = dragOnto(core, core.nextIsland!, roll: false);
   core.beginAim(const Vec2.zero());
   core.releaseAim(drag);
-  for (var i = 0; i < 600 && core.state == GameState.flying; i++) {
+  for (
+    var i = 0;
+    i < 600 && (core.state == GameState.flying || core.rolling);
+    i++
+  ) {
     game.update(1 / 120);
   }
   await tester.pump();
