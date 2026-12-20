@@ -67,3 +67,4 @@ app.*.map.json
 *.pem
 *.mobileprovision
 key.properties
+.superpowers/

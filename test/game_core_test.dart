@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
@@ -108,16 +110,16 @@ void main() {
         session.ball.velocity.y,
         closeTo(partitioned.ball.velocity.y, 1e-12),
       );
-      expect(session.ball.velocity.y, closeTo(22 - 28 * 0.5, 1e-12));
-      expect(
-        session.ball.position.y,
-        closeTo(
-          5 +
-              22 * 0.5 -
-              28 * GameConfig.fixedDt * GameConfig.fixedDt * 60 * 61 / 2,
-          1e-12,
-        ),
-      );
+      // Reference now includes quadratic air drag (Task 3 physics model).
+      var y = 5.0;
+      var vy = 22.0;
+      for (var tick = 0; tick < 60; tick++) {
+        vy -= 28 * GameConfig.fixedDt;
+        vy -= vy * (GameConfig.airDrag * vy.abs() * GameConfig.fixedDt);
+        y += vy * GameConfig.fixedDt;
+      }
+      expect(session.ball.velocity.y, closeTo(vy, 1e-12));
+      expect(session.ball.position.y, closeTo(y, 1e-12));
     },
   );
 
@@ -140,11 +142,22 @@ void main() {
         session.ball.position = Vec2(start, 5);
         session.ball.velocity = Vec2(speed, 0);
         session.update(GameConfig.fixedDt);
+        // Air drag (Task 3 physics model) slows the approach before the wall.
+        const vy = -GameConfig.gravity * GameConfig.fixedDt;
+        final dragged =
+            speed *
+            (1 -
+                GameConfig.airDrag *
+                    math.sqrt(speed * speed + vy * vy) *
+                    GameConfig.fixedDt);
         expect(
           session.ball.position.x,
-          closeTo(2 * edge - (start + speed * GameConfig.fixedDt), 1e-12),
+          closeTo(2 * edge - (start + dragged * GameConfig.fixedDt), 1e-12),
         );
-        expect(session.ball.velocity.x, -speed * GameConfig.wallRestitution);
+        expect(
+          session.ball.velocity.x,
+          closeTo(-dragged * GameConfig.wallRestitution, 1e-12),
+        );
         expect(session.wallBounces, 1);
       },
     );

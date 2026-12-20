@@ -131,21 +131,32 @@ void main() {
     (tester) async {
       final game = await _startChallenge(tester, 'jordan');
       await _basket(tester, game);
-      expect(_progress(tester), contains('1/3 подряд'));
+      expect(_progress(tester), contains('1/3 in a row'));
       final score = game.core.score;
       await _basket(tester, game, returnToLaunch: true);
       expect(game.core.score, score);
       expect(game.core.baskets, 1);
-      expect(_progress(tester), contains('0/3 подряд'));
+      expect(_progress(tester), contains('0/3 in a row'));
       await _basket(tester, game);
       await _basket(tester, game);
-      expect(_progress(tester), contains('2/3 подряд'));
+      expect(_progress(tester), contains('2/3 in a row'));
       expect(find.byKey(const Key('challenge-result')), findsNothing);
       await _basket(tester, game);
       expect(find.byKey(const Key('challenge-result')), findsOneWidget);
+      expect(find.bySemanticsLabel('COMPLETED!'), findsOneWidget);
       await _tap(tester, 'challenge-home');
       expect(find.byKey(const Key('menu-home')), findsOneWidget);
       expect(game.paused, isTrue);
+      // The stamp lives for this session only; nothing new is saved.
+      await _tap(tester, 'open-challenges');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('challenge-card-jordan')),
+          matching: find.text('COMPLETED!'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('COMPLETED!'), findsOneWidget);
     },
   );
 
@@ -176,14 +187,15 @@ void main() {
     await tester.pump();
     await tester.pump(); // Build the result scheduled after the previous frame.
     expect(find.byKey(const Key('challenge-result')), findsOneWidget);
-    expect(find.textContaining('Время вышло'), findsWidgets);
+    expect(find.textContaining('Time is up'), findsWidgets);
+    expect(find.bySemanticsLabel('TRY AGAIN'), findsOneWidget);
     expect(game.paused, isTrue);
     await _tap(tester, 'challenge-retry');
     expect(game.core.score, 0);
-    expect(_progress(tester), contains('90 с'));
+    expect(_progress(tester), contains('90 s'));
     game.update(1.05);
     await tester.pump();
-    expect(_progress(tester), contains('89 с'));
+    expect(_progress(tester), contains('89 s'));
     expect(find.byKey(const Key('challenge-result')), findsNothing);
   });
 }

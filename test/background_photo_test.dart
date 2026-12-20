@@ -4,6 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/data/background_photo.dart';
+import 'package:hoop_flick/data/player_profile.dart';
+import 'package:hoop_flick/ui/comic/halftone.dart';
+import 'package:hoop_flick/ui/game_background.dart';
+import 'package:hoop_flick/ui/theme/comic_theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 void main() {
@@ -86,4 +91,90 @@ void main() {
       }
     },
   );
+
+  group('GameBackground', () {
+    Future<PlayerProfile> pumpBackground(
+      WidgetTester tester,
+      String id, {
+      String? photo,
+    }) async {
+      final profile = PlayerProfile();
+      addTearDown(profile.dispose);
+      if (photo != null) await profile.setPhoto(photo);
+      await profile.selectBackground(id);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: GameBackground(profile: profile),
+        ),
+      );
+      await tester.pump();
+      return profile;
+    }
+
+    bool hasColor(WidgetTester tester, Color color) => tester
+        .widgetList<ColoredBox>(find.byType(ColoredBox))
+        .any((box) => box.color == color);
+
+    testWidgets('comic paper is paper and halftone dots, no photo', (
+      tester,
+    ) async {
+      await pumpBackground(tester, 'plain');
+      expect(hasColor(tester, ComicColors.paper), isTrue);
+      expect(find.byType(HalftoneBox), findsWidgets);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byKey(const Key('custom-photo-background')), findsNothing);
+      expect(find.byType(RepaintBoundary), findsWidgets);
+    });
+
+    testWidgets('night city is night ink with a magenta halftone skyline', (
+      tester,
+    ) async {
+      await pumpBackground(tester, 'night');
+      expect(hasColor(tester, ComicColors.night), isTrue);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byKey(const Key('night-skyline')), findsOneWidget);
+      final dots = tester.widgetList<HalftoneBox>(
+        find.descendant(
+          of: find.byKey(const Key('night-skyline')),
+          matching: find.byType(HalftoneBox),
+        ),
+      );
+      expect(
+        dots.any(
+          (box) =>
+              box.color.withValues(alpha: 1) ==
+              ComicColors.magenta.withValues(alpha: 1),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('court keeps its photo under a paper halftone wash', (
+      tester,
+    ) async {
+      await pumpBackground(tester, 'court');
+      expect(find.byKey(const Key('court-background')), findsOneWidget);
+      expect(find.byType(HalftoneBox), findsWidgets);
+      expect(
+        tester
+            .widgetList<ColoredBox>(find.byType(ColoredBox))
+            .any(
+              (box) =>
+                  box.color.withValues(alpha: 1) == ComicColors.paper &&
+                  box.color.a < 1,
+            ),
+        isTrue,
+      );
+    });
+
+    testWidgets('your photo gets an ink tint and halftone dots', (
+      tester,
+    ) async {
+      await pumpBackground(tester, 'photo', photo: '/tmp/absent-bg-photo.jpg');
+      expect(find.byKey(const Key('custom-photo-background')), findsOneWidget);
+      expect(find.byType(HalftoneBox), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

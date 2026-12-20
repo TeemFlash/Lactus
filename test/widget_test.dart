@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/game/hoop_flick_game.dart';
 import 'package:hoop_flick/data/player_profile.dart';
-import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hoop_flick/main.dart' as app;
@@ -59,7 +58,7 @@ void main() {
     },
   );
 
-  testWidgets('changing app language keeps the paused challenge and ball', (
+  testWidgets('opening settings keeps the paused challenge and ball', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -108,23 +107,15 @@ void main() {
     final velocity = core.ball.velocity;
     final time = core.simulationTime;
     await tap('open-settings');
-    await tap('language-selector');
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('language-en')).last);
-    await tester.pumpAndSettle();
-    expect(profile.language, AppLanguage.en);
-    expect(
-      Localizations.localeOf(tester.element(gameFinder)),
-      const Locale('en'),
-    );
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('SETTINGS'), findsOneWidget);
     expect(
       tester.state<GameWidgetState<HoopFlickGame>>(gameFinder).currentGame,
       same(game),
     );
     await tap('menu-back');
-    expect(find.text('PAUSED'), findsOneWidget);
-    expect(find.text('SCORE  2'), findsOneWidget);
+    expect(find.bySemanticsLabel('PAUSED'), findsOneWidget);
+    expect(find.text('SCORE 2'), findsOneWidget);
     expect(game.paused, isTrue);
     expect(core.state, GameState.flying);
     expect(core.ball.position, position);
