@@ -87,7 +87,7 @@ void main() {
     final portal = core.openPortal(destination: WorldId.moon);
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -3));
-    core.ball.position = Vec2(portal.x, portal.y - 1);
+    core.ball.position = Vec2(portal.x, portal.y - 0.3);
     core.ball.velocity = const Vec2(0, 12);
     for (var frame = 0; frame < 120; frame++) {
       await tester.pump(const Duration(milliseconds: 16));

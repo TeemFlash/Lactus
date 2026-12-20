@@ -101,13 +101,49 @@ void main() {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
         expect(island.surfaceY, home.surfaceY, reason: where);
-        expect(island.originX, home.originX, reason: where);
-        expect(island.image.width, home.image.width, reason: where);
+        // A meteorite bulges out beside its top, so it has more room.
+        if (style != IslandStyle.moon) {
+          expect(island.originX, home.originX, reason: where);
+          expect(island.image.width, home.image.width, reason: where);
+        }
         // The body under the middle is solid in every style.
         for (var y = island.surfaceY + 1; y < island.surfaceY + 6; y++) {
           expect(island.image.at(island.originX, y), isNot(0), reason: where);
         }
       }
+    }
+  });
+
+  test('the solid outline follows the rock, not what hangs below it', () {
+    for (final style in IslandStyle.values) {
+      for (var seed = 0; seed < 10; seed++) {
+        final island = generateIsland(seed: seed, width: 50, style: style);
+        final where = '${style.name} seed $seed';
+        // The walkable top is solid from its first row, across its width.
+        expect(island.solidTop[island.originX], 0, reason: where);
+        expect(island.solidBottom[island.originX], greaterThan(4));
+        for (var x = 0; x < island.image.width; x++) {
+          final top = island.solidTop[x];
+          if (top < 0) continue;
+          expect(island.solidBottom[x], greaterThanOrEqualTo(top));
+          // The outline is painted where it starts.
+          expect(island.image.at(x, island.surfaceY + top), isNot(0));
+        }
+      }
+    }
+  });
+
+  test('a cracked island keeps its shape and shows cracks', () {
+    for (var seed = 0; seed < 10; seed++) {
+      final whole = generateIsland(seed: seed, width: 50);
+      final cracked = generateIsland(seed: seed, width: 50, cracked: true);
+      expect(cracked.solidTop, whole.solidTop);
+      expect(cracked.solidBottom, whole.solidBottom);
+      var changed = 0;
+      for (var i = 0; i < whole.image.pixels.length; i++) {
+        if (whole.image.pixels[i] != cracked.image.pixels[i]) changed++;
+      }
+      expect(changed, greaterThan(20), reason: 'seed $seed');
     }
   });
 

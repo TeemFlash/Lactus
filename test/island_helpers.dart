@@ -5,9 +5,10 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// rests onto [target] and lets it come to rest [offset] half widths from
 /// the middle, coming down steeply: it lands a little short, as a player
 /// would, so that its roll ends there. With [roll] false it lands on that
-/// point instead. The lowest arc that works, so it rarely meets other
-/// islands. It follows the gravity, launch speed and ground of the world the
-/// round is in.
+/// point instead. Each arc is checked by flying it with the game's own
+/// physics, so it never runs into the rock of an island on the way; the
+/// lowest arc that works is used. It follows the gravity, launch speed and
+/// ground of the world the round is in.
 Vec2 dragOnto(
   GameSession core,
   Island target, {
@@ -15,32 +16,54 @@ Vec2 dragOnto(
   bool roll = true,
 }) {
   final from = core.launchOrigin;
-  final aim = target.x + offset * target.halfWidth;
-  final y = target.top + GameConfig.ballRadius;
-  final gravity = core.gravity;
   final top = core.launchSpeed;
-  final steep = -5 * core.world.speedScale;
-  for (var t = 0.25; t < 4; t += 0.005) {
-    var x = aim;
-    var vx = (x - from.x) / t;
-    if (roll) {
-      // Land short of the mark by the length of the roll that follows.
-      for (var i = 0; i < 4; i++) {
-        final speed = vx * core.rollKeep;
-        final rolled = speed.abs() <= GameConfig.rollStopSpeed
+  final gravity = core.gravity;
+  Vec2? fallback;
+  for (final shift in [0.0, 0.25, -0.25, 0.5, -0.5]) {
+    final aim =
+        target.x + (offset + shift).clamp(-0.85, 0.85) * target.halfWidth;
+    final y = target.top + GameConfig.ballRadius;
+    for (final steepness in [-5.0, -2.5, -8.0]) {
+      final steep = steepness * core.world.speedScale;
+      for (var t = 0.25; t < 4.5; t += 0.01) {
+        var x = aim;
+        var vx = (x - from.x) / t;
+        if (roll) {
+          // Land short of the mark by the length of the roll that follows.
+          for (var i = 0; i < 4; i++) {
+            final speed = vx * core.rollKeep;
+            final rolled = speed.abs() <= GameConfig.rollStopSpeed
+                ? 0.0
+                : speed * speed.abs() / (2 * core.rollFriction);
+            x = aim - rolled;
+            vx = (x - from.x) / t;
+          }
+          if ((x - target.x).abs() > target.halfWidth) continue;
+        }
+        final vy = (y - from.y) / t + gravity * t / 2;
+        if (vy - gravity * t > steep) continue;
+        final velocity = Vec2(vx, vy);
+        if (velocity.length > top * 0.98) continue;
+        final drag = velocity * (-GameConfig.maxDrag / top);
+        final landing = core.predictLanding(drag);
+        if (landing == null || landing.touch.island != target) continue;
+        // Where the roll after it ends, roughly.
+        final along = landing.velocity.x * core.rollKeep;
+        final rolled = along.abs() <= GameConfig.rollStopSpeed
             ? 0.0
-            : speed * speed.abs() / (2 * core.rollFriction);
-        x = aim - rolled;
-        vx = (x - from.x) / t;
+            : along * along.abs() / (2 * core.rollFriction);
+        final rest = landing.touch.x + (roll ? rolled : 0);
+        if ((rest - target.x).abs() > target.halfWidth - 0.05) continue;
+        // Close to the mark; otherwise kept in case nothing better turns up.
+        if ((rest - aim).abs() > 0.12 * target.halfWidth) {
+          fallback ??= drag;
+          continue;
+        }
+        return drag;
       }
-      if ((x - target.x).abs() > target.halfWidth) continue;
     }
-    final vy = (y - from.y) / t + gravity * t / 2;
-    if (vy - gravity * t > steep) continue;
-    final velocity = Vec2(vx, vy);
-    if (velocity.length > top * 0.98) continue;
-    return velocity * (-GameConfig.maxDrag / top);
   }
+  if (fallback != null) return fallback;
   throw StateError('Island ${target.id} is out of reach');
 }
 

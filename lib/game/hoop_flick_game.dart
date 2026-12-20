@@ -73,6 +73,8 @@ class HoopFlickGame extends FlameGame {
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
+  bool _lastFrost = false;
+  bool _lastCrumble = false;
   Image? _groundImage;
   String? _groundKey;
 
@@ -268,6 +270,8 @@ class HoopFlickGame extends FlameGame {
           core.touchdowns != _lastTouchdowns ||
           lavaWarning != _lastLavaWarning ||
           core.rolling != _lastRolling ||
+          frostWarning != _lastFrost ||
+          crumbleWarning != _lastCrumble ||
           feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -278,6 +282,8 @@ class HoopFlickGame extends FlameGame {
       _lastTouchdowns = core.touchdowns;
       _lastLavaWarning = lavaWarning;
       _lastRolling = core.rolling;
+      _lastFrost = frostWarning;
+      _lastCrumble = crumbleWarning;
       _lastFeedbackVisible = feedbackVisible;
     }
   }
@@ -326,12 +332,15 @@ class HoopFlickGame extends FlameGame {
       : null;
 
   /// How the islands of [world] look.
-  static IslandStyle styleOf(WorldId world) => switch (world) {
-    WorldId.home => IslandStyle.pixelLands,
-    WorldId.ice => IslandStyle.ice,
-    WorldId.moon => IslandStyle.moon,
-    WorldId.fire => IslandStyle.fire,
-  };
+  static IslandStyle styleOf(WorldId world) => islandStyleOf(world);
+
+  /// The ball is freezing on Ice Peak: the HUD tells the player to hurry.
+  bool get frostWarning => core.frost > 0.15;
+
+  /// The island under the ball is crumbling.
+  bool get crumbleWarning =>
+      core.standing?.crumbleStart != null &&
+      (core.state == GameState.idle || core.state == GameState.aiming);
 
   /// The lava of the Ember Lands has come up into view.
   bool get lavaWarning =>
@@ -451,14 +460,36 @@ class HoopFlickGame extends FlameGame {
         : ColorFilter.mode(tint, BlendMode.modulate);
     _surfaces.clear();
     final style = styleOf(core.world);
-    for (final island in core.islands) {
+    IslandSprite spriteOf(Island island) {
       final width = (island.halfWidth * 2 * ppu).round();
-      final key = '${island.seed}:$width:${style.name}';
+      final key = '${island.seed}:$width:${style.name}:${island.cracked}';
       live.add(key);
-      final sprite = _islandSprites[key] ??= rasterizeIsland(
-        generateIsland(seed: island.seed, width: width, style: style),
+      return _islandSprites[key] ??= rasterizeIsland(
+        generateIsland(
+          seed: island.seed,
+          width: width,
+          style: style,
+          cracked: island.cracked,
+        ),
       );
-      final left = (island.x * unit - sprite.originX * pixel).roundToDouble();
+    }
+
+    for (final piece in core.debris) {
+      _paintDebris(canvas, piece, spriteOf(piece.island));
+    }
+    for (final island in core.islands) {
+      final sprite = spriteOf(island);
+      // A crumbling island shakes harder as its time runs out.
+      final crumble = island.crumbleProgress(core.simulationTime);
+      final shakeFrom = 1 - GameConfig.crumbleShake / island.crumbleTime;
+      var shake = 0.0;
+      if (crumble > shakeFrom) {
+        final k = (crumble - shakeFrom) / (1 - shakeFrom);
+        final beat = (core.simulationTime * 30).floor();
+        shake = (beat.isEven ? 1 : -1) * (k > 0.5 ? 2 : 1) * pixel;
+      }
+      final left = (island.x * unit - sprite.originX * pixel + shake)
+          .roundToDouble();
       final top =
           (size.y -
                   (island.top - _dip(island) - core.cameraBottom) * unit -
@@ -486,6 +517,49 @@ class HoopFlickGame extends FlameGame {
       sprite.dispose();
       return true;
     });
+  }
+
+  /// An island that crumbled: its pixels fall apart in small blocks that
+  /// tumble down and fade.
+  void _paintDebris(Canvas canvas, Debris piece, IslandSprite sprite) {
+    final pixel = _pixel;
+    final age = core.simulationTime - piece.time;
+    if (age < 0) return;
+    final fade = (1 - age / GameConfig.debrisTime).clamp(0.0, 1.0);
+    final island = piece.island;
+    final image = sprite.image;
+    final left = island.x * _unit - sprite.originX * pixel;
+    final top =
+        size.y -
+        (island.top - core.cameraBottom) * _unit -
+        sprite.surfaceY * pixel;
+    const block = 3;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.none
+      ..color = Color.fromRGBO(0, 0, 0, fade);
+    for (var by = 0; by < image.height; by += block) {
+      for (var bx = 0; bx < image.width; bx += block) {
+        final h = GameSession.hash(island.seed * 131 + bx * 977 + by);
+        final vx = ((h & 255) / 255 - 0.5) * 2.2;
+        final vy = ((h >> 8 & 255) / 255) * 1.6;
+        final delay = ((h >> 16 & 255) / 255) * 0.25;
+        final t = math.max(0.0, age - delay);
+        // Units per second, falling under the world's gravity.
+        final dx = vx * t;
+        final dy = vy * t - core.gravity * 0.5 * t * t;
+        canvas.drawImageRect(
+          image,
+          Rect.fromLTWH(bx * 1.0, by * 1.0, block * 1.0, block * 1.0),
+          Rect.fromLTWH(
+            (left + bx * pixel + dx * _unit).roundToDouble(),
+            (top + by * pixel - dy * _unit).roundToDouble(),
+            block * pixel,
+            block * pixel,
+          ),
+          paint,
+        );
+      }
+    }
   }
 
   @override
@@ -721,6 +795,7 @@ class HoopFlickGame extends FlameGame {
         _pixelArt,
       );
     }
+    final frost = core.frost;
     canvas.drawImageRect(
       sheet,
       Rect.fromLTWH(
@@ -730,7 +805,72 @@ class HoopFlickGame extends FlameGame {
         _ballCellHeight * 1.0,
       ),
       rect,
-      _pixelArt,
+      frost == 0
+          ? _pixelArt
+          : (Paint()
+              ..filterQuality = FilterQuality.none
+              ..colorFilter = ColorFilter.mode(
+                Color.fromRGBO(200, 236, 255, 0.65 * frost),
+                BlendMode.srcATop,
+              )),
     );
+    if (frost > 0) _drawFrost(canvas, rect, frost);
+  }
+
+  /// Ice creeps over a ball that stands still on Ice Peak: frost crystals
+  /// grow on its outline and a glint sparkles on top.
+  void _drawFrost(Canvas canvas, Rect ball, double frost) {
+    final pixel = _pixel;
+    const cells = 22;
+    final count = (frost * 26).round();
+    for (var i = 0; i < count; i++) {
+      final a = i / 26 * 2 * math.pi + 0.4;
+      final h = GameSession.hash(i * 37 + 5);
+      final out = 0.5 + (h & 3) / 3 * 0.12;
+      final x = ball.center.dx + math.cos(a) * out * cells * pixel;
+      final y = ball.center.dy + math.sin(a) * out * cells * pixel;
+      _dot.color = (h >> 4).isEven
+          ? const Color(0xFFFFFFFF)
+          : const Color(0xFF9ADFF7);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          (x / pixel).floorToDouble() * pixel,
+          (y / pixel).floorToDouble() * pixel,
+          pixel,
+          pixel,
+        ),
+        _dot,
+      );
+      // Spikes of the bigger crystals.
+      if (frost > 0.6 && i.isEven) {
+        canvas.drawRect(
+          Rect.fromLTWH(
+            ((x + math.cos(a) * pixel * 1.5) / pixel).floorToDouble() * pixel,
+            ((y + math.sin(a) * pixel * 1.5) / pixel).floorToDouble() * pixel,
+            pixel,
+            pixel,
+          ),
+          _dot,
+        );
+      }
+    }
+    if (frost > 0.3 && (core.simulationTime * 3).floor().isEven) {
+      _dot.color = const Color(0xFFFFFFFF);
+      final glint = Offset(
+        ball.left + ball.width * 0.32,
+        ball.top + ball.height * 0.22,
+      );
+      for (final (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (glint.dx / pixel + dx).floorToDouble() * pixel,
+            (glint.dy / pixel + dy).floorToDouble() * pixel,
+            pixel,
+            pixel,
+          ),
+          _dot,
+        );
+      }
+    }
   }
 }

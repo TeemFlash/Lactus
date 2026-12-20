@@ -13,7 +13,7 @@ void main() {
   late GameSession game;
 
   setUp(() {
-    game = GameSession(seed: 17, portalRandom: math.Random(5))..resize(20);
+    game = GameSession(seed: 17)..resize(20);
   });
 
   /// Hops onto the next island and lets the camera catch up.
@@ -90,122 +90,56 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  test('a portal opens once the score reaches a random threshold', () {
-    game.portalsEnabled = true;
-    final threshold = game.portals.nextPortalScore;
-    expect(
-      threshold,
-      inInclusiveRange(
-        GameConfig.portalScoreGapMin,
-        GameConfig.portalScoreGapMax,
-      ),
-    );
+  /// Climbs to the end of the current world's road.
+  void climbToEnd(GameSession core) {
     var hops = 0;
-    while (game.portal == null) {
-      expect(hops++, lessThan(40));
-      land();
-      if (game.score < threshold) expect(game.portal, isNull);
+    while (core.nextIsland != null) {
+      expect(hops++, lessThan(GameConfig.islandsPerWorld + 4));
+      jumpToNext(core);
+      expect(core.state, GameState.idle);
+      core.update(GameConfig.cameraTime + 0.05);
     }
-    expect(game.score, greaterThanOrEqualTo(threshold));
+  }
+
+  test('each world is a road that ends at a portal above its last island', () {
+    game.portalsEnabled = true;
+    game.reset();
+    expect(game.islandsLeft, GameConfig.islandsPerWorld);
+    climbToEnd(game);
+    final end = game.standing!;
+    expect(end.end, isTrue);
+    // No more islands: the only way on is the portal.
+    expect(game.islands.where((island) => island.top > end.top), isEmpty);
+    expect(game.islandsLeft, 0);
     final portal = game.portal!;
-    final next = game.nextIsland!;
-    final from = game.launchOrigin;
-    // From home it leads away, to Ice Peak or the Moon.
-    expect(portal.destination, isNot(WorldId.home));
-    // On screen, inside the walls and above the island the ball stands on.
-    expect(portal.x - portal.radius, greaterThan(0));
-    expect(portal.x + portal.radius, lessThan(GameConfig.worldWidth));
-    expect(portal.y - portal.radius, greaterThan(game.standingTop));
-    expect(portal.y, lessThan(game.cameraBottom + game.worldHeight));
-    // Off to the side of the next island, out of the way of a plain hop.
-    expect(
-      (portal.x - next.x).abs(),
-      greaterThanOrEqualTo(GameConfig.portalSideGap - 1e-9),
-    );
-    final low = math.min(from.x, next.x);
-    final high = math.max(from.x, next.x);
-    expect(portal.x < low || portal.x > high, isTrue);
+    expect(portal.destination, WorldId.ice);
+    expect(portal.x, end.x);
+    expect(portal.y, closeTo(end.top + GameConfig.endPortalRise, 1e-9));
+    expect(end.cracked, isFalse, reason: 'the end of a road never crumbles');
   });
 
-  test('a portal that opens by itself takes a deliberate jump', () {
-    for (var seed = 1; seed <= 60; seed++) {
-      // Plain hops onto the next island (left, middle, right), then a throw
-      // at the portal itself.
-      for (final hop in <double?>[-0.7, 0, 0.7, null]) {
-        final core = GameSession(seed: seed, portalRandom: math.Random(seed))
-          ..resize(20)
-          ..portalsEnabled = true;
-        core.portals.nextPortalScore = 0;
-        var hops = 0;
-        while (core.portal == null) {
-          expect(hops++, lessThan(20), reason: 'seed $seed');
-          jumpToNext(core);
-        }
-        final portal = core.portal!;
-        final where = 'seed $seed, ${hop ?? 'portal'}';
-        if (hop != null) {
-          final target = core.nextIsland!;
-          core.beginAim(const Vec2.zero());
-          core.releaseAim(dragOnto(core, target, offset: hop));
-          settle(core);
-          expect(core.state, GameState.idle, reason: where);
-          expect(core.standing, same(target), reason: where);
-          continue;
-        }
-        final drag = dragThrough(core, Vec2(portal.x, portal.y));
-        expect(drag, isNotNull, reason: '$where: out of reach');
-        core.beginAim(const Vec2.zero());
-        core.releaseAim(drag!);
-        settle(core);
-        expect(core.state, GameState.warping, reason: where);
-      }
+  test('the portals lead through every world in turn and back home', () {
+    game.portalsEnabled = true;
+    game.reset();
+    final order = <WorldId>[];
+    for (var world = 0; world < WorldId.values.length; world++) {
+      climbToEnd(game);
+      final portal = game.portal!;
+      final drag = dragThrough(game, Vec2(portal.x, portal.y));
+      expect(drag, isNotNull, reason: 'the portal is in reach');
+      game.beginAim(const Vec2.zero());
+      game.releaseAim(drag!);
+      settle(game);
+      expect(game.state, GameState.warping);
+      game.update(GameConfig.warpTime + 0.1);
+      expect(game.state, GameState.idle);
+      order.add(game.world);
+      // A new road starts above the island the ball came out on.
+      expect(game.nextIsland, isNotNull);
+      expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
     }
-  });
-
-  test('random thresholds differ between generators', () {
-    final thresholds = {
-      for (var seed = 0; seed < 20; seed++)
-        PortalDirector(math.Random(seed)).nextPortalScore,
-    };
-    expect(thresholds.length, greaterThan(3));
-  });
-
-  test('a portal never leads to the world the ball is already in', () {
-    final director = PortalDirector(math.Random(9));
-    for (final world in WorldId.values) {
-      final seen = <WorldId>{};
-      for (var i = 0; i < 300; i++) {
-        final destination = director.pickDestination(world);
-        expect(destination, isNot(world));
-        seen.add(destination);
-      }
-      expect(seen, WorldId.values.where((other) => other != world).toSet());
-    }
-  });
-
-  test('away from home the way back turns up more often as portals open', () {
-    final director = PortalDirector(math.Random(3));
-    double homeShare(int opened) {
-      var home = 0;
-      for (var i = 0; i < 4000; i++) {
-        director.arrived(0);
-        for (var j = 0; j < opened; j++) {
-          director.opened(0);
-        }
-        if (director.pickDestination(WorldId.moon).isHome) home++;
-      }
-      return home / 4000;
-    }
-
-    expect(homeShare(0), closeTo(GameConfig.homePortalChance, 0.03));
-    expect(
-      homeShare(2),
-      closeTo(
-        GameConfig.homePortalChance + 2 * GameConfig.homePortalChanceStep,
-        0.03,
-      ),
-    );
-    expect(homeShare(10), closeTo(GameConfig.homePortalChanceMax, 0.03));
+    expect(order, [...WorldId.values.skip(1), WorldId.home]);
+    expect(game.worldVisits, WorldId.values.length);
   });
 
   test(
@@ -235,25 +169,10 @@ void main() {
       game.update(GameConfig.warpTime);
       expect(game.state, GameState.idle);
       expect(game.warpPortal, isNull);
-      expect(game.portals.nextPortalScore, greaterThan(score));
       expect(game.beginAim(const Vec2.zero()), isTrue);
       game.cancelAim();
     },
   );
-
-  test('only the home portal leads back home', () {
-    land();
-    rideTo(WorldId.moon);
-    rideTo(WorldId.ice);
-    expect(game.worldVisits, 2);
-    final way = game.openPortal(destination: WorldId.home);
-    expect(way.leadsHome, isTrue);
-    flyIntoPortal();
-    game.update(GameConfig.warpTime + 0.1);
-    expect(game.world, WorldId.home);
-    expect(game.warpFrom, WorldId.ice);
-    expect(game.worldVisits, 3);
-  });
 
   test('away from home every landing scores double', () {
     land();
@@ -356,20 +275,6 @@ void main() {
     expect(game.ball.position, origin);
   });
 
-  test('on ice a due portal waits until the slide stops', () {
-    game.portalsEnabled = true;
-    land();
-    rideTo(WorldId.ice);
-    game.portals.nextPortalScore = 0;
-    dropOnNext(2.5, from: 0.6);
-    expect(game.rolling, isTrue);
-    expect(game.portal, isNull);
-    while (game.rolling) {
-      game.update(GameConfig.fixedDt);
-    }
-    expect(game.portal, isNotNull);
-  });
-
   test('on the Moon a throw flies higher and hangs in the air longer', () {
     ({double apex, double time}) throwUp(GameSession core) {
       core.islands.clear();
@@ -407,8 +312,7 @@ void main() {
 
   test('islands of the Moon stay within reach of a full throw', () {
     for (var seed = 1; seed <= 20; seed++) {
-      game = GameSession(seed: seed, portalRandom: math.Random(seed))
-        ..resize(20);
+      game = GameSession(seed: seed)..resize(20);
       land();
       rideTo(WorldId.moon);
       for (var hop = 0; hop < 15; hop++) {
@@ -460,8 +364,9 @@ void main() {
       waited += 0.05;
       expect(waited, lessThan(30));
     }
-    expect(game.lavaTop!, greaterThanOrEqualTo(bottom));
-    expect(game.lavaTop!, lessThan(bottom + 0.05));
+    // The island crumbled into the lava first, or the lava reached the
+    // ball where it stood.
+    expect(game.lavaTop!, greaterThanOrEqualTo(bottom - 2.5));
     // Once the round is over the lava stops where it is.
     final lava = game.lavaTop;
     game.update(1);
@@ -506,13 +411,17 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  test('an unused portal closes after the next landing', () {
+  test('the portal at the end of a road stays open until it is used', () {
     game.portalsEnabled = true;
-    land();
-    game.openPortal();
-    game.portals.nextPortalScore = 1 << 20;
-    land();
-    expect(game.portal, isNull);
+    game.reset();
+    climbToEnd(game);
+    final portal = game.portal;
+    // A little hop on the spot.
+    game.beginAim(const Vec2.zero());
+    game.releaseAim(const Vec2(0.1, -0.6));
+    settle(game);
+    game.update(1);
+    expect(game.portal, same(portal));
   });
 
   test('a new round starts at home with its own gravity', () {
@@ -525,7 +434,8 @@ void main() {
     expect(game.worldVisits, 0);
     expect(game.gravity, GameConfig.gravity);
     expect(game.maxLaunchSpeed, GameConfig.vMax);
-    expect(game.portal, isNull);
+    // Only the portal at the end of the first road, far above.
+    expect(game.portal?.destination ?? WorldId.ice, WorldId.ice);
     expect(game.score, 0);
     expect(game.standing, isNull);
     expect(game.rolling, isFalse);
@@ -550,16 +460,19 @@ void main() {
     await tester.runAsync(game.loadBackdrops);
     final core = game.core;
     expect(core.portalsEnabled, isTrue, reason: 'classic rounds open portals');
+    // One layout every time.
+    core
+      ..seed = 7
+      ..reset();
 
-    Future<void> ride(WorldId to, String hint) async {
+    Future<void> ride(WorldId to) async {
       final portal = core.openPortal(destination: to);
       for (var frame = 0; frame < 40; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(find.text(hint), findsOneWidget);
       core.beginAim(const Vec2.zero());
       core.releaseAim(const Vec2(0, -3));
-      core.ball.position = Vec2(portal.x, portal.y - 1);
+      core.ball.position = Vec2(portal.x, portal.y - 0.3);
       core.ball.velocity = const Vec2(0, 12);
       for (var frame = 0; frame < 120; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -570,11 +483,11 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    await ride(WorldId.ice, 'Залети в портал: он ведёт на Ледяной пик');
+    await ride(WorldId.ice);
     expect(find.text('ЛЕДЯНОЙ ПИК'), findsOneWidget, reason: 'the title');
     expect(find.text('Очки ×2 · лёд скользкий'), findsOneWidget);
     expect(find.text('ЛЕДЯНОЙ ПИК  ×2'), findsOneWidget, reason: 'the badge');
-    await ride(WorldId.moon, 'Залети в портал: он ведёт на Луну');
+    await ride(WorldId.moon);
     expect(find.text('Очки ×2 · слабая гравитация'), findsOneWidget);
     expect(find.byKey(const Key('world-badge')), findsOneWidget);
     expect(find.text('ЛУНА  ×2'), findsOneWidget);
@@ -583,7 +496,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 33));
     }
     expect(tester.takeException(), isNull);
-    await ride(WorldId.fire, 'Залети в портал: он ведёт в Огненные земли');
+    await ride(WorldId.fire);
     expect(find.text('ОГНЕННЫЕ ЗЕМЛИ'), findsOneWidget);
     expect(find.text('Очки ×3 · снизу поднимается лава'), findsOneWidget);
     expect(find.text('ОГНЕННЫЕ ЗЕМЛИ  ×3'), findsOneWidget);
@@ -595,9 +508,34 @@ void main() {
     expect(game.lavaWarning, isTrue);
     expect(find.text('Лава поднимается, прыгай выше!'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await ride(WorldId.home, 'Портал с домиком ведёт домой');
+    await ride(WorldId.home);
     expect(find.text('СНОВА ДОМА!'), findsOneWidget);
     expect(find.byKey(const Key('world-badge')), findsNothing);
     expect(core.lavaTop, isNull);
+  });
+
+  testWidgets('at the end of a road the hint points to the portal', (
+    tester,
+  ) async {
+    final game = await bootGame(tester, debugInput: false);
+    final core = game.core;
+    expect(find.text('Залети в портал: он ведёт на Ледяной пик'), findsNothing);
+    while (core.nextIsland != null) {
+      core.beginAim(const Vec2.zero());
+      core.releaseAim(dragOnto(core, core.nextIsland!));
+      for (
+        var i = 0;
+        i < 400 && (core.state == GameState.flying || core.rolling);
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(core.standing!.end, isTrue);
+    expect(
+      find.text('Залети в портал: он ведёт на Ледяной пик'),
+      findsOneWidget,
+    );
   });
 }

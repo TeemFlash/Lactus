@@ -100,8 +100,11 @@ void main() {
     'fixed steps use semiimplicit gravity independent of frame partitions',
     () {
       final start = seat().y;
+      // Nothing overhead: the islands are solid.
+      session.islands.clear();
       launch();
       final partitioned = GameSession(seed: 11)..resize(20);
+      partitioned.islands.clear();
       partitioned.beginAim(const Vec2.zero());
       partitioned.releaseAim(const Vec2(0, -3));
       session.update(0.5);

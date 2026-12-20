@@ -182,9 +182,23 @@ enum IslandStyle { pixelLands, ice, moon, fire }
 
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
-  IslandPixels(this.image, {required this.originX, required this.surfaceY});
+  IslandPixels(
+    this.image, {
+    required this.originX,
+    required this.surfaceY,
+    List<int>? solidTop,
+    List<int>? solidBottom,
+  }) : solidTop = solidTop ?? List.filled(image.width, -1),
+       solidBottom = solidBottom ?? List.filled(image.width, -1);
 
   final PixelImage image;
+
+  /// The solid rock of each column of [image], in rows below [surfaceY]:
+  /// from [solidTop] down to [solidBottom], both included; -1 where the
+  /// column is air. Hanging roots, icicles and the like are left out. The
+  /// game bounces the ball off this outline, pixel for pixel.
+  final List<int> solidTop;
+  final List<int> solidBottom;
 
   /// Column under the island's centre.
   final int originX;
@@ -203,16 +217,47 @@ IslandPixels generateIsland({
   required int seed,
   required int width,
   IslandStyle style = IslandStyle.pixelLands,
-}) => _IslandBuilder(math.Random(seed), math.max(16, width), switch (style) {
+  bool cracked = false,
+}) {
+  final key = (seed, width, style, cracked);
+  final cached = _islandCache.remove(key);
+  if (cached != null) return _islandCache[key] = cached;
+  final island = _IslandBuilder(
+    math.Random(seed),
+    math.max(16, width),
+    islandPalette(style),
+    style,
+    cracked: cracked,
+    crackSeed: seed * 31 + 7,
+  ).build();
+  _islandCache[key] = island;
+  if (_islandCache.length > 96) _islandCache.remove(_islandCache.keys.first);
+  return island;
+}
+
+/// The last islands generated: the game and its collisions ask for the same
+/// few islands over and over.
+final _islandCache = <(int, int, IslandStyle, bool), IslandPixels>{};
+
+IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.pixelLands => pixelLandsIslands,
   IslandStyle.ice => iceIslands,
   IslandStyle.moon => moonIslands,
   IslandStyle.fire => fireIslands,
-}, style).build();
+};
 
 class _IslandBuilder {
-  _IslandBuilder(this.random, this.w, this.p, this.style);
+  _IslandBuilder(
+    this.random,
+    this.w,
+    this.p,
+    this.style, {
+    this.cracked = false,
+    this.crackSeed = 0,
+  });
 
+  final bool cracked;
+  final int crackSeed;
   final math.Random random;
   final int w;
   final IslandPalette p;
@@ -226,8 +271,13 @@ class _IslandBuilder {
       .round()
       .clamp(8, 28);
   late final PixelImage image = PixelImage(
-    w + 2 * _side,
-    _top + thickness + bodyDepth + 30,
+    w + 2 * side,
+    _top +
+        thickness +
+        bodyDepth +
+        30 +
+        // A meteorite is a round boulder, deeper than an island.
+        (style == IslandStyle.moon ? (w * 0.55).round() : 0),
   );
 
   /// Cap rows per column, relative to the walkable line (row 0).
@@ -241,7 +291,12 @@ class _IslandBuilder {
   int _kind(int x, int y) =>
       image.contains(x, y) ? kind[y * image.width + x] : 0;
 
-  int get x0 => _side;
+  /// Room beside the top: a meteorite bulges out wider than its top.
+  late final int side = style == IslandStyle.moon
+      ? _side + (w * 0.14).round()
+      : _side;
+
+  int get x0 => side;
   int get y0 => _top;
 
   IslandPixels build() {
@@ -249,6 +304,16 @@ class _IslandBuilder {
       _meteoriteShape();
     } else {
       _shape();
+    }
+    final solidTop = List.filled(image.width, -1);
+    final solidBottom = List.filled(image.width, -1);
+    for (var x = 0; x < image.width; x++) {
+      for (var y = 0; y < image.height; y++) {
+        final k = _kind(x, y);
+        if (k != 1 && k != 2) continue;
+        if (solidTop[x] < 0) solidTop[x] = y - y0;
+        solidBottom[x] = y - y0;
+      }
     }
     switch (style) {
       case IslandStyle.pixelLands:
@@ -281,7 +346,67 @@ class _IslandBuilder {
         if (random.nextDouble() < 0.45) _rock();
         _fireTop();
     }
-    return IslandPixels(image, originX: x0 + w ~/ 2, surfaceY: y0);
+    if (cracked) _cracks();
+    return IslandPixels(
+      image,
+      originX: x0 + w ~/ 2,
+      surfaceY: y0,
+      solidTop: solidTop,
+      solidBottom: solidBottom,
+    );
+  }
+
+  /// A crumbling island: dark cracks split it from the top down, with a
+  /// lit lip along one side, and a few chips have already broken off its
+  /// underside. They come from their own random numbers, so the island
+  /// keeps its look otherwise.
+  void _cracks() {
+    final random = math.Random(crackSeed);
+    final dark = p.soilOutline;
+    final lip = p.soil.first;
+    final count = 2 + (w >= 44 ? 1 : 0);
+    for (var i = 0; i < count; i++) {
+      var x = x0 + ((i + 0.5) / count * w).round() + random.nextInt(5) - 2;
+      var y = y0;
+      var length = 0;
+      final drift = random.nextBool() ? 1 : -1;
+      while (_kind(x, y) != 0 || y <= y0 + 1) {
+        if (_kind(x, y) == 0 && y > y0 + 1) break;
+        image.put(x, y, dark);
+        if (_kind(x + 1, y) != 0 && image.at(x + 1, y) != dark) {
+          image.put(x + 1, y, lip);
+        }
+        // Branches.
+        if (length > 3 && random.nextDouble() < 0.12) {
+          final side = random.nextBool() ? 1 : -1;
+          for (var b = 1; b <= 2 + random.nextInt(3); b++) {
+            final bx = x + side * b;
+            final by = y + b ~/ 2;
+            if (_kind(bx, by) == 0) break;
+            image.put(bx, by, dark);
+          }
+        }
+        y += 1;
+        length += 1;
+        if (random.nextDouble() < 0.45) {
+          x += random.nextDouble() < 0.7 ? drift : -drift;
+        }
+        if (length > 60) break;
+      }
+    }
+    // Chips missing from the outline of the underside.
+    for (var i = 0; i < 3 + w ~/ 16; i++) {
+      final x = x0 + random.nextInt(w);
+      var y = image.height - 1;
+      while (y > y0 && _kind(x, y) == 0) {
+        y--;
+      }
+      if (y <= y0 + 3) continue;
+      image.put(x, y, 0);
+      if (random.nextBool()) image.put(x + 1, y, 0);
+      // The chip hangs just below, about to fall.
+      image.under(x, y + 2 + random.nextInt(2), dark);
+    }
   }
 
   int _range(int min, int max) => min + random.nextInt(max - min + 1);
@@ -962,10 +1087,12 @@ class _IslandBuilder {
 
   // ── Moon ────────────────────────────────────────────────────────────────
 
-  /// A meteorite: a chunk of rock as deep as it is wide, round underneath
-  /// and lumpy, with a flat top worn smooth where the ball lands.
+  /// A meteorite: a round boulder with a flat crater floor on top where
+  /// the ball lands. Below the floor it bulges out wider than the top and
+  /// rounds off underneath, with a lumpy outline and a few chips, so it
+  /// never shows a flat side.
   void _meteoriteShape() {
-    final corner = w >= 40 ? [3, 1] : [2, 1];
+    final corner = w >= 40 ? [2, 1] : [1];
     for (var i = 0; i < corner.length; i++) {
       capTop[i] = corner[i];
       capTop[w - 1 - i] = corner[i];
@@ -973,46 +1100,64 @@ class _IslandBuilder {
     for (var x = 0; x < w; x++) {
       capBottom[x] = capTop[x] + 2 + (random.nextDouble() < 0.3 ? 1 : 0);
     }
-    final room = thickness + bodyDepth + 22;
-    final depth = (w * (0.6 + random.nextDouble() * 0.2)).round().clamp(
-      15,
-      room,
-    );
-    // Heavier to one side, with a lumpy outline.
-    final lean = (random.nextDouble() - 0.5) * 0.5;
-    final power = 1.5 + random.nextDouble() * 0.6;
-    var lump = 0.0;
-    for (var x = 0; x < w; x++) {
-      final u =
-          ((x + 0.5) / w * 2 - 1 - lean).clamp(-1.0, 1.0) / (1 + lean.abs());
-      final round = math.pow(
-        1 - math.pow(u.abs(), power).toDouble(),
-        1 / power,
-      );
-      lump = (lump + (random.nextDouble() - 0.5) * 2.2).clamp(-4.0, 4.0);
-      final bottom = (depth * round.toDouble() + lump).round();
-      bodyBottom[x] = math.max(capBottom[x] + 2, bottom);
+    final half = w / 2;
+    final bulge = (w * 0.14).round().clamp(2, side - 2);
+    final a = half + bulge;
+    var b = a * (0.74 + random.nextDouble() * 0.12);
+    var c = b * math.sqrt(1 - (half / a) * (half / a));
+    final room = image.height - y0 - 9;
+    if (c + b > room) {
+      final k = room / (c + b);
+      b *= k;
+      c *= k;
     }
-    // Chips knocked out of the rim.
+    // Lumps: a smooth wobble of the outline, a little stronger below.
+    final phase = random.nextDouble() * math.pi * 2;
+    final phase2 = random.nextDouble() * math.pi * 2;
+    final lumpy = 1.2 + random.nextDouble() * 1.2;
+    double wobble(double t) =>
+        lumpy *
+        (math.sin(t * 5.3 + phase) * 0.6 + math.sin(t * 11.1 + phase2) * 0.4);
+    final centre = x0 + half;
+    for (var x = 0; x < image.width; x++) {
+      final dx = x + 0.5 - centre;
+      final ax = a + wobble(dx / a) * 0.35;
+      if (dx.abs() >= ax) continue;
+      final round = math.sqrt(1 - (dx / ax) * (dx / ax));
+      final cx = x - x0;
+      final inside = cx >= 0 && cx < w;
+      final top = inside ? capTop[cx] : (c - b * round).ceil().clamp(1, 99);
+      final bottom = (c + b * round + wobble(dx / a + 2)).round();
+      if (bottom <= top + 1) continue;
+      if (inside) {
+        bodyBottom[cx] = math.max(capBottom[cx] + 2, bottom);
+        for (var y = capTop[cx]; y < capBottom[cx]; y++) {
+          kind[(y0 + y) * image.width + x] = 1;
+        }
+        for (var y = capBottom[cx]; y < bodyBottom[cx]; y++) {
+          kind[(y0 + y) * image.width + x] = 2;
+        }
+      } else {
+        for (var y = top; y < bottom; y++) {
+          kind[(y0 + y) * image.width + x] = 2;
+        }
+      }
+    }
+    // Chips knocked out of the outline.
     final chips = _range(1, 2 + w ~/ 20);
     for (var i = 0; i < chips; i++) {
-      final at = _range(1, w - 2);
-      final bite = _range(1, 3);
+      final at = _range(2, w - 3);
+      final bite = _range(1, 2);
       for (var dx = -2; dx <= 2; dx++) {
-        final x = at + dx;
-        if (x < 0 || x >= w) continue;
-        bodyBottom[x] = math.max(
-          capBottom[x] + 2,
-          bodyBottom[x] - math.max(0, bite - dx.abs()),
-        );
-      }
-    }
-    for (var x = 0; x < w; x++) {
-      for (var y = capTop[x]; y < capBottom[x]; y++) {
-        kind[(y0 + y) * image.width + x0 + x] = 1;
-      }
-      for (var y = capBottom[x]; y < bodyBottom[x]; y++) {
-        kind[(y0 + y) * image.width + x0 + x] = 2;
+        final x = x0 + at + dx;
+        var y = image.height - 1;
+        while (y > y0 && _kind(x, y) == 0) {
+          y--;
+        }
+        for (var k = 0; k < bite - dx.abs() && y > y0 + 4; k++, y--) {
+          kind[y * image.width + x] = 0;
+        }
+        if (at + dx >= 0 && at + dx < w) bodyBottom[at + dx] = y - y0 + 1;
       }
     }
   }

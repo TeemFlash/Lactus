@@ -33,6 +33,34 @@ abstract final class GameConfig {
   static const difficultyIslands = 40;
   static const islandPixelsPerUnit = 27;
 
+  // Islands are solid: a ball that hits one from below or the side bounces
+  // off, keeping [bodyRestitution] of its speed into the rock.
+  static const bodyRestitution = 0.45;
+  static const bodyFriction = 0.9;
+
+  // Some islands are cracked ([crackedShareMin] of them at first, up to
+  // [crackedShareMax]) and crumble [crumbleTime] s after the ball lands on
+  // them. In the Ember Lands any island the lava comes within
+  // [lavaCrumbleReach] of crumbles in [lavaCrumbleTime] s.
+  static const crackedShareMin = 0.12;
+  static const crackedShareMax = 0.3;
+  static const crumbleTime = 2.2;
+  static const crumbleShake = 0.9;
+  static const lavaCrumbleReach = 1.8;
+  static const lavaCrumbleTime = 1.2;
+  static const debrisTime = 1.6;
+
+  // Ice Peak: a ball that stands still for [frostDelay] s starts to freeze;
+  // [frostTime] s later its throw is down to [frostWeakest] of full speed.
+  static const frostDelay = 1.2;
+  static const frostTime = 3.0;
+  static const frostWeakest = 0.35;
+
+  // The Moon: meteorites float [driftX] u to each side and [driftY] u up
+  // and down.
+  static const driftX = 0.35;
+  static const driftY = 0.22;
+
   // The camera keeps the island the ball stands on low on the screen.
   static const cameraAnchor = 0.24;
   static const cameraTime = 0.45;
@@ -41,14 +69,12 @@ abstract final class GameConfig {
   static const perfectBase = 2;
   static const bounceBonus = 1;
 
-  // Portals lead to other worlds (classic mode only).
+  // Classic rounds travel: each world's road is [islandsPerWorld] islands
+  // long, and a portal [endPortalRise] above the last one leads on.
   static const portalRadius = 0.8;
-  static const portalScoreGapMin = 3;
-  static const portalScoreGapMax = 12;
   static const portalSideGap = 2.6;
-  static const homePortalChance = 0.3;
-  static const homePortalChanceStep = 0.15;
-  static const homePortalChanceMax = 0.75;
+  static const islandsPerWorld = 12;
+  static const endPortalRise = 2.6;
   static const warpTime = 1.1;
   static const warpSwitch = 0.5;
   static const portalAppearTime = 0.45;

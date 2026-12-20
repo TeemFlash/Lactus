@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
@@ -126,22 +128,79 @@ void main() {
     expect(core.scoring.perfectStreak, 0);
   });
 
-  test('islands are solid from above only', () {
+  test('a ball lands on an island from above', () {
     final island = Island(id: 99, x: 5, top: 9, halfWidth: 1.2, seed: 1);
     core.islands
       ..clear()
       ..add(island);
-    fling(const Vec2(5, 7), const Vec2(0, 14));
-    var rose = false;
+    fling(const Vec2(5, 11), const Vec2(0, 0));
     for (var tick = 0; tick < 240 && core.state == GameState.flying; tick++) {
       core.update(GameConfig.fixedDt);
-      if (core.ball.position.y - GameConfig.ballRadius > island.top) {
-        rose = true;
-      }
     }
-    expect(rose, isTrue);
     expect(core.standing, same(island));
     expect(core.ball.position.y, island.top + GameConfig.ballRadius);
+  });
+
+  test('islands are solid: a ball from below bounces off the rock', () {
+    final island = Island(id: 99, x: 5, top: 9, halfWidth: 1.2, seed: 1);
+    core.islands
+      ..clear()
+      ..add(island);
+    final body = core.bodyOf(island, core.world);
+    fling(const Vec2(5, 5), const Vec2(0, 14));
+    var highest = double.negativeInfinity;
+    var bounced = false;
+    for (var tick = 0; tick < 240 && core.state == GameState.flying; tick++) {
+      core.update(GameConfig.fixedDt);
+      highest = math.max(highest, core.ball.position.y);
+      if (core.ball.velocity.y < -1 && highest < island.top) bounced = true;
+      if (core.ball.position.y < 0) break;
+    }
+    expect(bounced, isTrue);
+    // It never got into the rock: it stopped below the island's underside
+    // under the middle.
+    final under = island.top - (body.bottom[body.origin] + 1) * IslandBody.unit;
+    expect(highest, lessThanOrEqualTo(under - GameConfig.ballRadius + 1e-6));
+    expect(core.standing, isNot(same(island)));
+  });
+
+  test('a ball thrown at the side of an island bounces back', () {
+    final island = Island(id: 99, x: 5, top: 9, halfWidth: 1.2, seed: 1);
+    core.islands
+      ..clear()
+      ..add(island);
+    // Level with the cap, a little below the top.
+    fling(const Vec2(1.5, 8.75), const Vec2(12, 3));
+    var turned = false;
+    for (var tick = 0; tick < 120 && core.state == GameState.flying; tick++) {
+      core.update(GameConfig.fixedDt);
+      if (core.ball.velocity.x < 0) turned = true;
+      expect(core.ball.position.x, lessThan(island.left + 0.05));
+      if (turned) break;
+    }
+    expect(turned, isTrue);
+  });
+
+  test('the preview bounces off the rock just like the flight', () {
+    final island = Island(id: 99, x: 5.4, top: 12, halfWidth: 1.2, seed: 1);
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(const Vec2(5, 8), const Vec2(0, 0));
+    settle(core);
+    core.islands
+      ..clear()
+      ..add(island);
+    final drag = const Vec2(0.2, -2.6);
+    core.beginAim(const Vec2.zero());
+    core.moveAim(drag);
+    final preview = core.previewTrajectory();
+    core.releaseAim(drag);
+    for (final point in preview) {
+      core.update(GameConfig.previewStep);
+      if (core.state != GameState.flying) break;
+      expect((core.ball.position - point).length, lessThan(0.05));
+    }
   });
 
   test('the highest top crossed in one tick wins', () {

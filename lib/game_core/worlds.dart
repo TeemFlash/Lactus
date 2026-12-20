@@ -1,18 +1,20 @@
 import 'dart:math' as math;
 
-/// The worlds a round can travel through. [home] is Pixel Lands, where every
-/// round starts; the others are reached only through a portal, and each one
-/// changes one rule of the game.
+/// The worlds a round travels through, in this order: each one is a stretch
+/// of road that ends at a portal into the next, and after the last the
+/// climb goes on at home. [home] is Pixel Lands, where every round starts;
+/// each of the others changes the rules of the game.
 enum WorldId {
   home,
 
   /// Ice Peak: the ice is slippery, so a ball that lands slides on much
-  /// further and may slide off the edge.
-  ice(scoreMultiplier: 2, slides: true),
+  /// further and may slide off the edge; a ball that stands too long
+  /// freezes and jumps weakly.
+  ice(scoreMultiplier: 2, slides: true, freezes: true),
 
   /// The Moon: low gravity gives slow, floaty arcs that reach a little
-  /// further for the same drag.
-  moon(scoreMultiplier: 2, gravityScale: 0.4, reachScale: 1.15),
+  /// further for the same drag, and the meteorites float about.
+  moon(scoreMultiplier: 2, gravityScale: 0.4, reachScale: 1.15, drifts: true),
 
   /// The Ember Lands: lava rises from below and catches a ball that waits
   /// too long, so the climb has to keep going.
@@ -24,6 +26,8 @@ enum WorldId {
     this.reachScale = 1,
     this.slides = false,
     this.risingLava = false,
+    this.freezes = false,
+    this.drifts = false,
   });
 
   /// Landings away from home are worth more.
@@ -42,7 +46,16 @@ enum WorldId {
   /// Whether lava rises from the bottom of the screen.
   final bool risingLava;
 
+  /// Whether a ball that stands still freezes and jumps weaker.
+  final bool freezes;
+
+  /// Whether the islands float slowly up and down and from side to side.
+  final bool drifts;
+
   bool get isHome => this == WorldId.home;
+
+  /// The world the portal at the end of this one leads to.
+  WorldId get next => values[(index + 1) % values.length];
 
   /// Launch speed of the same drag relative to home. The square root of
   /// gravity times reach keeps the shape of every arc and stretches it by

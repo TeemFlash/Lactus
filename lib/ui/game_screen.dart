@@ -408,14 +408,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   String? get _instruction => switch (_game.core.state) {
-    GameState.idle when _game.core.portal != null => _portalHint(
-      _game.core.portal!.destination,
-    ),
     // The lava warning comes first: it is the one that cannot wait.
     GameState.idle || GameState.aiming when _game.lavaWarning => _t(
       'Лава поднимается, прыгай выше!',
       'The lava is rising: jump higher!',
     ),
+    GameState.idle || GameState.aiming when _game.crumbleWarning => _t(
+      'Остров рассыпается, прыгай!',
+      'The island is crumbling: jump!',
+    ),
+    GameState.idle || GameState.aiming when _game.frostWarning => _t(
+      'Мяч замерзает, прыгай скорее!',
+      'The ball is freezing: jump soon!',
+    ),
+    // At the end of the road the only way on is the portal.
+    GameState.idle
+        when _game.core.portal != null && _game.core.nextIsland == null =>
+      _portalHint(_game.core.portal!.destination),
     GameState.aiming when _game.core.rolling => _t(
       'Мяч катится: прыжок слабее',
       'The ball is rolling: a weaker jump',
