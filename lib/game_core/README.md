@@ -20,19 +20,19 @@ In classic rounds (`portalsEnabled`) each world is a road of `islandsPerWorld` (
 
 Islands are solid. `IslandBody` (`island_bodies.dart`) is the column outline of an island's art, `solidTop` to `solidBottom` per art pixel; after each fixed step the swept path of the ball is sampled every 0.06 u against it, and a hit pushes the ball out and reflects it with `bodyRestitution` and `bodyFriction`. `predictLanding` runs the same code, so the preview bounces too. A landing from above is checked first, against the island's top where it was a step ago.
 
-A cracked island (`crackedShareMin` to `crackedShareMax`, more as the climb gets harder, never the first two of a road or the end) starts to crumble at a landing and breaks after `crumbleTime`; it then lies in `debris` for `debrisTime` and a ball on it falls. In the Ember Lands any island within `lavaCrumbleReach` of the lava crumbles in `lavaCrumbleTime`. On Ice Peak (`freezes`) `frost` grows from `frostDelay` after the ball comes to rest over `frostTime`, and the launch speed falls by up to `1 - frostWeakest`. On the Moon (`drifts`) islands sway about their base by `driftX` and `driftY` on their own frequencies; in the Wizard Castle (`swings`) each one waits `swingHold`, glides `2 · swingX` across in `swingMove` and back (`swingAt`). A ball resting on a moving island rides with it, and the preview moves the islands ahead in time (`_ahead`). In the Ember Lands the volcano erupts every `eruptionEvery` for `eruptionTime` (`eruption`, 0 to 1) and the lava rises `eruptionBoost` times as fast meanwhile.
+A cracked island (`crackedShareMin` to `crackedShareMax`, more as the climb gets harder, never the first two of a road or the end) starts to crumble at a landing and breaks after `crumbleTime`; it then lies in `debris` for `debrisTime` and a ball on it falls. In the Ember Lands any island within `lavaCrumbleReach` of the lava crumbles in `lavaCrumbleTime`. On Ice Peak (`freezes`) `frost` grows from `frostDelay` after the ball comes to rest over `frostTime`, and the launch speed falls by up to `1 - frostWeakest`. On the Moon (`drifts`) islands sway about their base by `driftX` and `driftY` on their own frequencies; in the Wizard Stadium (`flies`) each broom hovers for `flyHold`, bobbing `flyBob` up and down (`bobAt`), then flies `2 · flyX` across in `flyMove` and back (`flyAt`). A ball resting on a moving island rides with it, and the preview moves the islands ahead in time (`_ahead`). In the Ember Lands the volcano erupts every `eruptionEvery` for `eruptionTime` (`eruption`, 0 to 1) and the lava rises `eruptionBoost` times as fast meanwhile.
 
 `snapshot()` and `restore()` turn a resting classic round into JSON and back; the app keeps it in `PlayerProfile.savedRound` so a round left by closing the app carries on.
 
 Flying into a portal switches the state to warping: the ball is pulled in, and at `warpSwitch`, while the screen is covered, `world` becomes the destination, `worldVisits` counts up and the ball is put back on the island it jumped from. The score and the streak carry on. `reset()` starts every round at home.
 
-| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` | `risingLava` | `freezes` | `drifts` | `swings` |
+| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` | `risingLava` | `freezes` | `drifts` | `flies` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `home` | 1 | 1 | 1 | no | no | no | no | no |
 | `ice` | 2 | 1 | 1 | yes | no | yes | no | no |
 | `moon` | 2 | 0.4 | 1.15 | no | no | no | yes | no |
 | `fire` | 3 | 1 | 1 | no | yes | no | no | no |
-| `castle` | 3 | 1 | 1 | no | no | no | no | yes |
+| `stadium` | 3 | 1 | 1 | no | no | no | no | yes |
 
 `gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
 
