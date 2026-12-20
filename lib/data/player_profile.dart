@@ -8,6 +8,15 @@ import 'customization_catalog.dart';
 
 class PlayerProfile extends ChangeNotifier {
   PlayerProfile({this._preferences}) {
+    final round = _preferences?.get(_roundKey);
+    if (round is String) {
+      try {
+        final data = jsonDecode(round);
+        if (data is Map<String, dynamic>) _savedRound = data;
+      } on FormatException {
+        // A damaged round is simply not offered.
+      }
+    }
     final raw = _preferences?.get(_storageKey);
     if (raw is! String) return;
     try {
@@ -60,6 +69,26 @@ class PlayerProfile extends ChangeNotifier {
   }
 
   static const _storageKey = 'hoopflick.profile';
+  static const _roundKey = 'hoopflick.round';
+  Map<String, Object?>? _savedRound;
+
+  /// The classic round the player left without finishing it, to carry on
+  /// the next time the game opens; null when there is none.
+  Map<String, Object?>? get savedRound => _savedRound;
+
+  /// Keeps [round] (a game session snapshot) for next time, or forgets the
+  /// saved round when null. Quiet: nothing on screen depends on it.
+  Future<void> saveRound(Map<String, Object?>? round) async {
+    _savedRound = round;
+    final preferences = _preferences;
+    if (preferences == null) return;
+    if (round == null) {
+      await preferences.remove(_roundKey);
+    } else {
+      await preferences.setString(_roundKey, jsonEncode(round));
+    }
+  }
+
   final SharedPreferences? _preferences;
   int _bestScore = 0;
   List<int> _highScores = [];

@@ -72,6 +72,59 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (mounted) _message(widget.startupMessage!);
       });
     }
+    if (_profile.savedRound != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _carryOn(20));
+    }
+  }
+
+  /// Opens the round the player left last time, paused where it was. The
+  /// game needs its size first, so it waits a few frames for it.
+  void _carryOn(int tries) {
+    if (!mounted) return;
+    final save = _profile.savedRound;
+    if (save == null || _menu != MenuPage.home) return;
+    final core = _game.core;
+    if (core.worldHeight <= 0) {
+      if (tries > 0) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _carryOn(tries - 1),
+        );
+      }
+      return;
+    }
+    core.portalsEnabled = true;
+    if (!core.restore(save)) {
+      unawaited(_profile.saveRound(null));
+      return;
+    }
+    _challenge = null;
+    _challengeResult = false;
+    _roundRecorded = false;
+    _bestBefore = _profile.bestScore;
+    _seenLandings = core.landings;
+    _seenTouchdowns = core.touchdowns;
+    _seenMisses = core.misses;
+    _observedState = core.state;
+    _observedWorld = core.world;
+    _savedLandings = core.touchdowns;
+    _game.changes.value++;
+    setState(() {
+      _game.trackClock = false;
+      _menu = MenuPage.pause;
+      _pages.clear();
+    });
+  }
+
+  /// Touchdowns when the round was last saved.
+  int _savedLandings = -1;
+
+  /// Saves a classic round in progress, so it can go on after the app is
+  /// closed; forgets it once the round is over.
+  void _saveRound() {
+    final core = _game.core;
+    if (_challenge != null || !core.portalsEnabled) return;
+    if (_menu == MenuPage.home) return;
+    unawaited(_profile.saveRound(core.snapshot()).catchError((_) {}));
   }
 
   void _applyProfile() {
@@ -113,6 +166,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       unawaited(_feedback.playLanding(scored: false, perfect: false));
     }
     _seenTouchdowns = core.touchdowns;
+    // Every time the ball comes to rest the round is saved.
+    if (core.touchdowns != _savedLandings && core.state == GameState.idle) {
+      _savedLandings = core.touchdowns;
+      _saveRound();
+    }
     if (core.misses > _seenMisses) {
       _seenMisses = core.misses;
       _challenge?.resetStreak();
@@ -133,6 +191,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (core.state == GameState.gameOver) {
       _recordRound();
       _challenge?.finishRound();
+      if (_profile.savedRound != null) unawaited(_profile.saveRound(null));
     }
     if (!_challengeResult &&
         (_challenge?.completed == true || _challenge?.failed == true)) {
@@ -166,6 +225,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _start({String? challenge}) {
     _recordRound();
+    unawaited(_profile.saveRound(null).catchError((_) {}));
+    _savedLandings = -1;
     _challenge = null;
     _challengeResult = false;
     _game.restart();
@@ -208,6 +269,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _home() {
     _recordRound();
+    // Going to the menu ends the round; only a closed app carries it on.
+    unawaited(_profile.saveRound(null).catchError((_) {}));
     _game.setMenuPaused(true);
     setState(() {
       _challenge = null;
@@ -256,6 +319,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed &&
+        !_challengeResult &&
+        _game.core.state != GameState.gameOver) {
+      _saveRound();
+    }
     if (state != AppLifecycleState.resumed &&
         _menu == null &&
         !_challengeResult) {
