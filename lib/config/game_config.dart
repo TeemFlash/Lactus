@@ -61,6 +61,13 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
+  /// How far a staircase of the Wizard Castle swings to either side of
+  /// where it was made, how long it waits at each end and how long a swing
+  /// takes.
+  static const swingX = 0.8;
+  static const swingHold = 2.2;
+  static const swingMove = 0.9;
+
   // The camera keeps the island the ball stands on low on the screen.
   static const cameraAnchor = 0.24;
   static const cameraTime = 0.45;

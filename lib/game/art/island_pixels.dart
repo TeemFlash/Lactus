@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'noise.dart';
+
 /// A small ARGB raster measured in art pixels, not screen pixels. Pure Dart,
 /// so islands can be generated (and tested) without a Flutter engine.
 class PixelImage {
@@ -177,8 +179,36 @@ const fireIslands = IslandPalette(
   flowers: [(0xFFFFC04A, 0xFFFFF2B0), (0xFFFF6A3A, 0xFFFFD0A0)],
 );
 
+/// Pale castle stone: a landing of dressed blocks with a flight of steps
+/// beneath it, inlaid with gold and lit by a little lantern.
+const castleIslands = IslandPalette(
+  grassOutline: 0xFF17131F,
+  grass: [
+    0xFFEDE5D2,
+    0xFFCFC4AF,
+    0xFFB0A593,
+    0xFF918879,
+    0xFF726B61,
+    0xFF57514C,
+  ],
+  soil: [
+    0xFFD9CDB6,
+    0xFFB8AC97,
+    0xFF978C7E,
+    0xFF7A7168,
+    0xFF605954,
+    0xFF4A4444,
+    0xFF383336,
+  ],
+  soilOutline: 0xFF141118,
+  rock: [0xFFF1E7CC, 0xFFC4B79C, 0xFF8F8472, 0xFF5E5750],
+  rockOutline: 0xFF1C1820,
+  root: [0xFFFFF2B0, 0xFFFFC84A, 0xFFB07A22],
+  flowers: [(0xFFFFC84A, 0xFFFFF2B0), (0xFF8FE3D0, 0xFFE8FFF8)],
+);
+
 /// The look of an island in each world.
-enum IslandStyle { pixelLands, ice, moon, fire }
+enum IslandStyle { pixelLands, ice, moon, fire, castle }
 
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
@@ -244,6 +274,7 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.ice => iceIslands,
   IslandStyle.moon => moonIslands,
   IslandStyle.fire => fireIslands,
+  IslandStyle.castle => castleIslands,
 };
 
 class _IslandBuilder {
@@ -302,6 +333,8 @@ class _IslandBuilder {
   IslandPixels build() {
     if (style == IslandStyle.moon) {
       _meteoriteShape();
+    } else if (style == IslandStyle.castle) {
+      _staircaseShape();
     } else {
       _shape();
     }
@@ -345,6 +378,8 @@ class _IslandBuilder {
         _lavaDrips();
         if (random.nextDouble() < 0.45) _rock();
         _fireTop();
+      case IslandStyle.castle:
+        _paintStairs();
     }
     if (cracked) _cracks();
     return IslandPixels(
@@ -410,6 +445,151 @@ class _IslandBuilder {
   }
 
   int _range(int min, int max) => min + random.nextInt(max - min + 1);
+
+  // ── castle staircases ──────────────────────────────────────────────────
+
+  static const _slab = 5;
+  static const _rise = 4;
+
+  /// Which way the flight of steps under a landing runs down: 1 to the
+  /// right, -1 to the left.
+  late final int _stairDir = random.nextBool() ? 1 : -1;
+  late final int _steps = math.max(4, w ~/ 7);
+
+  /// The step under column [x] of the top, counted from the end the
+  /// flight hangs from.
+  int _stepOf(int x) {
+    final from = _stairDir == 1 ? x : w - 1 - x;
+    return (from * _steps / w).floor();
+  }
+
+  /// A stone landing with a flight of steps running down beneath it from
+  /// one end, like a castle staircase seen from the side.
+  void _staircaseShape() {
+    final iw = image.width;
+    for (var x = 0; x < w; x++) {
+      final end = x == 0 || x == w - 1;
+      for (var y = end ? 1 : 0; y < _slab; y++) {
+        kind[(y0 + y) * iw + x0 + x] = 1;
+      }
+      final from = _stairDir == 1 ? x : w - 1 - x;
+      final tread = _slab + _stepOf(x) * _rise;
+      // The underside runs straight down along the flight.
+      final under = _slab + ((from + 1) * _steps / w * _rise).round() + 5;
+      for (var y = tread; y < under; y++) {
+        kind[(y0 + y) * iw + x0 + x] = 2;
+      }
+      capTop[x] = end ? 1 : 0;
+      capBottom[x] = _slab;
+      bodyBottom[x] = under;
+    }
+  }
+
+  void _paintStairs() {
+    final iw = image.width;
+    final ih = image.height;
+    bool air(int x, int y) => _kind(x, y) == 0;
+    // Dressed blocks: two-row courses of stone, staggered, with dark
+    // mortar and a little wear on every block.
+    for (var y = 0; y < ih; y++) {
+      for (var x = 0; x < iw; x++) {
+        final k = _kind(x, y);
+        if (k == 0) continue;
+        final row = y - y0;
+        if (k == 1) {
+          final course = row ~/ 2;
+          final brick = (x - x0 + (course.isOdd ? 3 : 0)) ~/ 6;
+          final mortar =
+              row >= 2 && ((x - x0 + (course.isOdd ? 3 : 0)) % 6 == 0);
+          final wear = hash01(brick, course, 5);
+          var c = wear < 0.33
+              ? p.grass[2]
+              : (wear < 0.8 ? p.grass[3] : p.grass[1]);
+          if (row == 1) c = p.grass[0];
+          if (row == 2 && !mortar) c = p.grass[1];
+          if (row == _slab - 1) c = p.grass[4];
+          if (mortar) c = p.grass[5];
+          image.put(x, y, c);
+        } else {
+          final i = _stepOf(x - x0);
+          final tread = _slab + i * _rise;
+          final depth = row - tread;
+          // The lower edge of the flight, where the underside runs.
+          var under = row;
+          while (_kind(x, y0 + under + 1) == 2) {
+            under++;
+          }
+          final fromUnder = under - row;
+          var c = p.soil[3];
+          if (depth == 0) c = p.soil[0];
+          if (depth == 1) c = p.soil[1];
+          if (depth >= 2 && hash01(x ~/ 5, (row + i) ~/ 3, 9) < 0.3) {
+            c = p.soil[2];
+          }
+          // The riser of each step, facing down the flight.
+          final edge = _stepOf(x - x0 + _stairDir) != i;
+          if (edge && depth > 0) c = p.soil[4];
+          if (fromUnder <= 2) c = p.soil[5];
+          if (fromUnder == 3) c = p.soil[2];
+          image.put(x, y, c);
+        }
+      }
+    }
+    // A dark outline round the stone, both parts.
+    final outline = <(int, int)>[];
+    for (var y = 0; y < ih; y++) {
+      for (var x = 0; x < iw; x++) {
+        if (air(x, y)) continue;
+        if (air(x - 1, y) || air(x + 1, y) || air(x, y - 1) || air(x, y + 1)) {
+          outline.add((x, y));
+        }
+      }
+    }
+    for (final (x, y) in outline) {
+      image.put(x, y, _kind(x, y) == 1 ? p.grassOutline : p.soilOutline);
+    }
+    // Gold inlay along the middle course of the landing.
+    for (var x = x0 + 2; x < x0 + w - 2; x += 4) {
+      image.put(x, y0 + 3, p.root[1]);
+      image.put(x + 1, y0 + 3, p.root[2]);
+    }
+    // Balusters hold the landing up over the lower steps.
+    for (var i = 1; i < _steps; i++) {
+      final from = ((i + 0.5) * w / _steps).floor();
+      final x = x0 + (_stairDir == 1 ? from : w - 1 - from);
+      final tread = y0 + _slab + i * _rise;
+      for (var y = y0 + _slab; y < tread; y++) {
+        if (!air(x, y)) continue;
+        image.put(
+          x,
+          y,
+          y == y0 + _slab || y == tread - 1 ? p.rock[1] : p.rock[2],
+        );
+        if (air(x + 1, y)) image.put(x + 1, y, p.rock[3]);
+      }
+    }
+    // A lantern hangs under the far end of the landing.
+    if (_steps >= 4) {
+      final from = ((_steps - 1.5) * w / _steps).floor() - 2;
+      final lx = x0 + (_stairDir == 1 ? from : w - 1 - from);
+      final top = y0 + _slab;
+      final room = _rise * (_steps - 2);
+      if (room >= 9) {
+        image.put(lx, top, p.rock[3]);
+        image.put(lx, top + 1, p.rock[3]);
+        for (var dy = 0; dy < 5; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            final frame = dy == 0 || dy == 4 || dx != 0;
+            image.put(
+              lx + dx,
+              top + 2 + dy,
+              frame ? p.root[2] : (dy == 2 ? p.root[0] : p.root[1]),
+            );
+          }
+        }
+      }
+    }
+  }
 
   // ── silhouette ──────────────────────────────────────────────────────────
 

@@ -188,6 +188,8 @@ void paintWarpTransition(
       );
     case WorldId.fire:
       _flames(canvas, size, closing: closing, k: k, t: t);
+    case WorldId.castle:
+      _doors(canvas, size, closing: closing, k: k);
   }
 }
 
@@ -379,6 +381,65 @@ void _flames(
         Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
         paint,
       );
+    }
+  }
+}
+
+/// Two great wooden doors swing shut from the sides, then open on the
+/// castle hall.
+void _doors(
+  Canvas canvas,
+  Size size, {
+  required bool closing,
+  required double k,
+}) {
+  final paint = Paint()..isAntiAlias = false;
+  const columns = 24;
+  final cell = size.width / columns;
+  final rows = (size.height / cell).ceil();
+  final eased = k * k * (3 - 2 * k);
+  final shut = closing ? eased : 1 - eased;
+  final reach = (columns / 2 * shut).round();
+  const planks = [Color(0xFF6A4026), Color(0xFF5A3420), Color(0xFF7A4A2C)];
+  const iron = Color(0xFF2A2428);
+  const stud = Color(0xFF8C8490);
+  const gold = Color(0xFFE8B84A);
+  for (final left in [true, false]) {
+    for (var i = 0; i < reach; i++) {
+      // i counts from the door's inner edge outwards.
+      final x = left ? reach - 1 - i : columns - reach + i;
+      for (var y = 0; y < rows; y++) {
+        final band = y == (rows * 0.18).round() || y == (rows * 0.78).round();
+        var color =
+            planks[(x ~/ 2 + (hash01(x, y ~/ 6, 77) < 0.2 ? 1 : 0)) %
+                planks.length];
+        if (x.isEven && hash01(x, y, 78) < 0.15) color = planks[1];
+        if (band) color = iron;
+        if (band && i.isEven) color = stud;
+        // The inner edges meet in a dark seam.
+        if (i == 0) color = const Color(0xFF2A1810);
+        paint.color = color;
+        canvas.drawRect(
+          Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
+          paint,
+        );
+      }
+      // A ring handle near the middle of each door.
+      if (i == 1) {
+        final cy = (rows * 0.5).round();
+        for (final (dx, dy) in [(0, -1), (0, 1), (0, 0)]) {
+          paint.color = dy == 0 ? iron : gold;
+          canvas.drawRect(
+            Rect.fromLTWH(
+              (x + (left ? -dx : dx)) * cell,
+              (cy + dy) * cell,
+              cell + 0.5,
+              cell + 0.5,
+            ),
+            paint,
+          );
+        }
+      }
     }
   }
 }

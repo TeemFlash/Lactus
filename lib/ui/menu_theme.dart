@@ -167,11 +167,33 @@ class WorldMenuTheme {
     scenery: WorldId.fire,
   );
 
+  /// The Wizard Castle: night stone, candle gold and a cool arcane teal.
+  static const castle = WorldMenuTheme(
+    background: Color(0xFF15111C),
+    card: Color(0xFF2A2234),
+    cardBorder: Color(0xFFE8B84A),
+    ink: Color(0xFFF4ECDC),
+    muted: Color(0xFFB0A4B8),
+    title: Color(0xFFFFE6A0),
+    primary: Color(0xFF6A4AB0),
+    secondary: Color(0xFF2E8C80),
+    accent: Color(0xFFE8B84A),
+    choice: Color(0xFF241D2C),
+    choiceSelected: Color(0xFF3A2F48),
+    choiceBorder: Color(0xFF54476A),
+    switchThumb: Color(0xFFFFE6A0),
+    switchTrack: Color(0xFF6A4AB0),
+    switchOff: Color(0xFF4A4054),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.castle,
+  );
+
   static WorldMenuTheme of(WorldId world) => switch (world) {
     WorldId.home => home,
     WorldId.ice => ice,
     WorldId.moon => moon,
     WorldId.fire => fire,
+    WorldId.castle => castle,
   };
 }
 
@@ -209,6 +231,7 @@ class MenuScenery extends CustomPainter {
       WorldId.ice => (60, const [Color(0x66FFFFFF), Color(0x448FDDF5)]),
       WorldId.moon => (90, const [Color(0x88FFFFFF), Color(0x55C59BFF)]),
       WorldId.fire => (44, const [Color(0x88FFB347), Color(0x66FF6A1A)]),
+      WorldId.castle => (34, const [Color(0x99FFD27A), Color(0x55DCE4FF)]),
     };
     for (var i = 0; i < specks; i++) {
       final x = random.nextDouble() * size.width;
@@ -283,6 +306,11 @@ class MenuScenery extends CustomPainter {
         const Color(0xFFFFB347),
         const Color(0xFF3A0E0A),
         const Color(0xFFE0531E),
+      ),
+      WorldId.castle => (
+        const Color(0xFFD8CDB6),
+        const Color(0xFF443E3C),
+        const Color(0xFF6E655D),
       ),
     };
     var height = 7;

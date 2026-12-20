@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'castle_art.dart';
 import 'island_pixels.dart' show PixelImage;
 import 'ice_art.dart';
 import 'moon_art.dart';
@@ -1099,5 +1100,217 @@ class LavaLayer {
     _body?.dispose();
     _body = null;
     _width = 0;
+  }
+}
+
+/// The Wizard Castle: the wall of a tall hall that goes up for ever, with
+/// moonlit windows, portraits, banners and flickering torches; staircases
+/// swing to and fro in the gloom behind the climb, turning about as they
+/// go, and candles float in the air.
+class CastleSky extends WorldSky {
+  late Image _wall;
+  late int _wallHeight;
+  late List<(int, int)> _torches;
+  late List<Image> _stairs;
+  late List<Image> _stairsBack;
+  var _hallWidth = 0;
+  var _hallHeight = 0;
+
+  /// How a far staircase swings at [t]: -1 at one end, 1 at the other, with
+  /// a wait at each end and a smooth glide between.
+  static double swing(double t) {
+    const hold = 3.0;
+    const move = 1.4;
+    const period = 2 * (hold + move);
+    final u = t % period;
+    double ease(double k) => k * k * (3 - 2 * k);
+    if (u < hold) return -1;
+    if (u < hold + move) return -1 + 2 * ease((u - hold) / move);
+    if (u < 2 * hold + move) return 1;
+    return 1 - 2 * ease((u - 2 * hold - move) / move);
+  }
+
+  @override
+  void build(int width, int height) {
+    _hallWidth = width;
+    _hallHeight = height;
+    final wall = castleWall(width: width, height: height, seed: 11);
+    _wall = keep(wall.image);
+    _wallHeight = wall.image.height;
+    _torches = wall.torches;
+    _stairs = [
+      for (var i = 0; i < 3; i++) keep(farStaircase(steps: 6 + i * 2, tone: i)),
+    ];
+    _stairsBack = [
+      for (var i = 0; i < 3; i++)
+        keep(flipped(farStaircase(steps: 6 + i * 2, tone: i))),
+    ];
+  }
+
+  @override
+  void draw(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    // The wall repeats up the tower and slides down slowly as the ball
+    // climbs.
+    final wallShift = (frame.climb * 0.12).floor() % _wallHeight;
+    for (final y in [wallShift - _wallHeight, wallShift]) {
+      blit(canvas, _wall, 0, y, pixel);
+      if (y > _hallHeight) continue;
+      for (final (x, ty) in _torches) {
+        _flame(canvas, frame, x, y + ty);
+      }
+    }
+    _farStairs(canvas, frame);
+    _candles(canvas, frame);
+    _motes(canvas, frame);
+  }
+
+  /// A torch flame, flickering.
+  void _flame(Canvas canvas, SkyFrame frame, int x, int y) {
+    if (y < -12 || y > _hallHeight + 4) return;
+    final pixel = frame.pixel;
+    final f = frame.time * 9 + x * 0.7;
+    final tall = 5 + (math.sin(f) * 1.2 + math.sin(f * 1.7) * 0.8).round();
+    final lean = (math.sin(f * 0.6) * 1).round();
+    block(
+      canvas,
+      x - 3,
+      y - tall - 2,
+      7,
+      tall + 4,
+      const Color(0xFFFF8A2A),
+      0.16,
+      pixel,
+    );
+    for (var k = 0; k < tall; k++) {
+      final share = k / tall;
+      final w = share < 0.4 ? 3 : (share < 0.8 ? 2 : 1);
+      block(
+        canvas,
+        x - w ~/ 2 + (share > 0.5 ? lean : 0),
+        y - k,
+        w,
+        1,
+        share < 0.3
+            ? const Color(0xFFFFF2B0)
+            : (share < 0.7 ? const Color(0xFFFFB43A) : const Color(0xFFE0501A)),
+        1,
+        pixel,
+      );
+    }
+  }
+
+  /// Staircases far off in the hall: each waits, then swings across and
+  /// turns to climb the other way.
+  void _farStairs(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    final band = (_hallHeight * 1.5).round();
+    final shift = (frame.climb * 0.24).floor();
+    for (var i = 0; i < 7; i++) {
+      final kind = i % 3;
+      final image = _stairs[kind];
+      final s = swing(frame.time + i * 2.3);
+      final reach = _hallWidth * 0.16;
+      final x =
+          (_hallWidth * (0.18 + 0.64 * hash01(i, 81)) -
+                  image.width / 2 +
+                  s * reach)
+              .round();
+      final y =
+          ((band * (i + hash01(i, 82) * 0.6) / 7 + shift) % band - image.height)
+              .round();
+      if (y > _hallHeight || y + image.height < 0) continue;
+      blit(canvas, s < 0 ? image : _stairsBack[kind], x, y, pixel);
+    }
+  }
+
+  /// Candles float in the air, bobbing, their flames flickering.
+  void _candles(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    final band = (_hallHeight * 1.25).round();
+    final shift = (frame.climb * 0.4).floor();
+    const count = 18;
+    for (var i = 0; i < count; i++) {
+      final x = (hash01(i, 91) * (_hallWidth - 8)).round() + 4;
+      final bob = math.sin(frame.time * (0.8 + hash01(i, 92) * 0.6) + i) * 2.5;
+      final y = ((band * (i + hash01(i, 93)) / count + shift) % band - 20 + bob)
+          .round();
+      if (y < -12 || y > _hallHeight + 4) continue;
+      final tall = 4 + (hash01(i, 94) * 4).floor();
+      final flicker = math.sin(frame.time * 13 + i * 2.1);
+      // Glow.
+      block(
+        canvas,
+        x - 4,
+        y - 7,
+        10,
+        9,
+        const Color(0xFFFFC04A),
+        0.08 + 0.03 * flicker,
+        pixel,
+      );
+      block(
+        canvas,
+        x - 2,
+        y - 5,
+        6,
+        5,
+        const Color(0xFFFFC04A),
+        0.14 + 0.04 * flicker,
+        pixel,
+      );
+      // Wax, lit on one side, with a drip.
+      block(canvas, x, y, 2, tall, const Color(0xFFF2EAD8), 1, pixel);
+      block(
+        canvas,
+        x + 1,
+        y + 1,
+        1,
+        tall - 1,
+        const Color(0xFFC8BCA8),
+        1,
+        pixel,
+      );
+      block(canvas, x - 1, y + 1, 1, 2, const Color(0xFFF2EAD8), 1, pixel);
+      // Wick and flame.
+      block(canvas, x, y - 1, 1, 1, const Color(0xFF2A2020), 1, pixel);
+      final high = flicker > 0.3 ? 3 : 2;
+      block(
+        canvas,
+        x,
+        y - 1 - high,
+        1,
+        high,
+        const Color(0xFFFFB43A),
+        1,
+        pixel,
+      );
+      block(canvas, x, y - 2, 1, 1, const Color(0xFFFFF2B0), 1, pixel);
+    }
+  }
+
+  /// Dust glints in the moonlight.
+  void _motes(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    for (var i = 0; i < 26; i++) {
+      final speed = 2 + hash01(i, 71) * 3;
+      final x =
+          (hash01(i, 72) * _hallWidth + math.sin(frame.time * 0.5 + i) * 6)
+              .round();
+      final y =
+          ((hash01(i, 73) * _hallHeight + frame.time * speed) % _hallHeight)
+              .round();
+      final glint = 0.5 + 0.5 * math.sin(frame.time * 2 + i * 1.3);
+      block(
+        canvas,
+        x,
+        y,
+        1,
+        1,
+        const Color(0xFFDCE4FF),
+        0.25 + 0.45 * glint,
+        pixel,
+      );
+    }
   }
 }

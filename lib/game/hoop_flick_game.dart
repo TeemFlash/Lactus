@@ -12,6 +12,7 @@ import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/sky_pixels.dart';
+import 'art/castle_art.dart' show castleGround;
 import 'art/world_skies.dart';
 import 'world_art.dart';
 
@@ -70,6 +71,7 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
+  final _castleSky = CastleSky();
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
@@ -306,6 +308,7 @@ class HoopFlickGame extends FlameGame {
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
+    _castleSky.dispose();
     _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
@@ -371,6 +374,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.ice => _iceSky,
     WorldId.moon => _moonSky,
     WorldId.fire => _fireSky,
+    WorldId.castle => _castleSky,
   };
 
   void _paintBackdrop(Canvas canvas) {
@@ -431,6 +435,7 @@ class HoopFlickGame extends FlameGame {
           colors: switch (core.world) {
             WorldId.ice => snowGround,
             WorldId.fire => fireGround,
+            WorldId.castle => castleGround,
             _ => lunarSurface,
           },
           seed: 3,
@@ -646,6 +651,7 @@ class HoopFlickGame extends FlameGame {
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
       WorldId.fire => const [Color(0xFFFFA02E), Color(0xFF6A5A58)],
+      WorldId.castle => const [Color(0xFFEDE5D2), Color(0xFF918879)],
     };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {

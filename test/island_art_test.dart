@@ -97,6 +97,7 @@ void main() {
         IslandStyle.ice,
         IslandStyle.moon,
         IslandStyle.fire,
+        IslandStyle.castle,
       ]) {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
@@ -180,6 +181,7 @@ void main() {
       (IslandStyle.ice, iceIslands),
       (IslandStyle.moon, moonIslands),
       (IslandStyle.fire, fireIslands),
+      (IslandStyle.castle, castleIslands),
     ]) {
       final colors = {
         palette.grassOutline,
@@ -215,5 +217,34 @@ void main() {
   test('narrow widths are widened to a minimum island', () {
     final island = generateIsland(seed: 1, width: 4);
     expect(island.image.width, greaterThanOrEqualTo(16));
+  });
+
+  test('in the castle an island is a landing over a flight of steps', () {
+    for (var seed = 0; seed < 12; seed++) {
+      final island = generateIsland(
+        seed: seed,
+        width: 44,
+        style: IslandStyle.castle,
+      );
+      final top = island.solidTop;
+      final bottom = island.solidBottom;
+      final columns = [
+        for (var x = 0; x < top.length; x++)
+          if (top[x] >= 0) x,
+      ];
+      // A flat landing on top.
+      final flat = columns.where((x) => top[x] == 0).length;
+      expect(flat, greaterThan(columns.length - 3), reason: 'seed $seed');
+      // The flight runs down from one end to the other.
+      final first = bottom[columns.first + 1];
+      final last = bottom[columns.last - 1];
+      expect((first - last).abs(), greaterThan(12), reason: 'seed $seed');
+      // Gold inlay and the lantern's glow.
+      expect(
+        island.image.pixels.where((c) => c == castleIslands.root[1]).length,
+        greaterThan(5),
+        reason: 'seed $seed',
+      );
+    }
   });
 }

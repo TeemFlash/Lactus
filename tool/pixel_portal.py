@@ -71,6 +71,18 @@ PALETTES = {
         (255, 222, 120),
         (255, 255, 230),
     ],
+    # Arcane teal turning to candle gold: the way into the Wizard Castle.
+    'castle': [
+        (8, 10, 22),
+        (20, 22, 48),
+        (34, 40, 84),
+        (40, 78, 112),
+        (44, 124, 128),
+        (70, 176, 150),
+        (232, 184, 74),
+        (255, 230, 160),
+        (255, 255, 240),
+    ],
     # The grass of Pixel Lands with a golden rim: the way home.
     'home': [
         (10, 26, 14),
@@ -215,6 +227,17 @@ MARKS = {
         '..wpapw..',
         '...www...',
     ],
+    'castle': [
+        '.w.w.w.w.',
+        '.wwwwwww.',
+        '..wpwpw..',
+        '..wwwww..',
+        '..wwaww..',
+        '..wwaww..',
+        '.wwwwwww.',
+        '.wwwwwww.',
+        '.wwwwwww.',
+    ],
     'moon': [
         '...www...',
         '..wwp....',
@@ -236,6 +259,9 @@ def mark(name: str, palette: list) -> Image.Image:
         tones = {'w': (255, 255, 255), 'a': palette[6], 'p': palette[3]}
     else:
         tones = {'w': palette[8], 'p': palette[6], 'a': palette[7]}
+    if name == 'castle':
+        # A tower of pale stone with a lit window.
+        tones = {'w': (230, 222, 206), 'p': palette[2], 'a': palette[6]}
     if name == 'fire':
         # A flame: pale gold outside, a hot white heart.
         tones = {'w': palette[6], 'p': palette[7], 'a': palette[8]}

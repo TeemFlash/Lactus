@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/game/art/castle_art.dart';
 import 'package:hoop_flick/game/art/ice_art.dart';
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
@@ -227,5 +228,33 @@ void main() {
     final gold = count((r, g, b) => r > 200 && g > 150 && b < 110);
     expect(blue, greaterThan(300));
     expect(gold, greaterThan(30));
+  });
+
+  test('the castle wall repeats up the tower, with torches to light', () {
+    final wall = castleWall(width: 270, height: 480, seed: 11);
+    final image = wall.image;
+    expect(image.height % 6, 0, reason: 'whole courses of stone');
+    expect(image.height, greaterThanOrEqualTo(480));
+    expect(wall.torches, hasLength(4));
+    // Every pixel is painted: the wall covers the whole screen.
+    expect(image.pixels.where((c) => c == 0), isEmpty);
+    // The top and bottom rows of the tile meet without a seam: both are
+    // the mortar between courses, apart from what hangs across it.
+    var same = 0;
+    for (var x = 0; x < image.width; x++) {
+      if (image.at(x, 0) == image.at(x, image.height - 6)) same++;
+    }
+    expect(same, greaterThan(image.width * 0.6));
+  });
+
+  test('far staircases swing across and turn about', () {
+    expect(CastleSky.swing(0), -1);
+    expect(CastleSky.swing(5), 1);
+    final stairs = farStaircase(steps: 6);
+    final back = flipped(stairs);
+    expect(
+      back.at(0, stairs.height - 1),
+      stairs.at(stairs.width - 1, stairs.height - 1),
+    );
   });
 }

@@ -844,7 +844,7 @@ class GameSession {
       island.lastX = island.x;
       island.lastTop = island.top;
     }
-    if (!_world.drifts) return;
+    if (!_world.moves) return;
     _poseIslands(_simulationTime);
     final under = standing;
     if (under != null &&
@@ -855,27 +855,48 @@ class GameSession {
     }
   }
 
-  /// Puts floating islands where they are at [time]: each one sways on its
-  /// own slow loop about where it was made. The last island of a road stays
-  /// put under its portal.
+  /// Puts moving islands where they are at [time]. On the Moon each one
+  /// sways on its own slow loop about where it was made; in the Wizard
+  /// Castle each staircase waits, swings across to the other side, waits
+  /// and swings back. The last island of a road stays put under its portal.
   void _poseIslands(double time) {
     for (final island in islands) {
       if (island.end) continue;
       final t = time - island.motionStart;
       final h = hash(island.seed);
+      final side = (h >> 16).isEven ? 1 : -1;
+      if (_world.swings) {
+        island.x = island.baseX + side * GameConfig.swingX * swingAt(t, h);
+        continue;
+      }
       final wx = 0.5 + (h & 255) / 255 * 0.3;
       final wy = 0.65 + (h >> 8 & 255) / 255 * 0.35;
-      final side = (h >> 16).isEven ? 1 : -1;
       island.x = island.baseX + side * GameConfig.driftX * math.sin(wx * t);
       island.top = island.baseTop + GameConfig.driftY * math.sin(wy * t);
     }
+  }
+
+  /// Where a swinging staircase is [t] seconds after it was made, from -1
+  /// to 1: it holds still at each end, then glides smoothly to the other.
+  /// [h] staggers the staircases so they do not all swing together.
+  static double swingAt(double t, int h) {
+    const hold = GameConfig.swingHold;
+    const move = GameConfig.swingMove;
+    const period = 2 * (hold + move);
+    // Each one starts somewhere in its first wait.
+    final u = (t + (h >> 4 & 255) / 255 * hold * 0.8) % period;
+    double ease(double k) => k * k * (3 - 2 * k);
+    if (u < hold) return -1;
+    if (u < hold + move) return -1 + 2 * ease((u - hold) / move);
+    if (u < 2 * hold + move) return 1;
+    return 1 - 2 * ease((u - 2 * hold - move) / move);
   }
 
   /// Runs [fly] with the floating islands moved on through time as it
   /// calls [tick], so a planned flight meets them where they will be; puts
   /// them back afterwards.
   T _ahead<T>(T Function(void Function(int ticks) tick) fly) {
-    if (!_world.drifts) return fly((_) {});
+    if (!_world.moves) return fly((_) {});
     final saved = [
       for (final island in islands)
         (island.x, island.top, island.lastX, island.lastTop),
@@ -1013,7 +1034,9 @@ class GameSession {
     final fromTop =
         previous?.baseTop ?? groundHeight(ground, GameConfig.startX);
     // Floating islands keep room to float in.
-    final drift = _world.drifts ? GameConfig.driftX : 0.0;
+    final drift = _world.drifts
+        ? GameConfig.driftX
+        : (_world.swings ? GameConfig.swingX : 0.0);
     final minX = halfWidth + GameConfig.islandEdgeMargin + drift;
     final maxX = GameConfig.worldWidth - minX;
     // Wherever the ball stops on this island, it must be able to rise past

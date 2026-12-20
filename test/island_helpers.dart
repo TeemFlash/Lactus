@@ -9,6 +9,17 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// physics, so it never runs into the rock of an island on the way; the
 /// lowest arc that works is used. It follows the gravity, launch speed and
 /// ground of the world the round is in.
+/// Where [island] will be [ahead] seconds from now: a swinging staircase
+/// of the Wizard Castle moves on its schedule; other islands are taken to
+/// stay where they are.
+double islandXAhead(GameSession core, Island island, double ahead) {
+  if (!core.world.swings || island.end) return island.x;
+  final h = GameSession.hash(island.seed);
+  final side = (h >> 16).isEven ? 1 : -1;
+  final t = core.simulationTime + ahead - island.motionStart;
+  return island.baseX + side * GameConfig.swingX * GameSession.swingAt(t, h);
+}
+
 Vec2 dragOnto(
   GameSession core,
   Island target, {
@@ -20,12 +31,13 @@ Vec2 dragOnto(
   final gravity = core.gravity;
   Vec2? fallback;
   for (final shift in [0.0, 0.25, -0.25, 0.5, -0.5]) {
-    final aim =
-        target.x + (offset + shift).clamp(-0.85, 0.85) * target.halfWidth;
     final y = target.top + GameConfig.ballRadius;
     for (final steepness in [-5.0, -2.5, -8.0]) {
       final steep = steepness * core.world.speedScale;
       for (var t = 0.25; t < 4.5; t += 0.01) {
+        final there = islandXAhead(core, target, t);
+        final aim =
+            there + (offset + shift).clamp(-0.85, 0.85) * target.halfWidth;
         var x = aim;
         var vx = (x - from.x) / t;
         if (roll) {
@@ -38,7 +50,7 @@ Vec2 dragOnto(
             x = aim - rolled;
             vx = (x - from.x) / t;
           }
-          if ((x - target.x).abs() > target.halfWidth) continue;
+          if ((x - there).abs() > target.halfWidth) continue;
         }
         final vy = (y - from.y) / t + gravity * t / 2;
         if (vy - gravity * t > steep) continue;
@@ -53,7 +65,7 @@ Vec2 dragOnto(
             ? 0.0
             : along * along.abs() / (2 * core.rollFriction);
         final rest = landing.touch.x + (roll ? rolled : 0);
-        if ((rest - target.x).abs() > target.halfWidth - 0.05) continue;
+        if ((rest - there).abs() > target.halfWidth - 0.05) continue;
         // Close to the mark; otherwise kept in case nothing better turns up.
         if ((rest - aim).abs() > 0.12 * target.halfWidth) {
           fallback ??= drag;
