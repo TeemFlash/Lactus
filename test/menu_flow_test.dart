@@ -99,30 +99,34 @@ void main() {
   });
 
   for (final background in ['plain', 'night']) {
-    testWidgets('pause stays gray and inset from safe edges on $background', (
-      tester,
-    ) async {
-      final profile = PlayerProfile();
-      await profile.selectBackground(background);
-      tester.view.padding = const FakeViewPadding(
-        top: 44,
-        left: 12,
-        bottom: 34,
-      );
-      await boot(tester, profile);
-      await startClassic(tester);
-      final pause = find.byKey(const Key('pause-game'));
-      final icon = tester.widget<Icon>(
-        find.descendant(of: pause, matching: find.byIcon(Icons.pause_rounded)),
-      );
-      expect(icon.color, const Color(0xFFA4A4A4));
-      expect(tester.getTopLeft(pause), const Offset(32, 60));
-      expect(tester.getSize(pause).width, greaterThanOrEqualTo(48));
-      expect(tester.getSize(pause).height, greaterThanOrEqualTo(48));
-      await tap(tester, 'pause-game');
-      expect(find.byKey(const Key('menu-pause')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'pause is an ink comic button inset from safe edges on $background',
+      (tester) async {
+        final profile = PlayerProfile();
+        await profile.selectBackground(background);
+        tester.view.padding = const FakeViewPadding(
+          top: 44,
+          left: 12,
+          bottom: 34,
+        );
+        await boot(tester, profile);
+        await startClassic(tester);
+        final pause = find.byKey(const Key('pause-game'));
+        final icon = tester.widget<Icon>(
+          find.descendant(
+            of: pause,
+            matching: find.byIcon(Icons.pause_rounded),
+          ),
+        );
+        expect(icon.color, const Color(0xFF111111));
+        expect(tester.getTopLeft(pause), const Offset(32, 60));
+        expect(tester.getSize(pause).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(pause).height, greaterThanOrEqualTo(48));
+        await tap(tester, 'pause-game');
+        expect(find.byKey(const Key('menu-pause')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('home blocks game input and exposes real customization', (
@@ -246,13 +250,18 @@ void main() {
     await tap(tester, 'open-backgrounds');
     await tap(tester, 'gallery-background');
     selection.complete(null);
+    // The first pump settles the picker future; the second draws the menu
+    // without its loading state (the comic cards have no ink animation that
+    // would keep frames scheduled).
+    await tester.pump();
     await tester.pump();
     expect(profile.selectedBackground, 'plain');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
     selection.completeError(StateError('Permission denied'));
     await tester.pump();
-    expect(find.textContaining('Не удалось открыть фото'), findsOneWidget);
+    await tester.pump();
+    expect(find.textContaining('Could not open this photo'), findsOneWidget);
     expect(profile.selectedBackground, 'plain');
     selection = Completer<String?>();
     await tap(tester, 'gallery-background');
@@ -269,7 +278,7 @@ void main() {
     final game = await boot(tester, PlayerProfile());
     await tap(tester, 'open-challenges');
     await tap(tester, 'challenge-kobe');
-    expect(find.textContaining('0/24 очков'), findsOneWidget);
+    expect(find.textContaining('0/24 points'), findsOneWidget);
     final core = game.core;
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -2));
@@ -279,6 +288,6 @@ void main() {
       game.update(1 / 120);
     }
     await tester.pump();
-    expect(find.textContaining('2/24 очков'), findsOneWidget);
+    expect(find.textContaining('2/24 points'), findsOneWidget);
   });
 }

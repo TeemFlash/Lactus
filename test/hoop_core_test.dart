@@ -285,14 +285,19 @@ void main() {
       game.ball.velocity = const Vec2(0, -GameConfig.vMax);
       game.update(GameConfig.fixedDt);
       expect(game.rimTouched, isTrue);
+      // Air drag (Task 3 physics model) slows the approach before the impulse.
+      const approach =
+          GameConfig.vMax + GameConfig.gravity * GameConfig.fixedDt;
       expect(
         game.ball.velocity.y,
         closeTo(
-          (GameConfig.vMax + GameConfig.gravity * GameConfig.fixedDt) *
+          approach *
+              (1 - GameConfig.airDrag * approach * GameConfig.fixedDt) *
               GameConfig.rimRestitution,
           1e-10,
         ),
       );
+      expect(game.ball.velocity.x, 0);
       expect(
         (game.ball.position - rim).length,
         greaterThanOrEqualTo(GameConfig.ballRadius + GameConfig.rimPointRadius),

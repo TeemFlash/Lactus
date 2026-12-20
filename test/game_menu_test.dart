@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';
-import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/data/challenges.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
+import 'package:hoop_flick/ui/menu/menu_widgets.dart';
+import 'package:hoop_flick/ui/comic/comic_panel.dart';
+import 'package:hoop_flick/ui/comic/comic_switch.dart';
+import 'package:hoop_flick/ui/comic/misprint_text.dart';
 import 'package:hoop_flick/ui/game_menu.dart';
+import 'package:hoop_flick/ui/theme/comic_theme.dart';
 
 Widget _menu({
   required PlayerProfile profile,
@@ -16,7 +20,10 @@ Widget _menu({
   ValueChanged<String>? onChallenge,
   VoidCallback? onPlay,
   VoidCallback? onResume,
+  VoidCallback? onHome,
   VoidCallback? onPickPhoto,
+  Set<String> completedChallenges = const {},
+  bool importingPhoto = false,
 }) => MaterialApp(
   home: Scaffold(
     body: Builder(
@@ -29,16 +36,29 @@ Widget _menu({
           score: score,
           onPlay: onPlay ?? () {},
           onResume: onResume ?? () {},
-          onHome: () {},
+          onHome: onHome ?? () {},
           onBack: () {},
           onPickPhoto: onPickPhoto ?? () {},
           onPage: onPage ?? (_) {},
           onChallenge: onChallenge ?? (_) {},
+          completedChallenges: completedChallenges,
+          importingPhoto: importingPhoto,
         ),
       ),
     ),
   ),
 );
+
+Color _coverColor(WidgetTester tester, String key) => tester
+    .widget<ComicPanel>(
+      find
+          .descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(ComicPanel),
+          )
+          .first,
+    )
+    .color;
 
 void main() {
   testWidgets('home exposes actual menu actions and starts play', (
@@ -72,16 +92,26 @@ void main() {
     expect(find.byKey(const Key('start-game')), findsNothing);
     await tester.tapAt(const Offset(20, 160));
     expect(started, isTrue);
-    expect(find.text('LACTUS'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('LACTUS'), findsOneWidget);
+    expect(find.text('HOOP-VERSE 07'), findsOneWidget);
+    expect(find.text('tap anywhere to play'), findsOneWidget);
+    expect(find.text('BEST'), findsOneWidget);
     expect(find.text('HOOP'), findsNothing);
-    expect(find.textContaining('Потяни.'), findsNothing);
+    expect(find.textContaining('Pull.'), findsNothing);
     final backgroundButton = find.byKey(const Key('open-backgrounds'));
-    final coloredTile = tester.widget<Material>(
-      find
-          .ancestor(of: backgroundButton, matching: find.byType(Material))
-          .first,
+    final backgroundPanel = tester.widget<ComicMenuButton>(backgroundButton);
+    expect(backgroundPanel.color, ComicColors.yellow);
+    expect(backgroundPanel.secondShadow, ComicColors.cyan);
+    expect(
+      tester.widget<ComicMenuButton>(find.byKey(const Key('open-balls'))).color,
+      ComicColors.blue,
     );
-    expect(coloredTile.color, const Color(0xFF12AFEC));
+    expect(
+      tester
+          .widget<ComicMenuButton>(find.byKey(const Key('open-challenges')))
+          .color,
+      ComicColors.red,
+    );
     expect(
       find.descendant(
         of: backgroundButton,
@@ -111,7 +141,7 @@ void main() {
             _menu(profile: profile, textScale: scale, onPlay: () => starts++),
           );
           expect(find.byKey(const Key('start-game')), findsNothing);
-          expect(find.text('ИГРАТЬ'), findsNothing);
+          expect(find.text('PLAY'), findsNothing);
           await tester.tapAt(const Offset(20, 160));
           expect(starts, 1);
           expect(tester.takeException(), isNull);
@@ -126,15 +156,24 @@ void main() {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
     var resumed = false;
+    var wentHome = false;
+    final opened = <MenuPage>[];
     await tester.pumpWidget(
       _menu(
         profile: profile,
         page: MenuPage.pause,
         score: 27,
         onResume: () => resumed = true,
+        onHome: () => wentHome = true,
+        onPage: opened.add,
       ),
     );
-    expect(find.text('СЧЁТ  27'), findsOneWidget);
+    expect(find.text('SCORE 27'), findsOneWidget);
+    expect(find.byKey(const Key('pause-score')), findsOneWidget);
+    expect(find.text('the multiverse can wait…'), findsOneWidget);
+    for (final label in ['RESUME', 'MY BALL', 'SCORES', 'MAIN MENU']) {
+      expect(find.text(label), findsOneWidget);
+    }
     for (final key in [
       'open-settings',
       'go-home',
@@ -148,6 +187,14 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('resume-game')));
     await tester.tap(find.byKey(const Key('resume-game')));
     expect(resumed, isTrue);
+    for (final key in ['open-balls', 'open-records', 'open-settings']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+    }
+    expect(opened, [MenuPage.balls, MenuPage.records, MenuPage.settings]);
+    await tester.ensureVisible(find.byKey(const Key('go-home')));
+    await tester.tap(find.byKey(const Key('go-home')));
+    expect(wentHome, isTrue);
   });
 
   testWidgets('ball selection and settings update the profile', (tester) async {
@@ -156,9 +203,33 @@ void main() {
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.balls));
     final style = ballStyles.last;
     await tester.ensureVisible(find.byKey(Key('ball-${style.id}')));
+    expect(
+      find.descendant(
+        of: find.byKey(Key('ball-${style.id}')),
+        matching: find.text('ON!'),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.byKey(Key('ball-${style.id}')));
     await tester.pump();
     expect(profile.selectedBall, style.id);
+    expect(
+      find.descendant(
+        of: find.byKey(Key('ball-${style.id}')),
+        matching: find.text('ON!'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('ON!'), findsOneWidget);
+    expect(find.text('same physics, new style'), findsOneWidget);
+    expect(find.byKey(const Key('ball-hero')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ball-hero')),
+        matching: find.text(style.name.toUpperCase()),
+      ),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
     await tester.tap(find.byKey(const Key('sound-switch')));
@@ -168,20 +239,23 @@ void main() {
     expect(profile.soundEnabled, isFalse);
     expect(profile.vibrationEnabled, isFalse);
     expect(
-      tester
-          .widget<SwitchListTile>(find.byKey(const Key('sound-switch')))
-          .value,
+      tester.widget<ComicSwitch>(find.byKey(const Key('sound-switch'))).value,
       isFalse,
     );
     expect(
       tester
-          .widget<SwitchListTile>(find.byKey(const Key('vibration-switch')))
+          .widget<ComicSwitch>(find.byKey(const Key('vibration-switch')))
           .value,
       isFalse,
     );
-    expect(find.byType(Switch), findsNWidgets(2));
-    expect(find.textContaining('Короткий отклик'), findsNothing);
-    expect(find.textContaining('звучат по-разному'), findsNothing);
+    expect(find.byType(ComicSwitch), findsNWidgets(3));
+    expect(find.text('OFF'), findsNWidgets(3));
+    await tester.tap(find.byKey(const Key('sound-switch')));
+    await tester.pump();
+    expect(profile.soundEnabled, isTrue);
+    expect(find.text('ON'), findsOneWidget);
+    expect(find.textContaining('Short feedback'), findsNothing);
+    expect(find.textContaining('sound different'), findsNothing);
   });
 
   testWidgets('English background tile remains one line on a narrow screen', (
@@ -192,7 +266,6 @@ void main() {
     addTearDown(tester.view.reset);
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
-    await profile.setLanguage(AppLanguage.en);
     for (final scale in [1.0, 2.0]) {
       await tester.pumpWidget(_menu(profile: profile, textScale: scale));
       final text = find.text('BACKGROUND');
@@ -213,54 +286,118 @@ void main() {
     }
   });
 
-  testWidgets(
-    'language selection translates the settings and menu immediately',
-    (tester) async {
+  testWidgets('settings has no language selector and a calm effects switch', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
+    expect(find.byKey(const Key('language-selector')), findsNothing);
+    expect(find.text('CALM EFFECTS'), findsOneWidget);
+    expect(find.text('Softer glitch and no screen flashes'), findsOneWidget);
+    expect(find.byKey(const Key('photo-credits')), findsOneWidget);
+    expect(find.text('LACTUS v2.0'), findsOneWidget);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('calm-switch'))),
+      matchesSemantics(
+        label: 'Calm effects',
+        hasToggledState: true,
+        isToggled: false,
+        hasTapAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+    );
+    handle.dispose();
+    expect(profile.calmEffects, isFalse);
+    await tester.tap(find.byKey(const Key('calm-switch')));
+    await tester.pumpAndSettle();
+    expect(profile.calmEffects, isTrue);
+    await tester.tap(find.byKey(const Key('calm-switch')));
+    await tester.pumpAndSettle();
+    expect(profile.calmEffects, isFalse);
+  });
+
+  testWidgets('system reduce motion explains why calm effects are on', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
+    expect(find.byKey(const Key('calm-switch-note')), findsNothing);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    expect(find.text('On because your phone reduces motion'), findsOneWidget);
+    // The switch still shows the player's own choice.
+    expect(profile.calmEffects, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final page in MenuPage.values) {
+    testWidgets('${page.name} meets tap target guidelines', (tester) async {
+      final handle = tester.ensureSemantics();
       final profile = PlayerProfile();
       addTearDown(profile.dispose);
-      await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
-      expect(find.text('Язык'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('language-selector')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('English').last);
-      await tester.pumpAndSettle();
-      expect(profile.language, AppLanguage.en);
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Sound'), findsOneWidget);
-      expect(find.text('Vibration'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Звуки'), findsNothing);
+      await tester.pumpWidget(_menu(profile: profile, page: page, score: 7));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
+    });
+  }
 
-      await tester.pumpWidget(_menu(profile: profile));
-      expect(find.text('BALL'), findsOneWidget);
-      expect(find.text('CHALLENGES'), findsOneWidget);
-      expect(find.text('BACKGROUND'), findsOneWidget);
-      expect(find.byKey(const Key('start-game')), findsNothing);
-      await tester.pumpWidget(_menu(profile: profile, page: MenuPage.balls));
-      expect(find.text('CLASSIC'), findsOneWidget);
-      expect(find.text('SNAKESKIN'), findsOneWidget);
-      await tester.pumpWidget(
-        _menu(profile: profile, page: MenuPage.backgrounds),
-      );
-      expect(find.text('NIGHT COURT'), findsOneWidget);
-      expect(find.text('FROM GALLERY'), findsOneWidget);
-      await tester.pumpWidget(
-        _menu(profile: profile, page: MenuPage.pause, score: 27),
-      );
-      expect(find.text('SCORE  27'), findsOneWidget);
-      expect(find.text('PAUSED'), findsOneWidget);
-      expect(find.text('RESUME'), findsOneWidget);
-
-      await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
-      await tester.tap(find.byKey(const Key('language-selector')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Русский').last);
-      await tester.pumpAndSettle();
-      expect(profile.language, AppLanguage.ru);
-      expect(find.text('Настройки'), findsOneWidget);
-      expect(find.text('Звуки'), findsOneWidget);
-    },
-  );
+  testWidgets('menu pages show English text', (tester) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    await tester.pumpWidget(_menu(profile: profile, page: MenuPage.settings));
+    expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('SOUND'), findsOneWidget);
+    expect(find.text('VIBRATION'), findsOneWidget);
+    await tester.pumpWidget(_menu(profile: profile));
+    expect(find.text('BALL'), findsOneWidget);
+    expect(find.text('CHALLENGES'), findsOneWidget);
+    expect(find.text('BACKGROUND'), findsOneWidget);
+    await tester.pumpWidget(_menu(profile: profile, page: MenuPage.balls));
+    // Selected ball: its tile and the hero name sticker.
+    expect(find.text('CLASSIC'), findsNWidgets(2));
+    expect(find.text('SNAKESKIN'), findsOneWidget);
+    await tester.pumpWidget(
+      _menu(profile: profile, page: MenuPage.backgrounds),
+    );
+    for (final name in ['COMIC PAPER', 'NIGHT CITY', 'COURT', 'YOUR PHOTO']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('choose your universe'), findsOneWidget);
+    expect(find.text('from gallery'), findsOneWidget);
+    expect(
+      find.text(
+        'Your photo gets the comic treatment: halftone dots and an ink '
+        'tint, so the court stays readable.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('background-plain')),
+        matching: find.text('ON!'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(
+      _menu(profile: profile, page: MenuPage.backgrounds, importingPhoto: true),
+    );
+    expect(find.text('LOADING…'), findsOneWidget);
+    expect(find.text('from gallery'), findsNothing);
+    await tester.pumpWidget(
+      _menu(profile: profile, page: MenuPage.pause, score: 27),
+    );
+    expect(find.text('SCORE 27'), findsOneWidget);
+    expect(find.bySemanticsLabel('PAUSED'), findsOneWidget);
+    expect(find.text('RESUME'), findsOneWidget);
+  });
 
   testWidgets('gallery and challenge actions reach their callbacks', (
     tester,
@@ -299,17 +436,61 @@ void main() {
     expect(challenges.length, 6);
   });
 
+  testWidgets('saved photo is a selectable card and gallery stays reachable', (
+    tester,
+  ) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    await profile.setPhoto('/tmp/absent-menu-photo.jpg');
+    await profile.selectBackground('plain');
+    var picked = false;
+    await tester.pumpWidget(
+      _menu(
+        profile: profile,
+        page: MenuPage.backgrounds,
+        onPickPhoto: () => picked = true,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('YOUR PHOTO'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('background-photo')));
+    await tester.tap(find.byKey(const Key('background-photo')));
+    await tester.pump();
+    expect(profile.selectedBackground, 'photo');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('background-photo')),
+        matching: find.text('ON!'),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const Key('gallery-background')));
+    await tester.tap(find.byKey(const Key('gallery-background')));
+    expect(picked, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('records show empty state and real saved scores', (tester) async {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.records));
-    expect(find.text('Первый рекорд впереди'), findsOneWidget);
+    expect(find.text('Your first record awaits'), findsOneWidget);
+    expect(find.text('HIGH SCORES'), findsOneWidget);
+    expect(find.text('ON THIS PHONE'), findsOneWidget);
+    expect(find.byKey(const Key('records-empty-burst')), findsOneWidget);
     await profile.recordScore(4);
     await profile.recordScore(15);
     await tester.pump();
-    expect(find.text('Первый рекорд впереди'), findsNothing);
-    expect(tester.widget<Text>(find.byKey(const Key('record-0'))).data, '15');
+    expect(find.text('Your first record awaits'), findsNothing);
+    expect(find.byKey(const Key('records-empty-burst')), findsNothing);
+    expect(
+      tester.widget<MisprintText>(find.byKey(const Key('record-0'))).text,
+      '15',
+    );
     expect(tester.widget<Text>(find.byKey(const Key('record-1'))).data, '4');
+    expect(find.text('#1 · ALL-TIME BEST'), findsOneWidget);
+    expect(find.text('#2'), findsOneWidget);
+    expect(find.text('PTS'), findsOneWidget);
   });
 
   testWidgets('challenge result shows score and invokes both actions', (
@@ -328,7 +509,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('ПРОЙДЕНО!'), findsOneWidget);
+    expect(find.bySemanticsLabel('COMPLETED!'), findsOneWidget);
+    expect(find.byType(MisprintText), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('challenge-result-score'))).data,
       '24',
@@ -341,33 +523,56 @@ void main() {
     expect(wentHome, isTrue);
   });
 
-  testWidgets('challenge cards and result use the selected language', (
-    tester,
-  ) async {
+  testWidgets('challenge cards and result use English text', (tester) async {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
-    await profile.setLanguage(AppLanguage.en);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.challenges));
     for (final definition in nbaChallenges) {
-      expect(
-        find.text(definition.playerNameFor(AppLanguage.en).toUpperCase()),
-        findsOneWidget,
-      );
-      expect(
-        find.text(definition.titleFor(AppLanguage.en).toUpperCase()),
-        findsOneWidget,
-      );
-      expect(
-        find.text(definition.descriptionFor(AppLanguage.en)),
-        findsOneWidget,
-      );
+      expect(find.text(definition.playerName.toUpperCase()), findsOneWidget);
+      expect(find.text(definition.title.toUpperCase()), findsOneWidget);
+      expect(find.text(definition.description), findsOneWidget);
     }
-    expect(find.text('ACCEPT CHALLENGE'), findsNWidgets(6));
+    expect(find.text('ACCEPT'), findsNWidgets(6));
+    expect(find.text('ISSUE #24'), findsNWidgets(1));
+    expect(find.text('ISSUE #23'), findsNWidgets(2));
+    expect(find.text('pick a legend, beat their record'), findsOneWidget);
+    expect(find.text('90 SEC'), findsOneWidget);
+    expect(find.text('60 SEC'), findsOneWidget);
+    expect(find.text('COMPLETED!'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('challenge-kobe')),
+        matching: find.text('ACCEPT'),
+      ),
+      findsOneWidget,
+    );
+    expect(_coverColor(tester, 'challenge-card-kobe'), const Color(0xFF6A2FB3));
+    expect(_coverColor(tester, 'challenge-card-curry'), ComicColors.blue);
+    expect(_coverColor(tester, 'challenge-card-jordan'), ComicColors.red);
+    expect(
+      _coverColor(tester, 'challenge-card-lebron'),
+      const Color(0xFF6A2FB3),
+    );
+    expect(find.byKey(const Key('photo-credits')), findsOneWidget);
+    await tester.pumpWidget(
+      _menu(
+        profile: profile,
+        page: MenuPage.challenges,
+        completedChallenges: {'jordan'},
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('challenge-card-jordan')),
+        matching: find.text('COMPLETED!'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('COMPLETED!'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(
         home: ChallengeResultPanel(
           definition: nbaChallenges.first,
-          language: AppLanguage.en,
           success: true,
           score: 24,
           onRetry: () {},
@@ -375,7 +580,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('COMPLETED!'), findsOneWidget);
+    expect(find.bySemanticsLabel('COMPLETED!'), findsOneWidget);
     expect(find.text('POINTS'), findsOneWidget);
     expect(find.text('RETRY'), findsOneWidget);
     expect(find.text('MAIN MENU'), findsOneWidget);
@@ -395,7 +600,7 @@ void main() {
           child: ChallengeResultPanel(
             definition: nbaChallenges.first,
             success: false,
-            failureReason: 'Время вышло',
+            failureReason: 'Time is up',
             score: 12,
             onRetry: () {},
             onHome: () {},
@@ -403,7 +608,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Время вышло'), findsOneWidget);
+    expect(find.text('Time is up'), findsOneWidget);
+    expect(find.bySemanticsLabel('TRY AGAIN'), findsOneWidget);
+    expect(find.bySemanticsLabel('COMPLETED!'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.byKey(const Key('challenge-home')));
     expect(tester.takeException(), isNull);
@@ -419,8 +626,7 @@ void main() {
       final profile = PlayerProfile();
       addTearDown(profile.dispose);
       await profile.recordScore(1234);
-      for (final language in AppLanguage.values) {
-        await profile.setLanguage(language);
+      {
         for (final page in MenuPage.values) {
           await tester.pumpWidget(
             _menu(profile: profile, page: page, score: 1234, textScale: 2),
