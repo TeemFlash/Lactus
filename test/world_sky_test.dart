@@ -208,6 +208,54 @@ void main() {
     expect(range.pixels.where((c) => c == colors.snow).length, greaterThan(40));
   });
 
+  test('alpine faces are lit and shaded, with snow streaks over rock', () {
+    const colors = AlpineColors(
+      snow: 0xFF000001,
+      snowShade: 0xFF000002,
+      rock: 0xFF000003,
+      rockShade: 0xFF000004,
+      rockDark: 0xFF000005,
+      haze: 0xFF000006,
+    );
+    final range = alpineRange(
+      width: 200,
+      height: 90,
+      seed: 23,
+      colors: colors,
+      haze: 0.1,
+    );
+    int count(int color) => range.pixels.where((c) => c == color).length;
+    // Snow in the light and in the shade, and rock in every tone.
+    expect(count(colors.snow), greaterThan(60));
+    expect(count(colors.snowShade), greaterThan(60));
+    expect(count(colors.rock), greaterThan(20));
+    expect(count(colors.rockShade), greaterThan(20));
+    expect(count(colors.rockDark), greaterThan(20));
+  });
+
+  test('the aurora is brightest over its hem and fades upwards', () {
+    final curtain = auroraCurtain(columns: 32, rows: 40, seed: 5, glow: 4);
+    double alpha(int y) {
+      var sum = 0;
+      for (var x = 0; x < curtain.width; x++) {
+        sum += curtain.at(x, y) >>> 24;
+      }
+      return sum / curtain.width;
+    }
+
+    expect(alpha(38), greaterThan(alpha(20)));
+    expect(alpha(20), greaterThan(alpha(3)));
+    // The hem is bright all along; the glow under it is softer.
+    expect(alpha(39), greaterThan(150));
+    expect(alpha(42), lessThan(alpha(39)));
+    expect(alpha(42), greaterThan(0));
+    // Rays: strips of their own brightness.
+    final strips = {
+      for (var x = 0; x < curtain.width; x++) curtain.at(x, 30) >>> 24,
+    };
+    expect(strips.length, greaterThan(2));
+  });
+
   test('Santa flies across the ice sky now and then, each way in turn', () {
     expect(IceSky.santaAt(0), isNull);
     final first = IceSky.santaAt(IceSky.santaEvery / 2)!;

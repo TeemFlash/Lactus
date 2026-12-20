@@ -174,6 +174,16 @@ class IceSky extends WorldSky {
   late List<(Image, int, double)> _layers;
   late List<Image> _sleigh;
   late List<Image> _sleighBack;
+  late Image _curtain;
+  var _curtainRows = 0;
+  static const _curtainColumns = 128;
+  static const _curtainGlow = 5;
+  final _strips = <RSTransform>[];
+  final _cuts = <Rect>[];
+  final _shades = <Color>[];
+  final _atlas = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
 
   @override
   void build(int width, int height) {
@@ -184,6 +194,14 @@ class IceSky extends WorldSky {
       seed: 11,
       reach: 0.75,
       colors: const [0xFF4A5F96, 0xFF8EA6DC, 0xFFE9F2FF],
+    );
+    starCrosses(
+      sky,
+      count: width ~/ 22,
+      seed: 17,
+      reach: 0.7,
+      core: 0xFFF2F8FF,
+      ray: 0xFF7F9CD8,
     );
     _sky = keep(sky);
     final far = math.max(30, (height * 0.34).round());
@@ -204,10 +222,10 @@ class IceSky extends WorldSky {
             colors: const AlpineColors(
               snow: 0xFFAFC6E6,
               snowShade: 0xFF7F9AC6,
-              rock: 0xFF4F6A9C,
-              rockShade: 0xFF3C5487,
-              rockDark: 0xFF33497A,
-              haze: 0xFF2D4C84,
+              rock: 0xFF5A73A2,
+              rockShade: 0xFF4A6192,
+              rockDark: 0xFF3F5586,
+              haze: 0xFF33558E,
             ),
           ),
         ),
@@ -227,10 +245,10 @@ class IceSky extends WorldSky {
             colors: const AlpineColors(
               snow: 0xFFE3EEFB,
               snowShade: 0xFF9DB4DA,
-              rock: 0xFF3E5888,
-              rockShade: 0xFF2A3F6A,
-              rockDark: 0xFF22355C,
-              haze: 0xFF35588E,
+              rock: 0xFF56688F,
+              rockShade: 0xFF3F4E74,
+              rockDark: 0xFF323F60,
+              haze: 0xFF4A6A9E,
             ),
           ),
         ),
@@ -251,10 +269,10 @@ class IceSky extends WorldSky {
             colors: const AlpineColors(
               snow: 0xFFF6FAFF,
               snowShade: 0xFFB4C8E6,
-              rock: 0xFF324A75,
-              rockShade: 0xFF1F3054,
-              rockDark: 0xFF172644,
-              haze: 0xFF2A4677,
+              rock: 0xFF4E5E84,
+              rockShade: 0xFF36436A,
+              rockDark: 0xFF283352,
+              haze: 0xFF56739F,
             ),
           ),
         ),
@@ -265,6 +283,15 @@ class IceSky extends WorldSky {
     ];
     _sleigh = [keep(sleigh(0)), keep(sleigh(1))];
     _sleighBack = [keep(mirrored(sleigh(0))), keep(mirrored(sleigh(1)))];
+    _curtainRows = math.max(16, (height * 0.17).round());
+    _curtain = keep(
+      auroraCurtain(
+        columns: _curtainColumns,
+        rows: _curtainRows,
+        glow: _curtainGlow,
+        seed: 5,
+      ),
+    );
   }
 
   @override
@@ -333,28 +360,25 @@ class IceSky extends WorldSky {
     blit(canvas, image, x, y, pixel);
   }
 
-  /// Curtains of light hanging in the sky. Each has a bright mint hem that
-  /// folds and sways; above it rays of green rise into teal and fade to
-  /// violet. The rays brighten and dim as ripples run along the curtain.
+  /// Curtains of light hanging in the sky. Each is cut from a soft curtain
+  /// of rays, one strip a column: the hem folds and sways, the strips reach
+  /// higher where it folds and ripples run along it, brightening the rays,
+  /// and the rays drift slowly along the curtain.
   void _aurora(Canvas canvas, SkyFrame frame) {
     final width = frame.width;
     final height = frame.height;
     final pixel = frame.pixel;
     final t = frame.time;
-    // Top colour first.
-    const bands = [
-      (Color(0xFFB45CE8), 0.07),
-      (Color(0xFF5A86E8), 0.09),
-      (Color(0xFF22C9B4), 0.24),
-      (Color(0xFF34F0A2), 0.42),
-      (Color(0xFF9CFFC8), 0.62),
-    ];
     final climb = (frame.climb * 0.03).floor();
+    _strips.clear();
+    _cuts.clear();
+    _shades.clear();
     for (var curtain = 0; curtain < 3; curtain++) {
       final phase = curtain * 2.1;
-      final strength = const [1.0, 0.7, 0.45][curtain];
+      final strength = const [1.0, 0.72, 0.48][curtain];
       final base = height * (0.24 + curtain * 0.07) + climb;
-      final reach = height * (0.16 - curtain * 0.03);
+      final reach = _curtainRows * (1 - curtain * 0.18);
+      final drift = (t * (1.6 + curtain * 0.5)).floor() + curtain * 41;
       for (var x = 0; x < width; x++) {
         final u = x / width;
         final hem =
@@ -371,51 +395,36 @@ class IceSky extends WorldSky {
             0.5 *
                 math.sin(u * 9 - t * 1.1 + phase) *
                 math.sin(u * 3.1 + t * 0.4);
-        final ray =
-            0.55 +
-            0.45 *
-                (smoothNoise(x / 2.2 + t * 2.5, curtain * 7.0, period: 4096) *
-                            2 -
-                        1)
-                    .abs();
-        final glow = strength * ray * (0.35 + 0.65 * ripple) * (1 + fold * 0.6);
+        final glow = strength * (0.4 + 0.6 * ripple) * (1 + fold * 0.5);
         if (glow < 0.05) continue;
-        final tall = reach * (0.55 + 0.45 * ripple) * (1 + fold * 0.3);
-        final bottom = hem.round();
-        // The bands from the top down, each a share of the height.
-        var y = (bottom - tall).round();
-        const shares = [0.14, 0.14, 0.22, 0.34, 0.16];
-        for (var b = 0; b < bands.length; b++) {
-          final rows = math.max(1, (tall * shares[b]).round());
-          final (color, alpha) = bands[b];
-          block(canvas, x, y, 1, rows, color, alpha * glow, pixel);
-          y += rows;
-        }
-        // The hem: a bright line, with a soft glow just under it.
-        block(
-          canvas,
-          x,
-          bottom,
-          1,
-          1,
-          const Color(0xFFE4FFF0),
-          (0.75 * glow).clamp(0.0, 0.95),
-          pixel,
+        final tall = (reach * (0.6 + 0.4 * ripple) * (1 + fold * 0.25))
+            .round()
+            .clamp(4, _curtainRows);
+        final column = (x + drift) % _curtainColumns;
+        _cuts.add(
+          Rect.fromLTWH(
+            column.toDouble(),
+            (_curtainRows - tall).toDouble(),
+            1,
+            (tall + _curtainGlow).toDouble(),
+          ),
         );
-        if (bayer(x, bottom + 1) < 0.5) {
-          block(
-            canvas,
-            x,
-            bottom + 1,
-            1,
-            1,
-            const Color(0xFF7CFFB8),
-            0.35 * glow,
-            pixel,
-          );
-        }
+        _strips.add(
+          RSTransform(pixel, 0, x * pixel, (hem.round() - tall + 1) * pixel),
+        );
+        _shades.add(Color.fromRGBO(255, 255, 255, glow.clamp(0.0, 1.0)));
       }
     }
+    if (_strips.isEmpty) return;
+    canvas.drawAtlas(
+      _curtain,
+      _strips,
+      _cuts,
+      _shades,
+      BlendMode.modulate,
+      null,
+      _atlas,
+    );
   }
 
   /// Flakes drift down and sway; near ones are bigger and faster, and all

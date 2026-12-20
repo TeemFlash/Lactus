@@ -30,12 +30,14 @@ class AlpineColors {
 
 /// A jagged alpine range [height] pixels tall standing on the bottom edge.
 ///
-/// Peaks of different heights overlap; each has a ragged ridge. The face
-/// left of a summit catches the light from the upper left, the face right of
-/// it is in shadow, and a crease splits the lit face into a bright and a
-/// half-lit facet. Snow caps the summits with a ragged edge and runs down
-/// gullies in streaks; the rock shows slanted strata, and the foot of the
-/// range fades into [AlpineColors.haze] with a dither.
+/// Peaks of different heights overlap, each with a ragged ridge. Inside,
+/// every pixel gets a height from how far it is from the sky, with spurs and
+/// gullies laid over it, and the slope of that relief lit from the upper
+/// left picks the tone: faces turned to the light are bright, those turned
+/// away are in shadow, and ridges and spurs part them with crisp edges.
+/// Snow caps the summits and runs down the faces in streaks along the fall
+/// line, with icicles where it ends; dark streaks of rock show between, and
+/// the foot of the range fades into [AlpineColors.haze] with a dither.
 PixelImage alpineRange({
   required int width,
   required int height,
@@ -70,72 +72,175 @@ PixelImage alpineRange({
     );
     jag[i] = walk;
   }
-  final mid = _blend(colors.rock, colors.rockShade);
-  final snowMid = _blend(colors.snow, colors.snowShade);
+  // The skyline, and the summit and snow cap of the peak in front.
+  final skyline = List<int>.filled(width, height);
+  final summit = List<double>.filled(width, 0);
+  final cap = List<double>.filled(width, 0);
+  // The fall line of the face in front: down and away from the summit.
+  final fallX = List<double>.filled(width, 0);
+  final fallY = List<double>.filled(width, 1);
   for (var cx = 0; cx < width; cx++) {
     var best = -1e9;
-    var d = 0.0;
-    var summit = 0.0;
-    var peakIndex = 0;
+    var top = 0.0;
+    var owner = 0;
+    var side = 0.0;
     for (var i = 0; i < peaks.length; i++) {
       final peak = peaks[i];
       final dx = cx - peak.x;
       final y = dx < 0 ? peak.top + dx * peak.left : peak.top - dx * peak.right;
       if (y > best) {
         best = y;
-        d = dx;
-        summit = peak.top;
-        peakIndex = i;
+        top = peak.top;
+        owner = i;
+        side = dx < 0 ? -peak.left : peak.right;
       }
     }
-    final ridge = (best + jag[cx]).round();
-    if (ridge <= 0) continue;
-    final cap =
-        summit * snowDepth * (0.75 + 0.5 * hash01(peakIndex, seed, 2)) +
-        (hash01(cx ~/ 2, seed, 3) - 0.5) * 4 +
-        math.sin(cx * 0.7 + peakIndex) * 1.5;
-    for (var up = 0; up < ridge && up < height; up++) {
-      final y = height - 1 - up;
-      final fromTop = summit - up;
-      // Lit, half-lit (between the crease and the summit) or shaded.
-      final lit = d < 0;
-      final crease = d > -fromTop * 0.22;
-      final tone = !lit ? 2 : (crease ? 1 : 0);
-      // Snow lies in a few gullies below the cap, in streaks that taper.
-      final group = cx ~/ 2;
-      final gully =
-          hash01(group, seed, 5) < 0.16 &&
-          fromTop < cap + summit * (0.05 + 0.16 * hash01(group, seed, 9)) &&
-          (cx.isEven || fromTop < cap + summit * 0.08);
-      final snowy = fromTop < cap || gully;
+    final norm = math.sqrt(side * side + 1);
+    fallX[cx] = side / norm;
+    fallY[cx] = 1 / norm;
+    final ridge = (best + jag[cx]).round().clamp(0, height);
+    skyline[cx] = height - ridge;
+    summit[cx] = top;
+    cap[cx] =
+        top * snowDepth * (0.75 + 0.5 * hash01(owner, seed, 2)) +
+        math.sin(cx * 0.7 + owner) * 1.5;
+  }
+  // How far each pixel is from the sky. The sides and the bottom go on
+  // beyond the picture, so they are not edges.
+  final far = List<double>.filled(width * height, 0);
+  bool solid(int px, int py) => py >= skyline[px];
+  for (var py = 0; py < height; py++) {
+    for (var px = 0; px < width; px++) {
+      final i = py * width + px;
+      if (!solid(px, py)) continue;
+      var d = py == 0 ? 1.0 : 1e9;
+      if (py > 0) {
+        d = math.min(d, far[i - width] + 1);
+        if (px > 0) d = math.min(d, far[i - width - 1] + 1.41);
+        if (px < width - 1) d = math.min(d, far[i - width + 1] + 1.41);
+      }
+      if (px > 0) d = math.min(d, far[i - 1] + 1);
+      far[i] = d;
+    }
+  }
+  for (var py = height - 1; py >= 0; py--) {
+    for (var px = width - 1; px >= 0; px--) {
+      final i = py * width + px;
+      if (!solid(px, py)) continue;
+      var d = far[i];
+      if (px < width - 1) d = math.min(d, far[i + 1] + 1);
+      if (py < height - 1) {
+        d = math.min(d, far[i + width] + 1);
+        if (px < width - 1) d = math.min(d, far[i + width + 1] + 1.41);
+        if (px > 0) d = math.min(d, far[i + width - 1] + 1.41);
+      }
+      far[i] = d;
+    }
+  }
+  // The relief: spurs and gullies over the faces, grit over all.
+  final relief = List<double>.filled(width * height, 0);
+  for (var py = 0; py < height; py++) {
+    for (var px = 0; px < width; px++) {
+      final i = py * width + px;
+      if (!solid(px, py)) continue;
+      final d = far[i];
+      final n = smoothNoise(px / 6, py / 9, period: 4096, seed: seed + 3);
+      final spur = 1 - (2 * n - 1).abs();
+      final grit = smoothNoise(px / 2.2, py / 2.2, period: 4096, seed: seed);
+      relief[i] = d + spur * 5 * math.min(1, d / 6) + grit * 0.35;
+    }
+  }
+  double height01(int px, int py) {
+    final cx = px.clamp(0, width - 1);
+    final cy = py.clamp(0, height - 1);
+    return relief[cy * width + cx];
+  }
+
+  const lx = -0.64;
+  const ly = -0.46;
+  const lz = 0.62;
+  final mid = _blend(colors.rock, colors.rockShade);
+  final snowMid = _blend(colors.snow, colors.snowShade);
+  final snowy = List<bool>.filled(width * height, false);
+  for (var py = 0; py < height; py++) {
+    for (var px = 0; px < width; px++) {
+      final i = py * width + px;
+      if (!solid(px, py)) continue;
+      final gx = (height01(px + 1, py) - height01(px - 1, py)) * 0.7;
+      final gy = (height01(px, py + 1) - height01(px, py - 1)) * 0.7;
+      final length = math.sqrt(gx * gx + gy * gy + 1);
+      final light = (-gx * lx - gy * ly + lz) / length;
+      // Snow and rock lie in streaks along the fall line of the face.
+      final along = px * fallX[px] + py * fallY[px];
+      final across = px * fallY[px] - py * fallX[px];
+      final coarse = smoothNoise(
+        along * 0.06,
+        across * 0.3,
+        period: 4096,
+        seed: seed + 7,
+      );
+      final fine = smoothNoise(
+        along * 0.16,
+        across * 0.8,
+        period: 4096,
+        seed: seed + 9,
+      );
+      final streak = coarse * 0.6 + fine * 0.4;
+      final up = height - 1 - py;
+      final fromTop = summit[px] - up;
+      final snow =
+          1 -
+              fromTop / math.max(4, cap[px]) +
+              (streak - 0.5) * 1.3 +
+              (light - 0.6) * 0.4 >
+          0;
+      snowy[i] = snow;
+      final tone = light + (bayer(px, py) - 0.5) * 0.06;
       int color;
-      if (snowy) {
-        color = switch (tone) {
-          0 => colors.snow,
-          1 => snowMid,
-          _ => colors.snowShade,
-        };
+      if (snow) {
+        color = tone > 0.8
+            ? colors.snow
+            : (tone > 0.56 ? snowMid : colors.snowShade);
       } else {
-        color = switch (tone) {
-          0 => colors.rock,
-          1 => mid,
-          _ => colors.rockShade,
-        };
-        final strata = ((cx * 0.6 + y) / 4 + peakIndex * 1.3) % 3;
-        if (strata < 0.4 && bayer(cx, y) < 0.55) {
-          color = tone == 2 ? colors.rockDark : colors.rockShade;
+        color = tone > 0.8
+            ? colors.rock
+            : (tone > 0.6
+                  ? mid
+                  : (tone > 0.42 ? colors.rockShade : colors.rockDark));
+        // Dark streaks of bare rock.
+        if (fine < 0.28) {
+          color = tone > 0.6 ? colors.rockShade : colors.rockDark;
         }
-        if (hash01(cx ~/ 2, y ~/ 3, seed) < 0.025) color = colors.rockDark;
       }
       // The lit edge of a snowy ridge.
-      if (up == ridge - 1 && lit && snowy) color = 0xFFFFFFFF;
-      // The foot fades into the haze: solid low down, dithered above.
-      final below = up / math.max(1, height);
-      if (below < haze) {
-        final fog = 1 - below / haze;
-        if (fog > 0.6 || bayer(cx, y) < fog * 1.4 - 0.2) color = colors.haze;
+      if (py == skyline[px] && snow && light > 0.75) color = 0xFFFFFFFF;
+      image.put(px, py, color);
+    }
+  }
+  // Icicles hang where the snow gives way to rock.
+  for (var px = 0; px < width; px++) {
+    var run = 0;
+    for (var py = skyline[px]; py < height - 1; py++) {
+      final i = py * width + px;
+      run = snowy[i] ? run + 1 : 0;
+      if (run < 3 || snowy[i + width]) continue;
+      if (hash01(px, py, seed + 11) > 0.45) continue;
+      final long = 1 + (hash01(px, py, seed + 12) * 4).floor();
+      for (var k = 1; k <= long && py + k < height; k++) {
+        image.put(px, py + k, k == long ? colors.snow : colors.snowShade);
       }
-      image.put(cx, y, color);
+    }
+  }
+  // The foot fades into the haze: solid low down, dithered above.
+  for (var py = 0; py < height; py++) {
+    final below = (height - 1 - py) / math.max(1, height);
+    if (below >= haze) continue;
+    final fog = 1 - below / haze;
+    for (var px = 0; px < width; px++) {
+      if (!solid(px, py)) continue;
+      if (fog > 0.6 || bayer(px, py) < fog * 1.4 - 0.2) {
+        image.put(px, py, colors.haze);
+      }
     }
   }
   return image;
@@ -146,26 +251,76 @@ int _blend(int a, int b) {
   return 0xFF000000 | channel(16) << 16 | channel(8) << 8 | channel(0);
 }
 
-/// A dark row of snowy pines along the bottom edge, [height] pixels tall.
+/// One curtain of northern lights, to be cut into strips one pixel wide:
+/// [columns] strips of [rows] rows of light over the hem, then [glow] rows
+/// of glow under it. Each strip is a ray with a brightness and a reach of
+/// its own. Top to bottom the light runs from a faint violet through blue
+/// and teal to green, brightest just over the mint hem, its fade dithered
+/// in steps of an eighth.
+PixelImage auroraCurtain({
+  required int columns,
+  required int rows,
+  required int seed,
+  int glow = 5,
+}) {
+  final image = PixelImage(columns, rows + glow);
+  double ray(int c) => hash01(c % columns, seed, 1);
+  int tint(int rgb, double alpha, int x, int y) {
+    final steps = (alpha.clamp(0.0, 1.0) * 8 + bayer(x, y) - 0.5).round();
+    if (steps <= 0) return 0;
+    return (math.min(255, steps * 32) << 24) | rgb;
+  }
+
+  for (var c = 0; c < columns; c++) {
+    final bright = 0.35 + 0.65 * (ray(c - 1) + ray(c) * 2 + ray(c + 1)) / 4;
+    final reach = 0.5 + 0.5 * hash01(c, seed, 2);
+    for (var y = 0; y < rows; y++) {
+      final v = y / math.max(1, rows - 1);
+      final up = 1 - v;
+      final fade = (1 - (up - reach) / 0.18).clamp(0.0, 1.0);
+      final alpha = (0.08 + 0.92 * math.pow(v, 1.7)) * bright * fade * 0.9;
+      final d = (bayer(c, y) - 0.5) * 0.12;
+      final rgb = v + d < 0.16
+          ? 0xB45CE8
+          : (v + d < 0.3
+                ? 0x5A86E8
+                : (v + d < 0.45
+                      ? 0x22C9B4
+                      : (v + d < 0.86 ? 0x34F0A2 : 0x9CFFC8)));
+      image.put(c, y, tint(rgb, y == rows - 1 ? 0.95 * bright : alpha, c, y));
+    }
+    image.put(c, rows - 1, tint(0xE4FFF0, 0.9 * bright + 0.1, c, rows - 1));
+    for (var g = 1; g <= glow; g++) {
+      final alpha = 0.4 * (1 - g / (glow + 1)) * bright;
+      image.put(c, rows - 1 + g, tint(0x7CFFB8, alpha, c, rows - 1 + g));
+    }
+  }
+  return image;
+}
+
+/// A row of snowy pines along the bottom edge, [height] pixels tall, on a
+/// bank of snow. Each pine is a stack of drooping tiers, lit on the left,
+/// with snow heaped on every tier, a cap on the tip and lumps falling off
+/// the tips of the branches.
 PixelImage pineForest({
   required int width,
   required int height,
   required int seed,
-  int dark = 0xFF0B1A33,
-  int mid = 0xFF12284A,
-  int snow = 0xFFDDEBFA,
-  int snowShade = 0xFF9CB6D8,
+  int dark = 0xFF0C2229,
+  int mid = 0xFF143A3A,
+  int light = 0xFF1F5248,
+  int snow = 0xFFEAF3FF,
+  int snowShade = 0xFFA6BEDF,
 }) {
   final image = PixelImage(width, height);
   final random = math.Random(seed);
   // A snowbank under the trees.
+  final bankTop = List<int>.filled(width, height);
   for (var x = 0; x < width; x++) {
     final bank =
         (4 + math.sin(x * 0.09 + seed) * 1.5 + hash01(x ~/ 5, seed) * 1.5)
             .round();
-    for (var y = height - bank; y < height; y++) {
-      image.put(x, y, y == height - bank ? snow : snowShade);
-    }
+    bankTop[x] = height - bank;
   }
   var x = -4.0;
   while (x < width + 6) {
@@ -177,28 +332,45 @@ PixelImage pineForest({
     final cx = x.round();
     final base = height - 3;
     final tip = base - tall;
+    final tiers = math.max(3, tall ~/ 7);
+    final tierRows = tall / tiers;
     for (var y = tip; y <= base; y++) {
       final t = (y - tip) / math.max(1, tall);
-      // Tiers: the outline steps in and out down the tree.
-      final tier = (t * 4) % 1;
-      final w = (half * t * (0.75 + 0.25 * tier)).round();
+      final f = (t * tiers) % 1;
+      final inTier = ((y - tip) - (t * tiers).floor() * tierRows).round();
+      // Each tier droops: narrow at its top, flaring out at its bottom.
+      final w = (half * (0.2 + 0.8 * t) * (0.5 + 0.5 * f)).round();
       for (var dx = -w; dx <= w; dx++) {
         final px = cx + dx;
-        if (image.at(px, y) == snow || image.at(px, y) == snowShade) {
-          if (y >= height - 3) continue;
+        final side = dx / math.max(1, w);
+        var color = side < -0.35 ? light : (side < 0.3 ? mid : dark);
+        // Snow heaped on the top rows of each tier, more on the lit side.
+        if (inTier == 0 && side < 0.5 ||
+            inTier == 1 && side < -0.1 && bayer(px, y) < 0.7) {
+          color = side < 0.1 ? snow : snowShade;
         }
-        var color = dx < 0 ? mid : dark;
-        // Snow on the tiers' upper edges, more on the lit left.
-        if (tier < 0.22 && (dx < 0 || bayer(px, y) < 0.3)) {
-          color = dx < 0 ? snow : snowShade;
+        // The edge of a tier: lumps of snow at the tips of the branches.
+        if (f > 0.75 && dx.abs() == w && hash01(px, y, seed) < 0.5) {
+          color = side < 0 ? snow : snowShade;
         }
         image.put(px, y, color);
       }
     }
-    // The trunk.
-    image.put(cx, base, 0xFF2A1A12);
+    // A cap of snow on the tip, and the trunk.
+    image.put(cx, tip - 1, snow);
+    image.put(cx, tip, snow);
     image.put(cx, base + 1, 0xFF2A1A12);
+    image.put(cx, base + 2, 0xFF2A1A12);
     x += half * (1.1 + random.nextDouble() * 0.9);
+  }
+  // The bank over the feet of the trees: lit on top, bluer in the hollows.
+  for (var px = 0; px < width; px++) {
+    for (var y = bankTop[px]; y < height; y++) {
+      final c = y == bankTop[px]
+          ? snow
+          : (bayer(px, y) < 0.3 ? snowShade : _blend(snow, snowShade));
+      image.put(px, y, c);
+    }
   }
   return image;
 }

@@ -656,33 +656,6 @@ void duskClouds(
   }
 }
 
-/// Stars as little crosses: a bright core with four faint points.
-void starCrosses(
-  PixelImage image, {
-  required int count,
-  required int seed,
-  double reach = 0.5,
-  int core = 0xFFFFF6E8,
-  int ray = 0xFFB8A6E0,
-}) {
-  for (var i = 0; i < count; i++) {
-    final x = (hash01(i, seed, 11) * image.width).floor();
-    final along = hash01(i, seed, 12);
-    final y = (along * along * reach * image.height).floor();
-    final big = hash01(i, seed, 13) > 0.6;
-    final behind = image.at(x, y - 3);
-    image.put(x, y, core);
-    final arm = big ? 2 : 1;
-    for (var k = 1; k <= arm; k++) {
-      final color = k == 1 ? ray : _mix(ray, behind, 0.5);
-      image.put(x - k, y, color);
-      image.put(x + k, y, color);
-      image.put(x, y - k, color);
-      image.put(x, y + k, color);
-    }
-  }
-}
-
 /// A pennant on a pole, flapping: [frame] 0 to 2, [color] its cloth.
 PixelImage pennant(int frame, int color) {
   final image = PixelImage(10, 7);

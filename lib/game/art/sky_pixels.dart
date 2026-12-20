@@ -59,6 +59,38 @@ void scatterStars(
   }
 }
 
+/// Stars as little crosses: a bright core with four faint points.
+void starCrosses(
+  PixelImage image, {
+  required int count,
+  required int seed,
+  double reach = 0.5,
+  int core = 0xFFFFF6E8,
+  int ray = 0xFFB8A6E0,
+}) {
+  for (var i = 0; i < count; i++) {
+    final x = (hash01(i, seed, 11) * image.width).floor();
+    final along = hash01(i, seed, 12);
+    final y = (along * along * reach * image.height).floor();
+    final big = hash01(i, seed, 13) > 0.6;
+    final behind = image.at(x, y - 3);
+    image.put(x, y, core);
+    final arm = big ? 2 : 1;
+    for (var k = 1; k <= arm; k++) {
+      final color = k == 1 ? ray : _half(ray, behind);
+      image.put(x - k, y, color);
+      image.put(x + k, y, color);
+      image.put(x, y - k, color);
+      image.put(x, y + k, color);
+    }
+  }
+}
+
+int _half(int a, int b) {
+  int channel(int shift) => (((a >> shift) & 255) + ((b >> shift) & 255)) ~/ 2;
+  return 0xFF000000 | channel(16) << 16 | channel(8) << 8 | channel(0);
+}
+
 /// Colours of a mountain range: rock and snow, each lit and in shadow.
 class RangeColors {
   const RangeColors({

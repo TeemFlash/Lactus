@@ -1102,8 +1102,8 @@ class _IslandBuilder {
 
   // ── Ice Peak ────────────────────────────────────────────────────────────
 
-  /// Glacier ice: light towards the rim, deep blue inside, crossed by bright
-  /// diagonal facets and a few dark cracks.
+  /// Glacier ice: light towards the rim, deep blue inside, crossed by a
+  /// lattice of bright cracks and a few dark ones.
   void _paintIce() {
     final distance = _distanceToAir(2);
     final slant = random.nextInt(7);
@@ -1127,10 +1127,17 @@ class _IslandBuilder {
         if (below == 2) tone = 0.4;
         if (below == 3) tone = math.min(tone, 1.2);
         if (_kind(x, y - 1) == 1) tone += 1.2;
-        // Facets: bright stripes leaning one way, as in cut crystal.
+        // A lattice of bright cracks crossing each other both ways, as in
+        // old glacier ice; where two meet the light flares white.
         final band = (x + slant - y * 0.7) % 9;
-        if (band < 1) tone -= 2.2;
-        if (band >= 1 && band < 1.8) tone -= 1.0;
+        final cross = (x + slant * 2 + y * 0.8) % 11;
+        final one = band < 1;
+        final other = cross < 1;
+        if (one) tone -= 2.2;
+        if (other) tone -= 1.9;
+        if (one && other) tone = 0;
+        if (!one && band < 1.8) tone -= 0.8;
+        if (!other && cross < 1.8) tone -= 0.6;
         if (random.nextDouble() < 0.012) tone = 0;
         image.put(x, y, p.soil[tone.round().clamp(0, p.soil.length - 1)]);
       }
