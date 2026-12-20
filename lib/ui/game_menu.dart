@@ -9,6 +9,7 @@ import '../data/challenges.dart';
 import '../data/customization_catalog.dart';
 import '../data/player_profile.dart';
 import 'menu_theme.dart';
+import 'pixel_border.dart';
 
 enum MenuPage { home, pause, balls, backgrounds, records, settings, challenges }
 
@@ -240,7 +241,11 @@ class GameMenu extends StatelessWidget {
     child: ExcludeSemantics(
       child: Material(
         color: Colors.white.withValues(alpha: .72),
-        borderRadius: BorderRadius.circular(26),
+        shape: const PixelBorder(
+          steps: 3,
+          light: Color(0x66FFFFFF),
+          shade: Color(0x22000000),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: const Key('open-records'),
@@ -704,7 +709,11 @@ class GameMenu extends StatelessWidget {
             button: true,
             child: Material(
               color: Color(challenge.color),
-              borderRadius: BorderRadius.circular(5),
+              shape: const PixelBorder(
+                side: BorderSide(color: Color(0x66000000), width: 3),
+                light: Color(0x33FFFFFF),
+                shade: Color(0x33000000),
+              ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: Key('challenge-${challenge.id}'),
@@ -854,12 +863,16 @@ class GameMenu extends StatelessWidget {
   Color get _label =>
       _look == WorldMenuTheme.classic ? const Color(0xFF85818B) : _look.ink;
 
-  ShapeBorder get _cardShape => RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(_look.titleFont == null ? 24 : 6),
-    side: BorderSide(
-      color: _look.cardBorder,
-      width: _look.titleFont == null ? 0 : 3,
-    ),
+  /// Settings cards are pixel panels: stepped corners, a hard rim in the
+  /// world's colour and a faint bevel.
+  ShapeBorder get _cardShape => PixelBorder(
+    unit: 3,
+    steps: _look.titleFont == null ? 4 : 2,
+    side: _look.titleFont == null
+        ? BorderSide.none
+        : BorderSide(color: _look.cardBorder, width: 3),
+    light: const Color(0x1FFFFFFF),
+    shade: const Color(0x29000000),
   );
 
   Widget _header(String title) => Row(
@@ -1013,12 +1026,13 @@ class GameMenu extends StatelessWidget {
     child: Material(
       color: selected ? _look.choiceSelected : _look.choice,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(5),
+      shape: PixelBorder(
         side: BorderSide(
           color: selected ? _orange : _look.choiceBorder,
-          width: selected ? 3 : 1,
+          width: 3,
         ),
+        light: const Color(0x1FFFFFFF),
+        shade: const Color(0x29000000),
       ),
       child: InkWell(
         key: Key(key),
@@ -1140,23 +1154,38 @@ class GameMenu extends StatelessWidget {
 class _TileClipper extends CustomClipper<Path> {
   const _TileClipper();
 
+  /// A slanted tile with its slanted sides and corners drawn in square
+  /// pixel steps.
   @override
-  Path getClip(Size size) => Path()
-    ..moveTo(20, 0)
-    ..lineTo(size.width - 8, 0)
-    ..quadraticBezierTo(size.width, 0, size.width - 1, 8)
-    ..lineTo(size.width - 11, size.height - 8)
-    ..quadraticBezierTo(
-      size.width - 12,
-      size.height,
-      size.width - 20,
-      size.height,
-    )
-    ..lineTo(8, size.height)
-    ..quadraticBezierTo(0, size.height, 1, size.height - 8)
-    ..lineTo(11, 8)
-    ..quadraticBezierTo(12, 0, 20, 0)
-    ..close();
+  Path getClip(Size size) {
+    const unit = 4.0;
+    const slant = 12.0;
+    final w = size.width;
+    final h = size.height;
+    final rows = (h / unit).ceil();
+    final path = Path()..moveTo(slant + unit, 0);
+    path.lineTo(w - unit * 2, 0);
+    path.lineTo(w - unit * 2, unit);
+    path.lineTo(w - unit, unit);
+    // Down the right side, stepping left as it goes.
+    for (var row = 1; row < rows; row++) {
+      final x = w - unit - (slant * row / rows / unit).round() * unit;
+      path.lineTo(x, row * unit);
+      path.lineTo(x, (row + 1) * unit);
+    }
+    path.lineTo(w - slant - unit * 2, h);
+    path.lineTo(unit * 2, h);
+    path.lineTo(unit * 2, h - unit);
+    path.lineTo(unit, h - unit);
+    // Up the left side, stepping right.
+    for (var row = rows - 1; row > 0; row--) {
+      final x = unit + (slant * (rows - row) / rows / unit).round() * unit;
+      path.lineTo(x, row * unit);
+      path.lineTo(x, (row - 1) * unit);
+    }
+    path.lineTo(slant + unit, unit);
+    return path..close();
+  }
 
   @override
   bool shouldReclip(_TileClipper oldClipper) => false;
@@ -1311,24 +1340,34 @@ class _PillButton extends StatelessWidget {
   /// The main action of a page: taller, with bigger type.
   final bool large;
 
+  PixelBorder get _shape => PixelBorder(
+    steps: 3,
+    side: BorderSide(color: Color.lerp(color, Colors.black, .55)!, width: 3),
+    light: Color.lerp(color, Colors.white, .32),
+    shade: Color.lerp(color, Colors.black, .22),
+  );
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     enabled: onTap != null,
+    // A pixel-art block: stepped corners, a dark rim, a lit top edge and
+    // a shaded bottom one, standing on its own darker base.
     child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: Color.lerp(color, Colors.black, .16),
-        borderRadius: BorderRadius.circular(48),
+      decoration: ShapeDecoration(
+        color: Color.lerp(color, Colors.black, .45),
+        shape: const PixelBorder(steps: 3),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsets.only(bottom: 6),
         child: Material(
           color: onTap == null ? color.withValues(alpha: .55) : color,
-          borderRadius: BorderRadius.circular(48),
+          shape: _shape,
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: Key(controlKey),
             onTap: onTap,
-            borderRadius: BorderRadius.circular(48),
+            customBorder: _shape,
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: large ? 68 : 55),
               child: Padding(
@@ -1351,8 +1390,15 @@ class _PillButton extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: large ? 21 : 17,
-                            fontWeight: FontWeight.w900,
+                            fontFamily: 'PressStart2P',
+                            fontSize: large ? 16 : 13,
+                            height: 1.3,
+                            shadows: [
+                              Shadow(
+                                color: Color.lerp(color, Colors.black, .6)!,
+                                offset: const Offset(2, 2),
+                              ),
+                            ],
                           ),
                         ),
                       ),

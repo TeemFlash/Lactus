@@ -15,6 +15,7 @@ import '../game_core/game_session.dart';
 import 'game_background.dart';
 import 'game_menu.dart';
 import 'menu_theme.dart';
+import 'pixel_border.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -409,10 +410,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.only(top: 6),
       child: DecoratedBox(
         key: const Key('world-badge'),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: _worldInk(world).withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _worldAccent(world), width: 2),
+          shape: PixelBorder(
+            unit: 2,
+            side: BorderSide(color: _worldAccent(world), width: 2),
+            light: const Color(0x26FFFFFF),
+            shade: const Color(0x40000000),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -471,9 +476,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_game.core.world != WorldId.fire) return label;
     // The hint sits over the lava there, so a dark chip keeps it readable.
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xB33A0E0A),
-        borderRadius: BorderRadius.circular(12),
+      decoration: const ShapeDecoration(
+        color: Color(0xB33A0E0A),
+        shape: PixelBorder(unit: 2),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -685,6 +690,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               ? const Color(0x66FFFFFF)
                               : const Color(0x14000000),
                           minimumSize: const Size(48, 48),
+                          shape: const PixelBorder(steps: 3),
                         ),
                         icon: const Icon(
                           Icons.pause_rounded,
@@ -783,10 +789,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final record = score > 0 && score > _bestBefore;
     return DecoratedBox(
       key: const Key('game-over'),
-      decoration: BoxDecoration(
-        color: const Color(0xE612301F),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF5CD483), width: 3),
+      decoration: const ShapeDecoration(
+        color: Color(0xE612301F),
+        shape: PixelBorder(
+          steps: 3,
+          side: BorderSide(color: Color(0xFF5CD483), width: 3),
+          light: Color(0x26FFFFFF),
+          shade: Color(0x40000000),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(28, 18, 28, 20),
@@ -929,10 +939,14 @@ class _WorldBanner extends StatelessWidget {
           if (rules case final rules?) ...[
             const SizedBox(height: 10),
             DecoratedBox(
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: ink.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: accent, width: 2),
+                shape: PixelBorder(
+                  unit: 2,
+                  side: BorderSide(color: accent, width: 2),
+                  light: const Color(0x26FFFFFF),
+                  shade: const Color(0x40000000),
+                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
