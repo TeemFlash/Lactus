@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'noise.dart';
+import 'sky_pixels.dart' show bayer;
 
 /// A small ARGB raster measured in art pixels, not screen pixels. Pure Dart,
 /// so islands can be generated (and tested) without a Flutter engine.
@@ -124,7 +125,7 @@ const iceIslands = IslandPalette(
   flowers: [(0xFF8FF0FF, 0xFFFFFFFF), (0xFFB8C8FF, 0xFFFFFFFF)],
 );
 
-/// Grey moon rock under pale dust, with glowing crystals.
+/// Meteorites: dark, pitted stone of brown-grey crust under pale dust.
 const moonIslands = IslandPalette(
   grassOutline: 0xFF1C1E26,
   grass: [
@@ -136,13 +137,13 @@ const moonIslands = IslandPalette(
     0xFF65676D,
   ],
   soil: [
-    0xFFA39C98,
-    0xFF857E7B,
-    0xFF6B6562,
-    0xFF575150,
-    0xFF464142,
-    0xFF373335,
-    0xFF2A2729,
+    0xFF948B84,
+    0xFF776E68,
+    0xFF5E5651,
+    0xFF4A4440,
+    0xFF3A3533,
+    0xFF2C2828,
+    0xFF201D1F,
   ],
   soilOutline: 0xFF141215,
   rock: [0xFFCBCBC8, 0xFFA5A5A3, 0xFF808183, 0xFF5F6065],
@@ -367,8 +368,6 @@ class _IslandBuilder {
       case IslandStyle.moon:
         _paintMeteorite();
         _paintDust();
-        _craters();
-        _flecks();
         _pebbles();
         _moonTop();
       case IslandStyle.fire:
@@ -1267,10 +1266,10 @@ class _IslandBuilder {
 
   // ── Moon ────────────────────────────────────────────────────────────────
 
-  /// A meteorite: a round boulder with a flat crater floor on top where
-  /// the ball lands. Below the floor it bulges out wider than the top and
-  /// rounds off underneath, with a lumpy outline and a few chips, so it
-  /// never shows a flat side.
+  /// A meteorite: an irregular boulder of dark, pitted stone. Its top was
+  /// sheared flat where the ball lands; below that it bulges out wider than
+  /// the top and rounds off underneath. The outline runs through a ring of
+  /// uneven corners, softened, so every rock is lumpy in its own way.
   void _meteoriteShape() {
     final corner = w >= 40 ? [2, 1] : [1];
     for (var i = 0; i < corner.length; i++) {
@@ -1283,7 +1282,7 @@ class _IslandBuilder {
     final half = w / 2;
     final bulge = (w * 0.14).round().clamp(2, side - 2);
     final a = half + bulge;
-    var b = a * (0.74 + random.nextDouble() * 0.12);
+    var b = a * (0.68 + random.nextDouble() * 0.2);
     var c = b * math.sqrt(1 - (half / a) * (half / a));
     final room = image.height - y0 - 9;
     if (c + b > room) {
@@ -1291,157 +1290,235 @@ class _IslandBuilder {
       b *= k;
       c *= k;
     }
-    // Lumps: a smooth wobble of the outline, a little stronger below.
+    // Uneven corners round the rock, softened into lumps and flats.
+    final corners = 8 + random.nextInt(5);
+    var radii = [
+      for (var i = 0; i < corners; i++) 0.8 + random.nextDouble() * 0.24,
+    ];
+    radii = [
+      for (var i = 0; i < corners; i++)
+        (radii[(i - 1 + corners) % corners] +
+                radii[i] * 2 +
+                radii[(i + 1) % corners]) /
+            4,
+    ];
     final phase = random.nextDouble() * math.pi * 2;
-    final phase2 = random.nextDouble() * math.pi * 2;
-    final lumpy = 1.2 + random.nextDouble() * 1.2;
-    double wobble(double t) =>
-        lumpy *
-        (math.sin(t * 5.3 + phase) * 0.6 + math.sin(t * 11.1 + phase2) * 0.4);
+    double reach(double angle) {
+      final t = (angle / (2 * math.pi) % 1) * corners;
+      final i = t.floor();
+      final f = t - i;
+      final from = radii[i % corners];
+      final to = radii[(i + 1) % corners];
+      return from + (to - from) * f + 0.025 * math.sin(angle * 13 + phase);
+    }
+
     final centre = x0 + half;
-    for (var x = 0; x < image.width; x++) {
-      final dx = x + 0.5 - centre;
-      final ax = a + wobble(dx / a) * 0.35;
-      if (dx.abs() >= ax) continue;
-      final round = math.sqrt(1 - (dx / ax) * (dx / ax));
-      final cx = x - x0;
-      final inside = cx >= 0 && cx < w;
-      final top = inside ? capTop[cx] : (c - b * round).ceil().clamp(1, 99);
-      final bottom = (c + b * round + wobble(dx / a + 2)).round();
-      if (bottom <= top + 1) continue;
-      if (inside) {
-        bodyBottom[cx] = math.max(capBottom[cx] + 2, bottom);
-        for (var y = capTop[cx]; y < capBottom[cx]; y++) {
-          kind[(y0 + y) * image.width + x] = 1;
+    final middle = y0 + c;
+    for (var y = y0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        final dx = (x + 0.5 - centre) / a;
+        final dy = (y + 0.5 - middle) / b;
+        final d = math.sqrt(dx * dx + dy * dy);
+        final cx = x - x0;
+        final top = cx >= 0 && cx < w;
+        if (d > reach(math.atan2(dy, dx))) {
+          // The walkable top always reaches down into the rock.
+          if (!top || y - y0 >= capBottom[cx] + 2) continue;
         }
-        for (var y = capBottom[cx]; y < bodyBottom[cx]; y++) {
-          kind[(y0 + y) * image.width + x] = 2;
-        }
-      } else {
-        for (var y = top; y < bottom; y++) {
-          kind[(y0 + y) * image.width + x] = 2;
-        }
+        final row = y - y0;
+        if (top && row < capTop[cx]) continue;
+        kind[y * image.width + x] = top && row < capBottom[cx] ? 1 : 2;
+        if (top) bodyBottom[cx] = math.max(bodyBottom[cx], row + 1);
       }
     }
-    // Chips knocked out of the outline.
-    final chips = _range(1, 2 + w ~/ 20);
-    for (var i = 0; i < chips; i++) {
-      final at = _range(2, w - 3);
-      final bite = _range(1, 2);
-      for (var dx = -2; dx <= 2; dx++) {
-        final x = x0 + at + dx;
-        var y = image.height - 1;
-        while (y > y0 && _kind(x, y) == 0) {
-          y--;
-        }
-        for (var k = 0; k < bite - dx.abs() && y > y0 + 4; k++, y--) {
-          kind[y * image.width + x] = 0;
-        }
-        if (at + dx >= 0 && at + dx < w) bodyBottom[at + dx] = y - y0 + 1;
-      }
+    for (var cx = 0; cx < w; cx++) {
+      bodyBottom[cx] = math.max(bodyBottom[cx], capBottom[cx] + 2);
     }
   }
 
-  /// The rock of a meteorite, lit from the upper left like a ball: bright
-  /// on that shoulder, dark on the far underside, with a thin rim of earth
-  /// light along the bottom and a mottled, scorched surface.
+  /// The rock of a meteorite, lit like a real boulder. Every pixel gets a
+  /// height: a rounded dome over the whole rock, broad lumps and fine grit
+  /// on it, and shallow thumbprint pits where it melted on the way down.
+  /// The slope of that relief, lit from the upper left, picks the tone, so
+  /// lumps, pits and edges catch the light and cast their own shade.
   void _paintMeteorite() {
-    final distance = _distanceToAir(2);
-    final grain = _grain();
-    var deepest = 1;
-    for (final bottom in bodyBottom) {
-      deepest = math.max(deepest, bottom);
+    final width = image.width;
+    final height = image.height;
+    final solid = [for (final k in kind) k != 0];
+    // How far each pixel is from the air: a chamfer distance.
+    final far = List<double>.filled(width * height, 0);
+    for (var i = 0; i < far.length; i++) {
+      far[i] = solid[i] ? 1e9 : 0;
     }
-    final lightX = x0 + w * 0.3;
-    final lightY = y0 + deepest * 0.15;
-    final reach = math.sqrt(w * w * 0.6 + deepest * deepest * 1.0);
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        if (_kind(x, y) != 2) continue;
-        final index = y * image.width + x;
-        if (distance[index] == 1) {
-          image.put(x, y, p.soilOutline);
+    void relax(int i, int j, double step) {
+      if (far[j] + step < far[i]) far[i] = far[j] + step;
+    }
+
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = y * width + x;
+        if (!solid[i]) continue;
+        if (x == 0 || y == 0) {
+          far[i] = 1;
           continue;
         }
-        final dx = x - lightX;
-        final dy = (y - lightY) * 1.2;
-        var tone = math.sqrt(dx * dx + dy * dy) / reach * 6.5;
-        // Earth light catches the very bottom edge.
-        final below = _airBelow(x, y);
-        if (below == 2) tone = math.min(tone, 2.0);
-        tone += grain[index] * 1.2;
-        image.put(x, y, p.soil[tone.round().clamp(0, p.soil.length - 1)]);
+        relax(i, i - 1, 1);
+        relax(i, i - width, 1);
+        relax(i, i - width - 1, 1.41);
+        if (x < width - 1) relax(i, i - width + 1, 1.41);
       }
     }
-    _hotSide(distance);
-  }
-
-  /// Still hot from its fall: the lower right of the rock glows orange
-  /// through cracks in its dark crust, and embers trail off behind it.
-  void _hotSide(List<int> distance) {
-    const glow = [0xFFFFE08A, 0xFFFF9A3C, 0xFFE0531E, 0xFF8E2A18];
-    var deepest = 1;
-    for (final bottom in bodyBottom) {
-      deepest = math.max(deepest, bottom);
+    for (var y = height - 1; y >= 0; y--) {
+      for (var x = width - 1; x >= 0; x--) {
+        final i = y * width + x;
+        if (!solid[i]) continue;
+        if (x == width - 1 || y == height - 1) {
+          far[i] = 1;
+          continue;
+        }
+        relax(i, i + 1, 1);
+        relax(i, i + width, 1);
+        relax(i, i + width + 1, 1.41);
+        if (x > 0) relax(i, i + width - 1, 1.41);
+      }
     }
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        if (_kind(x, y) != 2) continue;
-        final cx = (x - x0) / w;
-        final cy = (y - y0) / deepest;
-        final heat = cx * 0.9 + cy * 1.1 - 1.05;
-        if (heat <= 0) continue;
-        final edge = distance[y * image.width + x];
-        if (edge == 1) {
-          image.put(x, y, heat > 0.3 ? glow[2] : glow[3]);
-        } else if (edge == 2 && heat > 0.15) {
-          image.put(x, y, random.nextDouble() < 0.5 ? glow[1] : glow[2]);
-        } else if (edge == 3 && heat > 0.35 && random.nextDouble() < 0.4) {
-          image.put(x, y, glow[2]);
+    // Soft value noise for the lumps.
+    final seed = random.nextInt(1 << 20);
+    double noise(double x, double y, int salt) {
+      final ix = x.floor();
+      final iy = y.floor();
+      final fx = x - ix;
+      final fy = y - iy;
+      double s(double k) => k * k * (3 - 2 * k);
+      final a = hash01(ix, iy, seed + salt);
+      final b = hash01(ix + 1, iy, seed + salt);
+      final c = hash01(ix, iy + 1, seed + salt);
+      final d = hash01(ix + 1, iy + 1, seed + salt);
+      final top = a + (b - a) * s(fx);
+      final bottom = c + (d - c) * s(fx);
+      return top + (bottom - top) * s(fy);
+    }
+
+    final relief = List<double>.filled(width * height, -9);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = y * width + x;
+        if (!solid[i]) continue;
+        relief[i] =
+            math.sqrt(far[i]) * 2.6 +
+            (noise(x / 9, y / 9, 1) - 0.5) * 3.2 +
+            (noise(x / 3.5, y / 3.5, 2) - 0.5) * 1.3 +
+            (hash01(x, y, seed + 3) - 0.5) * 0.35;
+      }
+    }
+    // Thumbprint pits, each with a slightly raised lip.
+    final pits = <(double, double, double)>[];
+    final count = 3 + w ~/ 7;
+    for (var tries = 0; tries < count * 8 && pits.length < count; tries++) {
+      final r = 1.4 + random.nextDouble() * 2.2;
+      final px = random.nextInt(width);
+      final py = y0 + 4 + random.nextInt(math.max(1, height - y0 - 4));
+      final i = py * width + px;
+      if (!solid[i] || far[i] < r + 1.5) continue;
+      if (pits.any((q) => (q.$1 - px).abs() + (q.$2 - py).abs() < q.$3 + r)) {
+        continue;
+      }
+      pits.add((px + 0.5, py + 0.5, r));
+      final depth = r * (0.55 + random.nextDouble() * 0.35);
+      for (var y = (py - r - 1).floor(); y <= py + r + 1; y++) {
+        for (var x = (px - r - 1).floor(); x <= px + r + 1; x++) {
+          if (!image.contains(x, y) || !solid[y * width + x]) continue;
+          final d = math.sqrt(
+            math.pow(x + 0.5 - px - 0.5, 2) + math.pow(y + 0.5 - py - 0.5, 2),
+          );
+          if (d < r) {
+            relief[y * width + x] -= depth * (1 - (d / r) * (d / r));
+          } else if (d < r + 1) {
+            relief[y * width + x] += 0.35;
+          }
         }
       }
     }
-    // A glowing crack or two runs in from the hot side.
-    final cracks = _range(1, 1 + w ~/ 30);
-    for (var i = 0; i < cracks; i++) {
-      var cx = _range(w ~/ 2, w - 3);
-      var cy = bodyBottom[cx] - 2;
-      final length = _range(4, 4 + w ~/ 6);
-      for (var k = 0; k < length; k++) {
-        final x = x0 + cx;
-        final y = y0 + cy;
-        if (_kind(x, y) != 2 || cy <= capBottom[cx]) break;
-        image.put(x, y, k < 2 ? glow[1] : glow[2]);
-        cy -= 1;
-        cx += random.nextInt(3) - 1;
-        if (cx < 1 || cx >= w - 1) break;
+    double at(int x, int y, double fallback) {
+      if (!image.contains(x, y)) return fallback;
+      final v = relief[y * width + x];
+      return v < -8 ? fallback : v;
+    }
+
+    // Light from the upper left and a little in front.
+    const lx = -0.6, ly = -0.52, lz = 0.6;
+    final tones = p.soil;
+    // The rock as a whole is a ball: its far side, lower right, is in
+    // shadow whatever the lumps do.
+    var top = height;
+    var bottom = 0;
+    for (var i = 0; i < solid.length; i++) {
+      if (!solid[i]) continue;
+      top = math.min(top, i ~/ width);
+      bottom = math.max(bottom, i ~/ width);
+    }
+    final middleX = x0 + w / 2;
+    final middleY = (top + bottom) / 2;
+    final spanX = w / 2 + side - x0 + 1.0;
+    final spanY = math.max(1.0, (bottom - top) / 2);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = y * width + x;
+        if (kind[i] != 2) continue;
+        final h = relief[i];
+        final gx = (at(x + 1, y, h - 2.5) - at(x - 1, y, h - 2.5)) / 2;
+        final gy = (at(x, y + 1, h - 2.5) - at(x, y - 1, h - 2.5)) / 2;
+        final len = math.sqrt(gx * gx + gy * gy + 1);
+        final nx = -gx / len;
+        final ny = -gy / len;
+        final nz = 1 / len;
+        final lambert = math.max(0.0, nx * lx + ny * ly + nz * lz);
+        // Folds and pits hold shadow.
+        final around =
+            (at(x + 1, y, h) +
+                at(x - 1, y, h) +
+                at(x, y + 1, h) +
+                at(x, y - 1, h)) /
+            4;
+        final hollow = (around - h).clamp(0.0, 2.0);
+        final ball =
+            ((x - middleX) / spanX * 0.75 + (y - middleY) / spanY * 0.9).clamp(
+              -1.0,
+              1.3,
+            );
+        var shade =
+            (1 - lambert) * 5.0 +
+            ball * 2.1 +
+            1.2 +
+            hollow * 0.9 +
+            (bayer(x, y) - 0.5) * 0.7;
+        // Light thrown back from the ground below catches the underside.
+        if (ny > 0.5 && far[i] < 3) shade -= 1.2;
+        var tone = shade.round().clamp(0, tones.length - 1);
+        final edge = far[i] < 1.2;
+        if (edge) {
+          // A dark rim, softer on the lit shoulder.
+          tone = lambert > 0.55 ? math.max(tone, 4) : -1;
+        }
+        image.put(x, y, tone < 0 ? p.soilOutline : tones[tone]);
       }
     }
-    // Embers left behind, down and to the left.
-    final embers = _range(3, 4 + w ~/ 10);
-    for (var i = 0; i < embers; i++) {
-      final cx = _range(w ~/ 3, w - 2);
-      final x = x0 + cx - _range(0, 4);
-      final y = y0 + bodyBottom[cx] + _range(1, 7);
-      image.under(x, y, glow[random.nextInt(3) + 1]);
+    // Some are still warm from their fall: a dull glow deep in the pits on
+    // the lower right.
+    if (random.nextDouble() < 0.45) {
+      for (final (px, py, r) in pits) {
+        if (px < x0 + w * 0.45 || r < 2) continue;
+        final x = px.floor();
+        final y = py.floor();
+        image.put(x, y, 0xFFB8461E);
+        image.put(x + 1, y, 0xFF7A2C1A);
+        image.put(x, y + 1, 0xFF7A2C1A);
+      }
     }
   }
 
-  /// Specks of iron catch the light on the rock.
-  void _flecks() {
-    final count = w ~/ 3;
-    for (var i = 0; i < count; i++) {
-      final cx = _range(1, w - 2);
-      final depth = bodyBottom[cx] - capBottom[cx];
-      if (depth < 3) continue;
-      final x = x0 + cx;
-      final y = y0 + capBottom[cx] + _range(1, depth - 2);
-      if (_kind(x, y) != 2 || image.at(x, y) == p.soilOutline) continue;
-      image.put(x, y, random.nextBool() ? 0xFFC9B48A : 0xFF9FB8D8);
-    }
-  }
-
-  /// Pale dust over the rock: a crisp outline and soft grey layers.
+  /// Grey dust settled on the flat top: a crisp outline, a lit surface
+  /// and a ragged lower edge where it spills over the rock.
   void _paintDust() {
     final g = p.grass;
     for (var cx = 0; cx < w; cx++) {
@@ -1450,68 +1527,28 @@ class _IslandBuilder {
       final bottom = y0 + capBottom[cx];
       for (var y = top; y < bottom; y++) {
         final row = y - top;
-        final fromBottom = bottom - 1 - y;
-        final airAbove = _kind(x, y - 1) == 0;
-        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
-        final airBelow = _kind(x, y + 1) == 0;
+        final air =
+            _kind(x, y - 1) == 0 ||
+            _kind(x - 1, y) == 0 ||
+            _kind(x + 1, y) == 0 ||
+            _kind(x, y + 1) == 0;
         int color;
-        if (airAbove || airSide || airBelow) {
+        if (air) {
           color = p.grassOutline;
         } else if (row == 1) {
-          color = random.nextDouble() < 0.25 ? g[0] : g[1];
-        } else if (fromBottom <= 1) {
-          color = fromBottom == 0 ? g[5] : g[4];
+          color = random.nextDouble() < 0.2 ? g[1] : g[2];
         } else {
-          final r = random.nextDouble();
-          color = r < 0.2 ? g[1] : (r < 0.5 ? g[3] : g[2]);
+          color = random.nextDouble() < 0.3 ? g[4] : g[3];
         }
         image.put(x, y, color);
       }
-    }
-  }
-
-  /// Craters pit the rock: a dark bowl, shaded on the side towards the
-  /// light and lit on the far rim, with dark grains of regolith around them.
-  void _craters() {
-    final count = _range(2, 3 + w ~/ 10);
-    for (var i = 0; i < count; i++) {
-      final cx = _range(3, w - 4);
-      final depth = bodyBottom[cx] - capBottom[cx];
-      final r = _range(2, math.max(2, math.min(5, depth ~/ 3)));
-      if (depth < 2 * r + 2) continue;
-      final x = x0 + cx;
-      final y =
-          y0 + capBottom[cx] + _range(r + 1, math.max(r + 1, depth - r - 2));
-      for (var dy = -r - 1; dy <= r + 1; dy++) {
-        for (var dx = -r - 1; dx <= r + 1; dx++) {
-          final px = x + dx;
-          final py = y + dy;
-          if (_kind(px, py) != 2 || image.at(px, py) == p.soilOutline) {
-            continue;
-          }
-          final d = math.sqrt(dx * dx + dy * dy * 1.4);
-          if (d <= r - 0.4) {
-            // The bowl: in shadow under the near (upper left) rim.
-            image.put(px, py, dx + dy < 0 ? p.soil[6] : p.soil[3]);
-          } else if (d <= r + 0.7) {
-            if (dx + dy > 0) image.put(px, py, p.soil[0]);
-            if (dx + dy < -1) image.put(px, py, p.soil[5]);
-          }
-        }
+      // Dust trickles a pixel or two down into the rock.
+      final spill = random.nextDouble() < 0.35 ? _range(1, 2) : 0;
+      for (var k = 0; k < spill; k++) {
+        final y = bottom + k;
+        if (_kind(x, y) != 2 || _kind(x, y + 1) == 0) break;
+        image.put(x, y, k == 0 ? g[4] : g[5]);
       }
-    }
-    // Dark grains scattered over the rock.
-    final grains = w * 2;
-    for (var i = 0; i < grains; i++) {
-      final cx = _range(1, w - 2);
-      final depth = bodyBottom[cx] - capBottom[cx];
-      if (depth < 3) continue;
-      final px = x0 + cx;
-      final py = y0 + capBottom[cx] + _range(1, depth - 2);
-      final here = image.at(px, py);
-      if (_kind(px, py) != 2 || here == p.soilOutline) continue;
-      if (here == p.soil[0] || here == p.soil[6]) continue;
-      image.put(px, py, random.nextBool() ? p.soil[5] : p.soil[1]);
     }
   }
 
@@ -1556,9 +1593,6 @@ class _IslandBuilder {
           }
         }
         cx += size + _range(3, 6);
-      } else if (roll < 0.13 && w >= 30) {
-        _crystal(x0 + cx, y0 - 1);
-        cx += _range(4, 7);
       } else if (roll < 0.3) {
         image.under(x0 + cx, y0 - 1, p.grass[3]);
         cx += _range(2, 4);

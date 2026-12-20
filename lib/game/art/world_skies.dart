@@ -8,6 +8,7 @@ import 'moon_art.dart';
 import 'island_sprites.dart' show rasterizePixels;
 import 'noise.dart';
 import 'sky_pixels.dart';
+import 'smoke_art.dart';
 
 /// What a far backdrop needs from the game for one frame.
 class SkyFrame {
@@ -48,6 +49,9 @@ abstract class WorldSky {
     ..filterQuality = FilterQuality.none
     ..isAntiAlias = false;
   final _dot = Paint()..isAntiAlias = false;
+  final _faded = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
 
   void paint(Canvas canvas, SkyFrame frame) {
     prepare(frame.width, frame.height);
@@ -87,6 +91,30 @@ abstract class WorldSky {
         image.height * pixel,
       ),
       _image,
+    );
+  }
+
+  /// Draws [image] like [blit], see-through by [alpha].
+  void blitFaded(
+    Canvas canvas,
+    Image image,
+    int x,
+    int y,
+    double pixel,
+    double alpha,
+  ) {
+    if (alpha <= 0) return;
+    _faded.color = Color.fromRGBO(0, 0, 0, alpha.clamp(0.0, 1.0));
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(
+        x * pixel,
+        y * pixel,
+        image.width * pixel,
+        image.height * pixel,
+      ),
+      _faded,
     );
   }
 
@@ -592,6 +620,14 @@ class FireSky extends WorldSky {
   var _craterX = 0;
   var _craterY = 0;
 
+  /// The loop of the smoke column over the crater, and of the thicker one
+  /// while it erupts.
+  late List<Image> _plumeFrames;
+  late List<Image> _eruptionFrames;
+
+  /// Frames of the smoke loop shown a second.
+  static const plumeRate = 6.0;
+
   @override
   void build(int width, int height) {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 14);
@@ -617,6 +653,22 @@ class FireSky extends WorldSky {
         },
       ),
     );
+    // The smoke rises from the crater most of the way up the sky.
+    final rise = math.max(60, height - _volcanoHeight + _craterY - height ~/ 9);
+    final plume = (width * 0.62).round();
+    _plumeFrames = [
+      for (final image in smokeColumn(width: plume, height: rise, seed: 7))
+        keep(image),
+    ];
+    _eruptionFrames = [
+      for (final image in smokeColumn(
+        width: (plume * 1.2).round(),
+        height: rise,
+        seed: 11,
+        strength: 1,
+      ))
+        keep(image),
+    ];
   }
 
   @override
@@ -627,10 +679,7 @@ class FireSky extends WorldSky {
     final top = height - _volcanoHeight + (frame.climb * 0.08).floor();
     final eruption = frame.eruption;
     if (top < height) {
-      _smoke(canvas, frame, _craterX, top + _craterY);
-      if (eruption != null) {
-        _plume(canvas, frame, _craterX, top + _craterY, eruption);
-      }
+      _smoke(canvas, frame, _craterX, top + _craterY, eruption);
       blit(canvas, _volcano, 0, top, pixel);
       _craterGlow(canvas, frame, _craterX, top + _craterY);
       if (eruption != null) {
@@ -656,42 +705,6 @@ class FireSky extends WorldSky {
   /// How strong an eruption is at [t]: it bursts, holds and dies down.
   static double eruptionStrength(double t) =>
       t < 0.1 ? t / 0.1 : (t > 0.7 ? (1 - t) / 0.3 : 1.0);
-
-  /// A dark column of ash boils up over the crater while it erupts.
-  void _plume(Canvas canvas, SkyFrame frame, int x, int y, double t) {
-    final strength = eruptionStrength(t);
-    final pixel = frame.pixel;
-    // A wide glow over the crater lights the bottom of the column.
-    _puff(
-      canvas,
-      x,
-      y - 6,
-      26,
-      const Color(0xFFFF6A1E),
-      0.28 * strength,
-      pixel,
-    );
-    _puff(canvas, x, y - 4, 14, const Color(0xFFFFB040), 0.3 * strength, pixel);
-    const puffs = 28;
-    for (var i = 0; i < puffs; i++) {
-      final age = (t * 2.2 + i / puffs) % 1;
-      final r = (6 + age * 28).round();
-      final px = (x + math.sin(i * 1.7 + age * 4) * (3 + age * 16)).round();
-      final py = (y - 6 - age * 220 * (0.45 + strength * 0.55)).round();
-      final alpha = 0.85 * strength * (1 - age) * math.min(1.0, age * 6);
-      _puff(canvas, px, py + 3, r, const Color(0xFFC0501C), alpha * 0.7, pixel);
-      _puff(canvas, px, py, r, const Color(0xFF2A1416), alpha, pixel);
-      _puff(
-        canvas,
-        px - r ~/ 3,
-        py - r ~/ 3,
-        r ~/ 2,
-        const Color(0xFF4A2A26),
-        alpha * 0.6,
-        pixel,
-      );
-    }
-  }
 
   /// Lava fountains out of the crater: glowing blobs fly up and fall back
   /// on the slopes, bombs trail smoke, and bright rivers run down the
@@ -823,36 +836,26 @@ class FireSky extends WorldSky {
     }
   }
 
-  /// A plume of smoke rolls up out of the crater and drifts aside, its
-  /// puffs lit from below by the fire.
-  void _smoke(Canvas canvas, SkyFrame frame, int x, int y) {
+  /// A column of smoke boils up out of the crater, its lumps lit orange
+  /// from below; while the volcano erupts a thicker, darker one rolls up
+  /// faster over it.
+  void _smoke(Canvas canvas, SkyFrame frame, int x, int y, double? eruption) {
     final pixel = frame.pixel;
-    const count = 12;
-    for (var i = 0; i < count; i++) {
-      final age = (frame.time * 0.1 + i / count) % 1;
-      final r = (2 + age * 10).round();
-      final px = (x + age * age * 46 + math.sin(age * 5 + i) * 2).round();
-      final py = (y - 3 - age * 80).round();
-      final alpha = 0.5 * (1 - age) * math.min(1.0, age * 8);
-      _puff(canvas, px, py + 1, r, const Color(0xFF8A3A1E), alpha * 0.7, pixel);
-      _puff(canvas, px, py - 1, r, const Color(0xFF3A2020), alpha, pixel);
-    }
-  }
-
-  /// A round puff of whole art pixels.
-  void _puff(
-    Canvas canvas,
-    int x,
-    int y,
-    int r,
-    Color color,
-    double alpha,
-    double pixel,
-  ) {
-    for (var dy = -r; dy <= r; dy++) {
-      final half = math.sqrt(r * r - dy * dy).round();
-      block(canvas, x - half, y + dy, half * 2 + 1, 1, color, alpha, pixel);
-    }
+    final calm =
+        _plumeFrames[(frame.time * plumeRate).floor() % _plumeFrames.length];
+    blit(canvas, calm, x - calm.width ~/ 2, y + 2 - calm.height, pixel);
+    if (eruption == null) return;
+    final boil =
+        _eruptionFrames[(frame.time * plumeRate * 2).floor() %
+            _eruptionFrames.length];
+    blitFaded(
+      canvas,
+      boil,
+      x - boil.width ~/ 2,
+      y + 2 - boil.height,
+      pixel,
+      eruptionStrength(eruption),
+    );
   }
 
   /// The crater breathes: its glow swells and fades.

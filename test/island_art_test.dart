@@ -148,14 +148,14 @@ void main() {
     }
   });
 
-  test('on the Moon the islands are glowing meteorites', () {
-    const glow = {0xFFFFE08A, 0xFFFF9A3C, 0xFFE0531E, 0xFF8E2A18};
+  test('on the Moon the islands are lumpy, lit meteorites', () {
     for (var seed = 0; seed < 20; seed++) {
       final rock = generateIsland(
         seed: seed,
         width: 50,
         style: IslandStyle.moon,
       );
+      final image = rock.image;
       int depth(IslandPixels island) {
         var deepest = 0;
         for (var y = 0; y < island.image.height; y++) {
@@ -168,11 +168,41 @@ void main() {
 
       // A round rock: at least half as deep as it is wide.
       expect(depth(rock), greaterThan(25), reason: 'seed $seed');
-      expect(
-        rock.image.pixels.where(glow.contains).length,
-        greaterThan(10),
-        reason: 'seed $seed has a hot side',
-      );
+      // Lit from one side and shaded on the other: most of the crust's
+      // tones show.
+      final tones = image.pixels.where(moonIslands.soil.contains).toSet();
+      expect(tones.length, greaterThanOrEqualTo(5), reason: 'seed $seed');
+      // Lumpy, not a mirrored shape: the two sides of the outline differ.
+      final bottom = rock.solidBottom;
+      var differ = 0;
+      for (var x = 0; x < bottom.length ~/ 2; x++) {
+        if ((bottom[x] - bottom[bottom.length - 1 - x]).abs() > 1) differ++;
+      }
+      expect(differ, greaterThan(3), reason: 'seed $seed');
+      // The lit upper left is lighter than the shaded lower right.
+      double mean(Iterable<int> colors) {
+        var sum = 0.0;
+        var n = 0;
+        for (final c in colors) {
+          final index = moonIslands.soil.indexOf(c);
+          if (index < 0) continue;
+          sum += index;
+          n++;
+        }
+        return n == 0 ? 0 : sum / n;
+      }
+
+      final w = image.width;
+      final h = image.height;
+      final upperLeft = [
+        for (var y = rock.surfaceY; y < rock.surfaceY + h ~/ 4; y++)
+          for (var x = 0; x < w ~/ 2; x++) image.at(x, y),
+      ];
+      final lowerRight = [
+        for (var y = rock.surfaceY + h ~/ 4; y < h; y++)
+          for (var x = w ~/ 2; x < w; x++) image.at(x, y),
+      ];
+      expect(mean(upperLeft), lessThan(mean(lowerRight)), reason: 'seed $seed');
     }
   });
 
