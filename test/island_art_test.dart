@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart';
 
@@ -97,7 +99,7 @@ void main() {
         IslandStyle.ice,
         IslandStyle.moon,
         IslandStyle.fire,
-        IslandStyle.castle,
+        IslandStyle.broom,
       ]) {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
@@ -211,7 +213,7 @@ void main() {
       (IslandStyle.ice, iceIslands),
       (IslandStyle.moon, moonIslands),
       (IslandStyle.fire, fireIslands),
-      (IslandStyle.castle, castleIslands),
+      (IslandStyle.broom, broomIslands),
     ]) {
       final colors = {
         palette.grassOutline,
@@ -249,12 +251,12 @@ void main() {
     expect(island.image.width, greaterThanOrEqualTo(16));
   });
 
-  test('in the castle an island is a landing over a flight of steps', () {
+  test('in the stadium an island is a flying broom: a handle and straw', () {
     for (var seed = 0; seed < 12; seed++) {
       final island = generateIsland(
         seed: seed,
-        width: 44,
-        style: IslandStyle.castle,
+        width: 44 + seed * 3,
+        style: IslandStyle.broom,
       );
       final top = island.solidTop;
       final bottom = island.solidBottom;
@@ -262,17 +264,22 @@ void main() {
         for (var x = 0; x < top.length; x++)
           if (top[x] >= 0) x,
       ];
-      // A flat landing on top.
+      // A flat handle along the top to land on; only the ragged ends of
+      // the straw stick out lower down.
       final flat = columns.where((x) => top[x] == 0).length;
-      expect(flat, greaterThan(columns.length - 3), reason: 'seed $seed');
-      // The flight runs down from one end to the other.
-      final first = bottom[columns.first + 1];
-      final last = bottom[columns.last - 1];
-      expect((first - last).abs(), greaterThan(12), reason: 'seed $seed');
-      // Gold inlay and the lantern's glow.
+      expect(flat, greaterThan(columns.length * 0.85), reason: 'seed $seed');
+      // The straw fans out deep under one end; the handle stays thin.
+      final depths = [for (final x in columns) bottom[x] - top[x]];
+      final deepest = depths.reduce(math.max);
+      final thinnest = depths.reduce(math.min);
+      expect(deepest, greaterThan(thinnest + 8), reason: 'seed $seed');
+      final deepAt = columns[depths.indexOf(deepest)];
+      final middle = (columns.first + columns.last) / 2;
+      expect((deepAt - middle).abs(), greaterThan(4), reason: 'seed $seed');
+      // Brass bindings hold the straw on.
       expect(
-        island.image.pixels.where((c) => c == castleIslands.root[1]).length,
-        greaterThan(5),
+        island.image.pixels.where(broomIslands.rock.contains).length,
+        greaterThan(4),
         reason: 'seed $seed',
       );
     }

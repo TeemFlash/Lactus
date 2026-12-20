@@ -160,8 +160,9 @@ void _paintSky(
 // and the screen is fully covered at GameConfig.warpSwitch, when the world
 // changes out of sight. Each world has its own way in: home builds up out of
 // blocks of sky, grass and soil, Ice Peak frosts over from the edges like a
-// window, the Moon closes in an iris of stars rushing past, and the Ember
-// Lands burn up from the bottom in tongues of flame.
+// window, the Moon closes in an iris of stars rushing past, the Ember Lands
+// burn up from the bottom in tongues of flame, and a spell winds in for the
+// Wizard Stadium.
 
 void paintWarpTransition(
   Canvas canvas,
@@ -188,8 +189,14 @@ void paintWarpTransition(
       );
     case WorldId.fire:
       _flames(canvas, size, closing: closing, k: k, t: t);
-    case WorldId.castle:
-      _doors(canvas, size, closing: closing, k: k);
+    case WorldId.stadium:
+      _spell(
+        canvas,
+        size,
+        closing: closing,
+        k: k,
+        focus: focus ?? Offset(size.width / 2, size.height * 0.45),
+      );
   }
 }
 
@@ -385,61 +392,58 @@ void _flames(
   }
 }
 
-/// Two great wooden doors swing shut from the sides, then open on the
-/// castle hall.
-void _doors(
+/// A spell winds in from the edges: a spiral of deep violet sweeps round
+/// and inwards with gold and teal sparks along its front until it covers
+/// the screen, then unwinds outwards from [focus] in the new world.
+void _spell(
   Canvas canvas,
   Size size, {
   required bool closing,
   required double k,
+  required Offset focus,
 }) {
   final paint = Paint()..isAntiAlias = false;
-  const columns = 24;
+  const columns = 27;
   final cell = size.width / columns;
   final rows = (size.height / cell).ceil();
   final eased = k * k * (3 - 2 * k);
-  final shut = closing ? eased : 1 - eased;
-  final reach = (columns / 2 * shut).round();
-  const planks = [Color(0xFF6A4026), Color(0xFF5A3420), Color(0xFF7A4A2C)];
-  const iron = Color(0xFF2A2428);
-  const stud = Color(0xFF8C8490);
-  const gold = Color(0xFFE8B84A);
-  for (final left in [true, false]) {
-    for (var i = 0; i < reach; i++) {
-      // i counts from the door's inner edge outwards.
-      final x = left ? reach - 1 - i : columns - reach + i;
-      for (var y = 0; y < rows; y++) {
-        final band = y == (rows * 0.18).round() || y == (rows * 0.78).round();
-        var color =
-            planks[(x ~/ 2 + (hash01(x, y ~/ 6, 77) < 0.2 ? 1 : 0)) %
-                planks.length];
-        if (x.isEven && hash01(x, y, 78) < 0.15) color = planks[1];
-        if (band) color = iron;
-        if (band && i.isEven) color = stud;
-        // The inner edges meet in a dark seam.
-        if (i == 0) color = const Color(0xFF2A1810);
-        paint.color = color;
-        canvas.drawRect(
-          Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
-          paint,
-        );
+  final cover = closing ? eased : 1 - eased;
+  var far = 0.0;
+  for (final corner in [
+    Offset.zero,
+    Offset(size.width, 0),
+    Offset(0, size.height),
+    Offset(size.width, size.height),
+  ]) {
+    far = math.max(far, (corner - focus).distance);
+  }
+  for (var y = 0; y < rows; y++) {
+    for (var x = 0; x < columns; x++) {
+      final at = Offset((x + 0.5) * cell, (y + 0.5) * cell) - focus;
+      final r = at.distance / far;
+      final turn = (math.atan2(at.dy, at.dx) / (2 * math.pi) + r * 1.3) % 1;
+      final threshold = (1 - r) * 0.68 + turn * 0.26 + hash01(x, y, 131) * 0.06;
+      final over = cover * 1.04 - threshold;
+      if (over < 0) continue;
+      Color color;
+      if (over < 0.05) {
+        color = hash01(x, y, 132) < 0.5
+            ? const Color(0xFFFFE9A0)
+            : const Color(0xFF9CFFE8);
+      } else if (over < 0.1) {
+        color = const Color(0xFF3D2566);
+      } else {
+        color = hash01(x, y, 133) < 0.06
+            ? const Color(0xFF9C8CD0)
+            : ((x + y).isEven
+                  ? const Color(0xFF1C1543)
+                  : const Color(0xFF211849));
       }
-      // A ring handle near the middle of each door.
-      if (i == 1) {
-        final cy = (rows * 0.5).round();
-        for (final (dx, dy) in [(0, -1), (0, 1), (0, 0)]) {
-          paint.color = dy == 0 ? iron : gold;
-          canvas.drawRect(
-            Rect.fromLTWH(
-              (x + (left ? -dx : dx)) * cell,
-              (cy + dy) * cell,
-              cell + 0.5,
-              cell + 0.5,
-            ),
-            paint,
-          );
-        }
-      }
+      paint.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5),
+        paint,
+      );
     }
   }
 }

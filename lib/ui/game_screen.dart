@@ -363,7 +363,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.ice => _t('Ледяной пик', 'Ice Peak'),
     WorldId.moon => _t('Луна', 'The Moon'),
     WorldId.fire => _t('Огненные земли', 'Ember Lands'),
-    WorldId.castle => _t('Замок чародеев', 'Wizard Castle'),
+    WorldId.stadium => _t('Стадион чародеев', 'Wizard Stadium'),
   };
 
   /// What is different there, under the title on arrival.
@@ -378,9 +378,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Очки ×3 · снизу поднимается лава',
       'Points ×3 · the lava is rising',
     ),
-    WorldId.castle => _t(
-      'Очки ×3 · лестницы двигаются',
-      'Points ×3 · the staircases move',
+    WorldId.stadium => _t(
+      'Очки ×3 · мётлы летают на чарах',
+      'Points ×3 · brooms fly on a spell',
     ),
   };
 
@@ -390,7 +390,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.ice => const Color(0xFF152B57),
     WorldId.moon => const Color(0xFF2A1B4F),
     WorldId.fire => const Color(0xFF3A0E0A),
-    WorldId.castle => const Color(0xFF1C1424),
+    WorldId.stadium => const Color(0xFF1A1438),
   };
 
   static Color _worldAccent(WorldId world) => switch (world) {
@@ -398,7 +398,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.ice => const Color(0xFF8FDDF5),
     WorldId.moon => const Color(0xFFC59BFF),
     WorldId.fire => const Color(0xFFFF8A2A),
-    WorldId.castle => const Color(0xFFE8B84A),
+    WorldId.stadium => const Color(0xFFE8B84A),
   };
 
   /// Under the score away from home: where the ball is and that points
@@ -541,9 +541,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Залети в портал: он ведёт в Огненные земли',
       'Fly into the portal to reach the Ember Lands',
     ),
-    WorldId.castle => _t(
-      'Залети в портал: он ведёт в Замок чародеев',
-      'Fly into the portal to reach the Wizard Castle',
+    WorldId.stadium => _t(
+      'Залети в портал: он ведёт на Стадион чародеев',
+      'Fly into the portal to reach the Wizard Stadium',
     ),
   };
 
@@ -561,7 +561,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           WorldId.ice => const Color(0xFF0F2547),
           WorldId.moon => const Color(0xFF0B0B1E),
           WorldId.fire => const Color(0xFF2A0B0D),
-          WorldId.castle => const Color(0xFF15111C),
+          WorldId.stadium => const Color(0xFF1C1428),
           WorldId.home =>
             _profile.selectedBackground == 'night'
                 ? const Color(0xFF172230)

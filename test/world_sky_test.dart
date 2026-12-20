@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hoop_flick/game/art/castle_art.dart';
 import 'package:hoop_flick/game/art/ice_art.dart';
+import 'package:hoop_flick/game/art/island_pixels.dart' show PixelImage;
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
+import 'package:hoop_flick/game/art/stadium_art.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
 
 void main() {
@@ -230,31 +231,57 @@ void main() {
     expect(gold, greaterThan(30));
   });
 
-  test('the castle wall repeats up the tower, with torches to light', () {
-    final wall = castleWall(width: 270, height: 480, seed: 11);
-    final image = wall.image;
-    expect(image.height % 6, 0, reason: 'whole courses of stone');
-    expect(image.height, greaterThanOrEqualTo(480));
-    expect(wall.torches, hasLength(4));
-    // Every pixel is painted: the wall covers the whole screen.
-    expect(image.pixels.where((c) => c == 0), isEmpty);
-    // The top and bottom rows of the tile meet without a seam: both are
-    // the mortar between courses, apart from what hangs across it.
-    var same = 0;
+  test('the stadium stands rise from the pitch, with rings and a judge', () {
+    final stands = stadiumStands(width: 270, height: 200, seed: 5);
+    final image = stands.image;
+    // The pitch fills the bottom; the sky shows over the towers.
     for (var x = 0; x < image.width; x++) {
-      if (image.at(x, 0) == image.at(x, image.height - 6)) same++;
+      expect(image.at(x, image.height - 1) >>> 24, isNonZero, reason: '$x');
     }
-    expect(same, greaterThan(image.width * 0.6));
+    final row = [for (var x = 0; x < image.width; x++) image.at(x, 0)];
+    expect(row.where((c) => c == 0).length, greaterThan(image.width ~/ 2));
+    // Six gold goal rings on poles.
+    expect(image.pixels.where((c) => c == 0xFFE8B84A).length, greaterThan(120));
+    // A pennant on each tall tower, a lantern on each side of the canopy.
+    expect(stands.flags.length, greaterThanOrEqualTo(3));
+    for (final (x, y, _) in stands.flags) {
+      expect(image.contains(x, y), isTrue);
+    }
+    expect(stands.lamps, hasLength(2));
+    // The wizard stands on the deck of the judges' tower, above the seats.
+    final (x, y) = stands.wizard;
+    expect(image.at(x, y) >>> 24, isNonZero, reason: 'the deck');
+    expect(y, lessThan(image.height * 0.6));
+    expect(y - wizardSprite(0).height, greaterThan(0));
   });
 
-  test('far staircases swing across and turn about', () {
-    expect(CastleSky.swing(0), -1);
-    expect(CastleSky.swing(5), 1);
-    final stairs = farStaircase(steps: 6);
-    final back = flipped(stairs);
-    expect(
-      back.at(0, stairs.height - 1),
-      stairs.at(stairs.width - 1, stairs.height - 1),
-    );
+  test('the wizard casts now and then, and riders sweep across', () {
+    const every = StadiumSky.castEvery;
+    const time = StadiumSky.castTime;
+    expect(StadiumSky.castAt(0), isNull);
+    expect(StadiumSky.castAt(every - time / 2), closeTo(0.5, 0.01));
+    expect(StadiumSky.castAt(every + 0.1), isNull);
+    // He raises the wand to cast.
+    expect(wandTip(1).$2, lessThan(wandTip(0).$2));
+    final raised = wizardSprite(1);
+    expect(raised.at(wandTip(1).$1, wandTip(1).$2) >>> 24, isNonZero);
+    expect(raised.pixels, isNot(wizardSprite(0).pixels));
+    // Riders cross each way in turn.
+    expect(StadiumSky.ridersAt(0), isNull);
+    final first = StadiumSky.ridersAt(StadiumSky.ridersEvery / 2)!;
+    final second = StadiumSky.ridersAt(StadiumSky.ridersEvery * 1.5)!;
+    expect(first.across, closeTo(0.5, 0.01));
+    expect(first.right, isNot(second.right));
+  });
+
+  test('the crescent moon is lit on one side only', () {
+    final sky = PixelImage(40, 40);
+    crescentMoon(sky, 20, 20, 9);
+    final lit = sky.pixels.where((c) => c == 0xFFFFF2CC).length;
+    expect(lit, greaterThan(20));
+    // The middle and the side towards the shadow are dark.
+    expect(sky.at(20, 20), 0);
+    expect(sky.at(14, 16), 0);
+    expect(sky.at(27, 23), isNot(0));
   });
 }

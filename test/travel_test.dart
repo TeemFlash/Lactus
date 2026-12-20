@@ -157,8 +157,8 @@ void main() {
     expect(standing.crumbleTime, GameConfig.lavaCrumbleTime);
   });
 
-  test('in the castle the staircases swing across and carry the ball', () {
-    final core = roundIn(WorldId.castle);
+  test('in the stadium the brooms hover, fly across and carry the ball', () {
+    final core = roundIn(WorldId.stadium);
     jumpToNext(core);
     final island = core.standing!;
     expect(island.end, isFalse);
@@ -166,7 +166,7 @@ void main() {
     final seen = <double>{};
     var still = 0;
     var last = island.x;
-    final top = island.top;
+    var bobbed = 0.0;
     for (var i = 0; i < 120 * 7; i++) {
       core.update(GameConfig.fixedDt);
       expect(
@@ -175,17 +175,20 @@ void main() {
       );
       expect(
         (island.x - island.baseX).abs(),
-        lessThanOrEqualTo(GameConfig.swingX + 1e-9),
+        lessThanOrEqualTo(GameConfig.flyX + 1e-9),
       );
-      expect(island.top, top, reason: 'staircases only swing sideways');
+      final bob = (island.top - island.baseTop).abs();
+      expect(bob, lessThanOrEqualTo(GameConfig.flyBob + 1e-9));
+      bobbed = bob > bobbed ? bob : bobbed;
       if (island.x == last) still++;
       last = island.x;
       seen.add((island.x - island.baseX).roundToDouble());
     }
-    // It reaches both ends and waits at them.
+    // It reaches both ends and hovers at them, bobbing.
     expect(seen.length, greaterThan(1));
     expect(still, greaterThan(120 * 2));
-    // A planned throw meets each staircase where it will be.
+    expect(bobbed, greaterThan(GameConfig.flyBob * 0.8));
+    // A planned throw meets each broom where it will be.
     for (var hop = 0; hop < 6; hop++) {
       final target = core.nextIsland!;
       jumpToNext(core);
@@ -193,19 +196,22 @@ void main() {
     }
   });
 
-  test('a staircase waits at each end and glides between', () {
-    const hold = GameConfig.swingHold;
-    const move = GameConfig.swingMove;
-    // h = 0 starts at the very beginning of a wait.
-    expect(GameSession.swingAt(0, 0), -1);
-    expect(GameSession.swingAt(hold * 0.9, 0), -1);
-    expect(GameSession.swingAt(hold + move / 2, 0), closeTo(0, 1e-9));
-    expect(GameSession.swingAt(hold + move + 0.1, 0), 1);
-    expect(
-      GameSession.swingAt(2 * hold + move + move / 2, 0),
-      closeTo(0, 1e-9),
-    );
-    expect(GameSession.swingAt(2 * (hold + move) + 0.1, 0), -1);
+  test('a broom hovers at each end and flies between', () {
+    const hold = GameConfig.flyHold;
+    const move = GameConfig.flyMove;
+    // h = 0 starts at the very beginning of a hover.
+    expect(GameSession.flyAt(0, 0), -1);
+    expect(GameSession.flyAt(hold * 0.9, 0), -1);
+    expect(GameSession.flyAt(hold + move / 2, 0), closeTo(0, 1e-9));
+    expect(GameSession.flyAt(hold + move + 0.1, 0), 1);
+    expect(GameSession.flyAt(2 * hold + move + move / 2, 0), closeTo(0, 1e-9));
+    expect(GameSession.flyAt(2 * (hold + move) + 0.1, 0), -1);
+    for (var t = 0.0; t < 5; t += 0.1) {
+      expect(
+        GameSession.bobAt(t, 1234).abs(),
+        lessThanOrEqualTo(GameConfig.flyBob),
+      );
+    }
   });
 
   test('the volcano erupts now and then, and the lava rises faster', () {

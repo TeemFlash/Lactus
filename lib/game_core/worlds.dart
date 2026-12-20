@@ -20,10 +20,11 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(scoreMultiplier: 3, risingLava: true),
 
-  /// The Wizard Castle: a tall hall of moving staircases. Every landing
-  /// waits a moment, then swings across to the other side and back, so a
-  /// jump has to be timed to where it will be.
-  castle(scoreMultiplier: 3, swings: true);
+  /// The Wizard Stadium: a field of a flying broom sport at dusk. A wizard's
+  /// levitation spell holds brooms up in the air for the ball to hop on;
+  /// each hovers, bobbing, then flies across to the other side and back,
+  /// so a jump has to be timed to where it will be.
+  stadium(scoreMultiplier: 3, flies: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
@@ -33,7 +34,7 @@ enum WorldId {
     this.risingLava = false,
     this.freezes = false,
     this.drifts = false,
-    this.swings = false,
+    this.flies = false,
   });
 
   /// Landings away from home are worth more.
@@ -58,11 +59,11 @@ enum WorldId {
   /// Whether the islands float slowly up and down and from side to side.
   final bool drifts;
 
-  /// Whether the islands are staircases that swing from side to side.
-  final bool swings;
+  /// Whether the islands are brooms that hover and fly from side to side.
+  final bool flies;
 
   /// Whether the islands move at all.
-  bool get moves => drifts || swings;
+  bool get moves => drifts || flies;
 
   bool get isHome => this == WorldId.home;
 

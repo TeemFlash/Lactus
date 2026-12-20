@@ -33,7 +33,7 @@ IslandStyle islandStyleOf(WorldId world) => switch (world) {
   WorldId.ice => IslandStyle.ice,
   WorldId.moon => IslandStyle.moon,
   WorldId.fire => IslandStyle.fire,
-  WorldId.castle => IslandStyle.castle,
+  WorldId.stadium => IslandStyle.broom,
 };
 
 /// Art pixels across an island [halfWidth] u wide on each side.

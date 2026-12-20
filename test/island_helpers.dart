@@ -9,15 +9,15 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// physics, so it never runs into the rock of an island on the way; the
 /// lowest arc that works is used. It follows the gravity, launch speed and
 /// ground of the world the round is in.
-/// Where [island] will be [ahead] seconds from now: a swinging staircase
-/// of the Wizard Castle moves on its schedule; other islands are taken to
-/// stay where they are.
+/// Where [island] will be [ahead] seconds from now: a flying broom of the
+/// Wizard Stadium moves on its schedule; other islands are taken to stay
+/// where they are.
 double islandXAhead(GameSession core, Island island, double ahead) {
-  if (!core.world.swings || island.end) return island.x;
+  if (!core.world.flies || island.end) return island.x;
   final h = GameSession.hash(island.seed);
   final side = (h >> 16).isEven ? 1 : -1;
   final t = core.simulationTime + ahead - island.motionStart;
-  return island.baseX + side * GameConfig.swingX * GameSession.swingAt(t, h);
+  return island.baseX + side * GameConfig.flyX * GameSession.flyAt(t, h);
 }
 
 Vec2 dragOnto(

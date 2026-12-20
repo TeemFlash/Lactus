@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'castle_art.dart';
 import 'island_pixels.dart' show PixelImage;
 import 'ice_art.dart';
 import 'moon_art.dart';
@@ -9,6 +8,7 @@ import 'island_sprites.dart' show rasterizePixels;
 import 'noise.dart';
 import 'sky_pixels.dart';
 import 'smoke_art.dart';
+import 'stadium_art.dart';
 
 /// What a far backdrop needs from the game for one frame.
 class SkyFrame {
@@ -1106,213 +1106,347 @@ class LavaLayer {
   }
 }
 
-/// The Wizard Castle: the wall of a tall hall that goes up for ever, with
-/// moonlit windows, portraits, banners and flickering torches; staircases
-/// swing to and fro in the gloom behind the climb, turning about as they
-/// go, and candles float in the air.
-class CastleSky extends WorldSky {
-  late Image _wall;
-  late int _wallHeight;
-  late List<(int, int)> _torches;
-  late List<Image> _stairs;
-  late List<Image> _stairsBack;
-  var _hallWidth = 0;
-  var _hallHeight = 0;
+/// The Wizard Stadium at dusk: the sky fades from violet to rose over the
+/// stands of a flying broom sport, with the first stars, a crescent moon
+/// and long clouds lit from below. Pennants flap on the towers and lights
+/// twinkle in the crowd. Now and then three riders on brooms sweep across
+/// the sky, and on the judges' tower the wizard raises his wand to cast
+/// the spell that holds the brooms up, sending sparkles into the sky.
+class StadiumSky extends WorldSky {
+  /// The riders cross every [ridersEvery] seconds, taking [ridersTime].
+  static const ridersEvery = 15.0;
+  static const ridersTime = 5.5;
 
-  /// How a far staircase swings at [t]: -1 at one end, 1 at the other, with
-  /// a wait at each end and a smooth glide between.
-  static double swing(double t) {
-    const hold = 3.0;
-    const move = 1.4;
-    const period = 2 * (hold + move);
-    final u = t % period;
-    double ease(double k) => k * k * (3 - 2 * k);
-    if (u < hold) return -1;
-    if (u < hold + move) return -1 + 2 * ease((u - hold) / move);
-    if (u < 2 * hold + move) return 1;
-    return 1 - 2 * ease((u - 2 * hold - move) / move);
+  /// The wizard casts every [castEvery] seconds; a cast takes [castTime].
+  static const castEvery = 8.0;
+  static const castTime = 2.4;
+
+  static const _robes = [0xFFE07A2E, 0xFF2E8C80, 0xFF6A4AB0];
+
+  late Image _sky;
+  late Image _stands;
+  late int _standsHeight;
+  late List<(int, int, int)> _flags;
+  late Map<int, List<Image>> _pennants;
+  late (int, int) _wizardAt;
+  late List<(int, int)> _crowd;
+  late List<(int, int)> _lamps;
+  late List<Image> _wizard;
+  late List<List<Image>> _riders;
+  late List<List<Image>> _ridersBack;
+
+  /// How far into a cast the wizard is at [time], 0 to 1, or null between
+  /// casts.
+  static double? castAt(double time) {
+    final into = time % castEvery - (castEvery - castTime);
+    if (into < 0) return null;
+    return into / castTime;
+  }
+
+  /// Where the riders are at [time]: null while they are away, else how far
+  /// across (0 to 1) and which way, left to right on even passes.
+  static ({double across, bool right})? ridersAt(double time) {
+    final pass = (time / ridersEvery).floor();
+    final into = time - pass * ridersEvery - (ridersEvery - ridersTime) / 2;
+    if (into < 0 || into > ridersTime) return null;
+    return (across: into / ridersTime, right: pass.isEven);
   }
 
   @override
   void build(int width, int height) {
-    _hallWidth = width;
-    _hallHeight = height;
-    final wall = castleWall(width: width, height: height, seed: 11);
-    _wall = keep(wall.image);
-    _wallHeight = wall.image.height;
-    _torches = wall.torches;
-    _stairs = [
-      for (var i = 0; i < 3; i++) keep(farStaircase(steps: 6 + i * 2, tone: i)),
+    final sky = bandedSky(width, height, stadiumDusk, seam: height ~/ 12);
+    scatterStars(
+      sky,
+      count: width ~/ 3,
+      seed: 19,
+      reach: 0.42,
+      colors: const [0xFF5A4A8E, 0xFF9C8CD0, 0xFFF4ECFF],
+    );
+    starCrosses(sky, count: 9, seed: 23, reach: 0.4);
+    duskClouds(sky, count: 6, seed: 31, from: 0.2, to: 0.62);
+    crescentMoon(sky, (width * 0.76).round(), (height * 0.1).round(), 9);
+    _sky = keep(sky);
+    _standsHeight = math.max(90, (height * 0.42).round());
+    final stands = stadiumStands(width: width, height: _standsHeight, seed: 5);
+    _stands = keep(stands.image);
+    _flags = stands.flags;
+    _wizardAt = stands.wizard;
+    _crowd = stands.crowd;
+    _lamps = stands.lamps;
+    _pennants = {};
+    for (final (_, _, color) in stands.flags) {
+      _pennants.putIfAbsent(
+        color,
+        () => [for (var f = 0; f < 3; f++) keep(pennant(f, color))],
+      );
+    }
+    _wizard = [keep(wizardSprite(0)), keep(wizardSprite(1))];
+    _riders = [
+      for (final robe in _robes)
+        [keep(broomRider(0, robe)), keep(broomRider(1, robe))],
     ];
-    _stairsBack = [
-      for (var i = 0; i < 3; i++)
-        keep(flipped(farStaircase(steps: 6 + i * 2, tone: i))),
+    _ridersBack = [
+      for (final robe in _robes)
+        [
+          keep(mirrored(broomRider(0, robe))),
+          keep(mirrored(broomRider(1, robe))),
+        ],
     ];
   }
 
   @override
   void draw(Canvas canvas, SkyFrame frame) {
-    final pixel = frame.pixel;
-    // The wall repeats up the tower and slides down slowly as the ball
-    // climbs.
-    final wallShift = (frame.climb * 0.12).floor() % _wallHeight;
-    for (final y in [wallShift - _wallHeight, wallShift]) {
-      blit(canvas, _wall, 0, y, pixel);
-      if (y > _hallHeight) continue;
-      for (final (x, ty) in _torches) {
-        _flame(canvas, frame, x, y + ty);
-      }
+    blit(canvas, _sky, 0, 0, frame.pixel);
+    _ridersPass(canvas, frame);
+    // The stands sink slowly as the ball climbs.
+    final top = frame.height - _standsHeight + (frame.climb * 0.1).floor();
+    if (top < frame.height) {
+      blit(canvas, _stands, 0, top, frame.pixel);
+      _flagsFlap(canvas, frame, top);
+      _crowdLights(canvas, frame, top);
+      _lanterns(canvas, frame, top);
+      _wizardCasts(canvas, frame, top);
     }
-    _farStairs(canvas, frame);
-    _candles(canvas, frame);
-    _motes(canvas, frame);
+    _magic(canvas, frame);
   }
 
-  /// A torch flame, flickering.
-  void _flame(Canvas canvas, SkyFrame frame, int x, int y) {
-    if (y < -12 || y > _hallHeight + 4) return;
+  /// Three riders on brooms sweep across the sky one after another, rising
+  /// and dipping, capes fluttering, sparkles trailing from the straw.
+  void _ridersPass(Canvas canvas, SkyFrame frame) {
+    final at = ridersAt(frame.time);
+    if (at == null) return;
     final pixel = frame.pixel;
-    final f = frame.time * 9 + x * 0.7;
-    final tall = 5 + (math.sin(f) * 1.2 + math.sin(f * 1.7) * 0.8).round();
-    final lean = (math.sin(f * 0.6) * 1).round();
-    block(
-      canvas,
-      x - 3,
-      y - tall - 2,
-      7,
-      tall + 4,
-      const Color(0xFFFF8A2A),
-      0.16,
-      pixel,
-    );
-    for (var k = 0; k < tall; k++) {
-      final share = k / tall;
-      final w = share < 0.4 ? 3 : (share < 0.8 ? 2 : 1);
-      block(
-        canvas,
-        x - w ~/ 2 + (share > 0.5 ? lean : 0),
-        y - k,
-        w,
-        1,
-        share < 0.3
-            ? const Color(0xFFFFF2B0)
-            : (share < 0.7 ? const Color(0xFFFFB43A) : const Color(0xFFE0501A)),
-        1,
-        pixel,
-      );
-    }
-  }
-
-  /// Staircases far off in the hall: each waits, then swings across and
-  /// turns to climb the other way.
-  void _farStairs(Canvas canvas, SkyFrame frame) {
-    final pixel = frame.pixel;
-    final band = (_hallHeight * 1.5).round();
-    final shift = (frame.climb * 0.24).floor();
-    for (var i = 0; i < 7; i++) {
-      final kind = i % 3;
-      final image = _stairs[kind];
-      final s = swing(frame.time + i * 2.3);
-      final reach = _hallWidth * 0.16;
-      final x =
-          (_hallWidth * (0.18 + 0.64 * hash01(i, 81)) -
-                  image.width / 2 +
-                  s * reach)
-              .round();
+    final width = frame.width;
+    const gap = 34;
+    const length = 26;
+    final span = width + length + gap * 2 + length;
+    final lead = at.across * span;
+    for (var i = 0; i < 3; i++) {
+      final flutter = ((frame.time * 8).floor() + i) % 2;
+      final image = (at.right ? _riders : _ridersBack)[i][flutter];
+      final travelled = lead - i * gap;
+      final x = at.right
+          ? (travelled - length).round()
+          : (width - travelled).round();
       final y =
-          ((band * (i + hash01(i, 82) * 0.6) / 7 + shift) % band - image.height)
+          (frame.height * (0.19 + i * 0.04) +
+                  math.sin(at.across * math.pi * 2 + i * 1.3) * 6 -
+                  math.sin(at.across * math.pi) * 8)
               .round();
-      if (y > _hallHeight || y + image.height < 0) continue;
-      blit(canvas, s < 0 ? image : _stairsBack[kind], x, y, pixel);
+      for (var k = 1; k <= 7; k++) {
+        final back = k * 3;
+        final sx = at.right ? x - back : x + image.width + back - 1;
+        final sy =
+            y + 11 + (hash01(i, k, (frame.time * 10).floor()) * 3).floor() - 1;
+        block(
+          canvas,
+          sx,
+          sy,
+          1,
+          1,
+          k.isEven ? const Color(0xFFFFE9A0) : const Color(0xFF9CFFE8),
+          (1 - k / 8) * 0.85,
+          pixel,
+        );
+      }
+      blit(canvas, image, x, y, pixel);
     }
   }
 
-  /// Candles float in the air, bobbing, their flames flickering.
-  void _candles(Canvas canvas, SkyFrame frame) {
+  /// A pennant flaps on every tower.
+  void _flagsFlap(Canvas canvas, SkyFrame frame, int top) {
+    for (var i = 0; i < _flags.length; i++) {
+      final (x, y, color) = _flags[i];
+      final f = (frame.time * 6 + i * 0.7).floor() % 3;
+      blit(canvas, _pennants[color]![f], x, top + y, frame.pixel);
+    }
+  }
+
+  /// Lights wink here and there in the crowd: lanterns waved and the
+  /// sparks of little spells.
+  void _crowdLights(Canvas canvas, SkyFrame frame, int top) {
     final pixel = frame.pixel;
-    final band = (_hallHeight * 1.25).round();
-    final shift = (frame.climb * 0.4).floor();
-    const count = 18;
-    for (var i = 0; i < count; i++) {
-      final x = (hash01(i, 91) * (_hallWidth - 8)).round() + 4;
-      final bob = math.sin(frame.time * (0.8 + hash01(i, 92) * 0.6) + i) * 2.5;
-      final y = ((band * (i + hash01(i, 93)) / count + shift) % band - 20 + bob)
-          .round();
-      if (y < -12 || y > _hallHeight + 4) continue;
-      final tall = 4 + (hash01(i, 94) * 4).floor();
-      final flicker = math.sin(frame.time * 13 + i * 2.1);
-      // Glow.
+    final beat = (frame.time * 3).floor();
+    for (var i = 0; i < _crowd.length; i++) {
+      if (hash01(i, beat, 61) > 0.14) continue;
+      final (x, y) = _crowd[i];
+      final color = hash01(i, 62) < 0.5
+          ? const Color(0xFFFFF2B0)
+          : const Color(0xFF9CFFE8);
+      block(canvas, x - 1, top + y, 3, 1, color, 0.4, pixel);
+      block(canvas, x, top + y - 1, 1, 3, color, 0.4, pixel);
+      block(canvas, x, top + y, 1, 1, color, 1, pixel);
+    }
+  }
+
+  /// The lanterns on the judges' tower glow and flicker.
+  void _lanterns(Canvas canvas, SkyFrame frame, int top) {
+    final pixel = frame.pixel;
+    for (var i = 0; i < _lamps.length; i++) {
+      final (x, y) = _lamps[i];
+      final flicker =
+          math.sin(frame.time * 11 + i * 2.3) * 0.5 +
+          math.sin(frame.time * 17 + i) * 0.3;
       block(
         canvas,
         x - 4,
-        y - 7,
-        10,
+        top + y - 4,
+        9,
         9,
         const Color(0xFFFFC04A),
-        0.08 + 0.03 * flicker,
+        0.1 + 0.03 * flicker,
         pixel,
       );
       block(
         canvas,
         x - 2,
-        y - 5,
-        6,
+        top + y - 2,
+        5,
         5,
         const Color(0xFFFFC04A),
-        0.14 + 0.04 * flicker,
+        0.16 + 0.05 * flicker,
         pixel,
       );
-      // Wax, lit on one side, with a drip.
-      block(canvas, x, y, 2, tall, const Color(0xFFF2EAD8), 1, pixel);
-      block(
-        canvas,
-        x + 1,
-        y + 1,
-        1,
-        tall - 1,
-        const Color(0xFFC8BCA8),
-        1,
-        pixel,
-      );
-      block(canvas, x - 1, y + 1, 1, 2, const Color(0xFFF2EAD8), 1, pixel);
-      // Wick and flame.
-      block(canvas, x, y - 1, 1, 1, const Color(0xFF2A2020), 1, pixel);
-      final high = flicker > 0.3 ? 3 : 2;
-      block(
-        canvas,
-        x,
-        y - 1 - high,
-        1,
-        high,
-        const Color(0xFFFFB43A),
-        1,
-        pixel,
-      );
-      block(canvas, x, y - 2, 1, 1, const Color(0xFFFFF2B0), 1, pixel);
     }
   }
 
-  /// Dust glints in the moonlight.
-  void _motes(Canvas canvas, SkyFrame frame) {
+  /// The wizard on the judges' tower. Every few seconds he raises his
+  /// wand: a ring of light bursts from its tip and a ribbon of sparkles
+  /// winds up into the sky, where the brooms fly.
+  void _wizardCasts(Canvas canvas, SkyFrame frame, int top) {
     final pixel = frame.pixel;
-    for (var i = 0; i < 26; i++) {
-      final speed = 2 + hash01(i, 71) * 3;
-      final x =
-          (hash01(i, 72) * _hallWidth + math.sin(frame.time * 0.5 + i) * 6)
-              .round();
+    final cast = castAt(frame.time);
+    final raised = cast != null && cast < 0.85;
+    final image = _wizard[raised ? 1 : 0];
+    final (feetX, feetY) = _wizardAt;
+    final x = feetX - image.width ~/ 2;
+    final y = top + feetY - image.height;
+    blit(canvas, image, x, y, pixel);
+    final (tipX, tipY) = wandTip(raised ? 1 : 0);
+    final wx = x + tipX;
+    final wy = y + tipY;
+    // The tip of the wand glows a little all the time.
+    final shine = 0.5 + 0.5 * math.sin(frame.time * 4);
+    block(
+      canvas,
+      wx - 1,
+      wy - 1,
+      3,
+      3,
+      const Color(0xFF9CFFE8),
+      0.15 + 0.15 * shine,
+      pixel,
+    );
+    block(
+      canvas,
+      wx,
+      wy,
+      1,
+      1,
+      const Color(0xFFFFF6D0),
+      0.6 + 0.4 * shine,
+      pixel,
+    );
+    if (cast == null) return;
+    // The burst: a ring of sparkles flying out from the tip.
+    if (cast < 0.35) {
+      final k = cast / 0.35;
+      final r = 2 + k * 12;
+      block(
+        canvas,
+        wx - 2,
+        wy - 2,
+        5,
+        5,
+        const Color(0xFFFFF6D0),
+        0.55 * (1 - k),
+        pixel,
+      );
+      for (var i = 0; i < 12; i++) {
+        final a = i / 12 * math.pi * 2;
+        block(
+          canvas,
+          (wx + math.cos(a) * r).round(),
+          (wy + math.sin(a) * r * 0.8).round(),
+          1,
+          1,
+          i.isEven ? const Color(0xFFFFF2B0) : const Color(0xFF9CFFE8),
+          1 - k,
+          pixel,
+        );
+      }
+    }
+    // The spell: two strands of sparkles, gold and teal, twisting round
+    // each other as they wind up into the sky.
+    final rise = wy + 8;
+    final fade = cast > 0.8 ? (1 - cast) / 0.2 : 1.0;
+    final head = cast * 1.5;
+    const trail = 40;
+    for (var strand = 0; strand < 2; strand++) {
+      for (var i = 0; i < trail; i++) {
+        final s = head - i * 0.008;
+        if (s < 0 || s > 1) continue;
+        final turn = s * 30 + strand * math.pi;
+        final px = wx + s * 22 + math.cos(turn) * (2 + s * 9);
+        final py = wy - s * rise;
+        // The strand in front of the other is brighter.
+        final front = math.sin(turn) > 0;
+        final alpha = (1 - i / trail) * fade * (front ? 1 : 0.55);
+        final color = strand == 0
+            ? const Color(0xFFFFE9A0)
+            : const Color(0xFF9CFFE8);
+        block(canvas, px.round(), py.round(), 1, 1, color, alpha, pixel);
+        if (i == 0) {
+          // A twinkling cross at the head of each strand.
+          block(
+            canvas,
+            px.round() - 1,
+            py.round(),
+            3,
+            1,
+            color,
+            0.6 * fade,
+            pixel,
+          );
+          block(
+            canvas,
+            px.round(),
+            py.round() - 1,
+            1,
+            3,
+            color,
+            0.6 * fade,
+            pixel,
+          );
+        }
+      }
+    }
+  }
+
+  /// Specks of magic drift up through the air, twinkling.
+  void _magic(Canvas canvas, SkyFrame frame) {
+    final width = frame.width;
+    final height = frame.height;
+    final count = (width * height / 3600).round();
+    final span = height + 4;
+    for (var i = 0; i < count; i++) {
+      final speed = 3 + hash01(i, 41) * 7;
       final y =
-          ((hash01(i, 73) * _hallHeight + frame.time * speed) % _hallHeight)
-              .round();
-      final glint = 0.5 + 0.5 * math.sin(frame.time * 2 + i * 1.3);
+          (hash01(i, 42) * span - frame.time * speed + frame.climb * 0.3) %
+              span -
+          2;
+      final x = (hash01(i, 43) * width + math.sin(frame.time * 0.7 + i) * 4)
+          .round();
+      final glint = 0.5 + 0.5 * math.sin(frame.time * 3 + i * 1.7);
       block(
         canvas,
         x,
-        y,
+        y.round(),
         1,
         1,
-        const Color(0xFFDCE4FF),
-        0.25 + 0.45 * glint,
-        pixel,
+        i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFF9CFFE8),
+        0.2 + 0.6 * glint,
+        frame.pixel,
       );
     }
   }

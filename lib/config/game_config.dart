@@ -61,12 +61,15 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
-  /// How far a staircase of the Wizard Castle swings to either side of
-  /// where it was made, how long it waits at each end and how long a swing
-  /// takes.
-  static const swingX = 0.8;
-  static const swingHold = 2.2;
-  static const swingMove = 0.9;
+  /// How far a broom of the Wizard Stadium flies to either side of where it
+  /// was made, how long it hovers at each end and how long a flight across
+  /// takes; while it hovers it bobs [flyBob] up and down, [flyBobRate]
+  /// radians a second.
+  static const flyX = 0.8;
+  static const flyHold = 2.0;
+  static const flyMove = 1.0;
+  static const flyBob = 0.08;
+  static const flyBobRate = 2.6;
 
   // The camera keeps the island the ball stands on low on the screen.
   static const cameraAnchor = 0.24;

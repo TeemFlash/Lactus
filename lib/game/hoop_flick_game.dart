@@ -12,7 +12,7 @@ import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/sky_pixels.dart';
-import 'art/castle_art.dart' show castleGround;
+import 'art/stadium_art.dart' show stadiumGround;
 import 'art/world_skies.dart';
 import 'world_art.dart';
 
@@ -71,7 +71,7 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
-  final _castleSky = CastleSky();
+  final _stadiumSky = StadiumSky();
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
@@ -308,7 +308,7 @@ class HoopFlickGame extends FlameGame {
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
-    _castleSky.dispose();
+    _stadiumSky.dispose();
     _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
@@ -374,7 +374,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.ice => _iceSky,
     WorldId.moon => _moonSky,
     WorldId.fire => _fireSky,
-    WorldId.castle => _castleSky,
+    WorldId.stadium => _stadiumSky,
   };
 
   void _paintBackdrop(Canvas canvas) {
@@ -435,7 +435,7 @@ class HoopFlickGame extends FlameGame {
           colors: switch (core.world) {
             WorldId.ice => snowGround,
             WorldId.fire => fireGround,
-            WorldId.castle => castleGround,
+            WorldId.stadium => stadiumGround,
             _ => lunarSurface,
           },
           seed: 3,
@@ -517,6 +517,7 @@ class HoopFlickGame extends FlameGame {
         image.height * pixel,
       );
       if (rect.bottom < 0 || rect.top > size.y) continue;
+      if (core.world.flies) _levitation(canvas, island, rect, sprite);
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -530,6 +531,71 @@ class HoopFlickGame extends FlameGame {
       sprite.dispose();
       return true;
     });
+  }
+
+  /// The spell that holds a broom up: a soft teal glow under its handle and
+  /// sparkles drifting down from it, brighter while the wizard casts.
+  void _levitation(
+    Canvas canvas,
+    Island island,
+    Rect rect,
+    IslandSprite sprite,
+  ) {
+    final pixel = _pixel;
+    final t = core.simulationTime;
+    final cast = StadiumSky.castAt(t);
+    final boost = cast == null ? 0.0 : math.sin(cast * math.pi);
+    final columns = (rect.width / pixel).round();
+    final under = sprite.surfaceY + 6;
+    final pulse = 0.5 + 0.5 * math.sin(t * 3 + island.seed);
+    void square(int x, int y, int w, int h, Color color) {
+      _dot.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          rect.left + x * pixel,
+          rect.top + y * pixel,
+          w * pixel,
+          h * pixel,
+        ),
+        _dot,
+      );
+    }
+
+    // The glow: a bright shimmer right under the handle, then fainter
+    // bands, narrower further down.
+    const bands = [(0.08, 1, 0.5), (0.14, 2, 0.24), (0.22, 2, 0.11)];
+    var y = under;
+    for (final (share, rows, strength) in bands) {
+      final inset = (columns * share).round();
+      final alpha = strength * (0.7 + 0.3 * pulse) + boost * strength * 0.8;
+      square(
+        inset,
+        y,
+        columns - inset * 2,
+        rows,
+        const Color(0xFF7CFFE0).withValues(alpha: alpha.clamp(0.0, 1.0)),
+      );
+      y += rows;
+    }
+    // Sparkles drift down from the broom and fade; some twinkle as crosses.
+    final count = 8 + (boost * 6).round();
+    for (var i = 0; i < count; i++) {
+      final speed = 7 + hash01(island.seed, i, 51) * 6;
+      final fall = (t * speed + hash01(island.seed, i, 52) * 18) % 18;
+      final x =
+          (columns * (0.1 + 0.8 * hash01(island.seed, i, 53))).round() +
+          (math.sin(t * 2 + i) * 1.5).round();
+      final alpha = (1 - fall / 18).clamp(0.0, 1.0);
+      final color = i.isEven
+          ? const Color(0xFFFFE9A0)
+          : const Color(0xFF9CFFE8);
+      final sy = under + fall.round();
+      if (i % 3 == 0 && fall < 9) {
+        square(x - 1, sy, 3, 1, color.withValues(alpha: alpha * 0.45));
+        square(x, sy - 1, 1, 3, color.withValues(alpha: alpha * 0.45));
+      }
+      square(x, sy, 1, 1, color.withValues(alpha: alpha));
+    }
   }
 
   /// An island that crumbled: its pixels fall apart in small blocks that
@@ -651,7 +717,7 @@ class HoopFlickGame extends FlameGame {
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
       WorldId.fire => const [Color(0xFFFFA02E), Color(0xFF6A5A58)],
-      WorldId.castle => const [Color(0xFFEDE5D2), Color(0xFF918879)],
+      WorldId.stadium => const [Color(0xFFFFE9A0), Color(0xFF9CFFE8)],
     };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {

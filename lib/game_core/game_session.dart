@@ -857,16 +857,18 @@ class GameSession {
 
   /// Puts moving islands where they are at [time]. On the Moon each one
   /// sways on its own slow loop about where it was made; in the Wizard
-  /// Castle each staircase waits, swings across to the other side, waits
-  /// and swings back. The last island of a road stays put under its portal.
+  /// Stadium each broom hovers, bobbing, flies across to the other side,
+  /// hovers and flies back. The last island of a road stays put under its
+  /// portal.
   void _poseIslands(double time) {
     for (final island in islands) {
       if (island.end) continue;
       final t = time - island.motionStart;
       final h = hash(island.seed);
       final side = (h >> 16).isEven ? 1 : -1;
-      if (_world.swings) {
-        island.x = island.baseX + side * GameConfig.swingX * swingAt(t, h);
+      if (_world.flies) {
+        island.x = island.baseX + side * GameConfig.flyX * flyAt(t, h);
+        island.top = island.baseTop + bobAt(t, h);
         continue;
       }
       final wx = 0.5 + (h & 255) / 255 * 0.3;
@@ -876,12 +878,17 @@ class GameSession {
     }
   }
 
-  /// Where a swinging staircase is [t] seconds after it was made, from -1
-  /// to 1: it holds still at each end, then glides smoothly to the other.
-  /// [h] staggers the staircases so they do not all swing together.
-  static double swingAt(double t, int h) {
-    const hold = GameConfig.swingHold;
-    const move = GameConfig.swingMove;
+  /// How far a hovering broom has bobbed [t] seconds after it was made.
+  static double bobAt(double t, int h) =>
+      GameConfig.flyBob *
+      math.sin(GameConfig.flyBobRate * t + (h >> 12 & 255) / 255 * 6.28);
+
+  /// Where a flying broom is [t] seconds after it was made, from -1 to 1:
+  /// it hovers at each end, then flies smoothly across to the other. [h]
+  /// staggers the brooms so they do not all fly together.
+  static double flyAt(double t, int h) {
+    const hold = GameConfig.flyHold;
+    const move = GameConfig.flyMove;
     const period = 2 * (hold + move);
     // Each one starts somewhere in its first wait.
     final u = (t + (h >> 4 & 255) / 255 * hold * 0.8) % period;
@@ -1036,7 +1043,7 @@ class GameSession {
     // Floating islands keep room to float in.
     final drift = _world.drifts
         ? GameConfig.driftX
-        : (_world.swings ? GameConfig.swingX : 0.0);
+        : (_world.flies ? GameConfig.flyX : 0.0);
     final minX = halfWidth + GameConfig.islandEdgeMargin + drift;
     final maxX = GameConfig.worldWidth - minX;
     // Wherever the ball stops on this island, it must be able to rise past

@@ -167,25 +167,26 @@ class WorldMenuTheme {
     scenery: WorldId.fire,
   );
 
-  /// The Wizard Castle: night stone, candle gold and a cool arcane teal.
-  static const castle = WorldMenuTheme(
-    background: Color(0xFF15111C),
-    card: Color(0xFF2A2234),
+  /// The Wizard Stadium: dusk violet, gold like the goal rings and the
+  /// teal of the judges' banner.
+  static const stadium = WorldMenuTheme(
+    background: Color(0xFF1A1438),
+    card: Color(0xFF2A2150),
     cardBorder: Color(0xFFE8B84A),
-    ink: Color(0xFFF4ECDC),
-    muted: Color(0xFFB0A4B8),
+    ink: Color(0xFFF6EEFF),
+    muted: Color(0xFFB8AACC),
     title: Color(0xFFFFE6A0),
-    primary: Color(0xFF6A4AB0),
-    secondary: Color(0xFF2E8C80),
+    primary: Color(0xFF23897C),
+    secondary: Color(0xFF6A4AB0),
     accent: Color(0xFFE8B84A),
-    choice: Color(0xFF241D2C),
-    choiceSelected: Color(0xFF3A2F48),
-    choiceBorder: Color(0xFF54476A),
+    choice: Color(0xFF231B44),
+    choiceSelected: Color(0xFF332863),
+    choiceBorder: Color(0xFF54478A),
     switchThumb: Color(0xFFFFE6A0),
-    switchTrack: Color(0xFF6A4AB0),
-    switchOff: Color(0xFF4A4054),
+    switchTrack: Color(0xFF23897C),
+    switchOff: Color(0xFF4A4068),
     titleFont: 'PressStart2P',
-    scenery: WorldId.castle,
+    scenery: WorldId.stadium,
   );
 
   static WorldMenuTheme of(WorldId world) => switch (world) {
@@ -193,14 +194,15 @@ class WorldMenuTheme {
     WorldId.ice => ice,
     WorldId.moon => moon,
     WorldId.fire => fire,
-    WorldId.castle => castle,
+    WorldId.stadium => stadium,
   };
 }
 
 /// A few pixels of the world behind a menu page: grass and fireflies at
 /// home, snowflakes and a frozen ridge on the ice, stars and a meteorite on
-/// the Moon, sparks over lava in the Ember Lands. It is still, so it never
-/// pulls the eye from the buttons.
+/// the Moon, sparks over lava in the Ember Lands, sparkles and a goal ring
+/// in the Wizard Stadium. It is still, so it never pulls the eye from the
+/// buttons.
 class MenuScenery extends CustomPainter {
   const MenuScenery(this.world);
 
@@ -231,7 +233,7 @@ class MenuScenery extends CustomPainter {
       WorldId.ice => (60, const [Color(0x66FFFFFF), Color(0x448FDDF5)]),
       WorldId.moon => (90, const [Color(0x88FFFFFF), Color(0x55C59BFF)]),
       WorldId.fire => (44, const [Color(0x88FFB347), Color(0x66FF6A1A)]),
-      WorldId.castle => (34, const [Color(0x99FFD27A), Color(0x55DCE4FF)]),
+      WorldId.stadium => (40, const [Color(0x99FFE9A0), Color(0x669CFFE8)]),
     };
     for (var i = 0; i < specks; i++) {
       final x = random.nextDouble() * size.width;
@@ -251,6 +253,7 @@ class MenuScenery extends CustomPainter {
     }
 
     if (world == WorldId.moon) _meteorite(canvas, size, dot);
+    if (world == WorldId.stadium) _ring(size, dot);
     _ground(canvas, size, random, dot);
   }
 
@@ -276,6 +279,28 @@ class MenuScenery extends CustomPainter {
           hot ? const Color(0xFFE0531E) : const Color(0xFF857E7B),
         );
       }
+    }
+  }
+
+  /// A gold goal ring on a white pole, standing on the pitch in the corner.
+  void _ring(Size size, void Function(double, double, Color, [double]) dot) {
+    final cx = size.width - 9 * _pixel;
+    final cy = size.height - 30 * _pixel;
+    for (var y = -6; y <= 6; y++) {
+      for (var x = -6; x <= 6; x++) {
+        final d = math.sqrt(x * x + y * y);
+        if (d > 5.6 || d < 3.6) continue;
+        final lit = x + y < -2;
+        dot(
+          cx + x * _pixel,
+          cy + y * _pixel,
+          lit ? const Color(0xFFFFF0B0) : const Color(0xFFE8B84A),
+        );
+      }
+    }
+    for (var y = 6; y < 30; y++) {
+      dot(cx, cy + y * _pixel, const Color(0xFFF2EEE4));
+      dot(cx + _pixel, cy + y * _pixel, const Color(0xFFC8BEB0));
     }
   }
 
@@ -307,10 +332,10 @@ class MenuScenery extends CustomPainter {
         const Color(0xFF3A0E0A),
         const Color(0xFFE0531E),
       ),
-      WorldId.castle => (
-        const Color(0xFFD8CDB6),
-        const Color(0xFF443E3C),
-        const Color(0xFF6E655D),
+      WorldId.stadium => (
+        const Color(0xFF9AE28A),
+        const Color(0xFF388A44),
+        const Color(0xFF5CB866),
       ),
     };
     var height = 7;
