@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
@@ -21,7 +22,7 @@ void main() {
       expect(profile.bestScore, 0);
       expect(profile.highScores, isEmpty);
       expect(profile.selectedBall, 'classic');
-      expect(profile.selectedBackground, 'plain');
+      expect(profile.selectedBackground, 'islands');
       expect(profile.photoPath, isNull);
       expect(profile.soundEnabled, isTrue);
       expect(profile.vibrationEnabled, isTrue);
@@ -63,6 +64,32 @@ void main() {
     await restored.selectBackground('photo');
     expect(restored.photoPath, profile.photoPath);
   });
+
+  test(
+    'an old save on the light court opens on the islands sky once',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'hoopflick.profile': jsonEncode({
+          'version': 1,
+          'selectedBackground': 'plain',
+        }),
+      });
+      final old = await PlayerProfile.load();
+      expect(old.selectedBackground, 'islands');
+      // Picking the light court again is remembered after that.
+      await old.selectBackground('plain');
+      final restored = await PlayerProfile.load();
+      expect(restored.selectedBackground, 'plain');
+      // Any other old choice is kept as it was.
+      SharedPreferences.setMockInitialValues({
+        'hoopflick.profile': jsonEncode({
+          'version': 1,
+          'selectedBackground': 'night',
+        }),
+      });
+      expect((await PlayerProfile.load()).selectedBackground, 'night');
+    },
+  );
 
   test(
     'local leaderboard keeps the top ten positive rounds including ties',
@@ -120,7 +147,7 @@ void main() {
       expect(profile.bestScore, 10);
       expect(profile.highScores, [10, 7, 2]);
       expect(profile.selectedBall, 'classic');
-      expect(profile.selectedBackground, 'plain');
+      expect(profile.selectedBackground, 'islands');
       expect(profile.photoPath, isNull);
       expect(profile.soundEnabled, isTrue);
       expect(profile.vibrationEnabled, isFalse);
@@ -229,18 +256,33 @@ void main() {
     },
   );
 
-  test('catalog ids are unique and the classic ball preserves its texture', () {
-    expect(ballStyles.length, 9);
+  test('catalog ids are unique and every ball has its pixel sprites', () {
+    expect(ballStyles.length, 10);
     expect(
       ballStyles.map((style) => style.id).toSet().length,
       ballStyles.length,
     );
     expect(ballStyles.first.id, 'classic');
-    expect(ballStyles.first.asset, 'assets/images/basketball.png');
+    expect(ballStyles.first.sheet, 'assets/images/pixel_balls/classic.png');
+    for (final style in ballStyles) {
+      expect(File(style.sheet).existsSync(), isTrue, reason: style.sheet);
+      expect(File(style.asset).existsSync(), isTrue, reason: style.asset);
+      expect(File(style.wings).existsSync(), style.winged, reason: style.id);
+    }
+    // The new winged ball is the only one with wings.
+    expect(ballStyles.where((style) => style.winged).map((style) => style.id), [
+      'golden',
+    ]);
     expect(
       backgroundStyles.map((style) => style.id).toSet().length,
       backgroundStyles.length,
     );
-    expect(backgroundStyles.first.color, 0xFFE8E8E8);
+    // The painted islands sky comes first; the light court is still there.
+    expect(backgroundStyles.first.id, 'islands');
+    expect(backgroundStyles.first.asset, 'assets/worlds/home.jpg');
+    expect(
+      backgroundStyles.singleWhere((style) => style.id == 'plain').color,
+      0xFFE8E8E8,
+    );
   });
 }

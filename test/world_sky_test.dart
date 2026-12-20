@@ -1,0 +1,188 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/game/art/noise.dart';
+import 'package:hoop_flick/game/art/sky_pixels.dart';
+import 'package:hoop_flick/game/art/world_skies.dart';
+
+void main() {
+  test('a banded sky runs from the first stop to the last', () {
+    const stops = [0xFF000010, 0xFF000020, 0xFF000030, 0xFF000040];
+    final sky = bandedSky(40, 120, stops, seam: 12);
+    for (var x = 0; x < sky.width; x++) {
+      expect(sky.at(x, 0), stops.first);
+      expect(sky.at(x, sky.height - 1), stops.last);
+    }
+    final used = sky.pixels.toSet();
+    expect(used, stops.toSet(), reason: 'every band shows, nothing else');
+    // Rows only ever get lighter going down: a band never comes back.
+    var last = 0;
+    for (var y = 0; y < sky.height; y++) {
+      final row = [
+        for (var x = 0; x < sky.width; x++) stops.indexOf(sky.at(x, y)),
+      ];
+      final low = row.reduce((a, b) => a < b ? a : b);
+      expect(low, greaterThanOrEqualTo(last - 1), reason: 'row $y');
+      last = low;
+    }
+  });
+
+  test(
+    'a mountain range stands on the bottom edge with lit and shaded faces',
+    () {
+      const colors = RangeColors(
+        rockLit: 0xFF000001,
+        rockShade: 0xFF000002,
+        snowLit: 0xFF000003,
+        snowShade: 0xFF000004,
+      );
+      final range = mountainRange(
+        width: 200,
+        height: 60,
+        seed: 3,
+        colors: colors,
+        low: 30,
+        high: 58,
+      );
+      for (var x = 0; x < range.width; x++) {
+        expect(range.at(x, range.height - 1), isNot(0), reason: 'column $x');
+      }
+      final used = range.pixels.toSet()..remove(0);
+      expect(used, {
+        colors.rockLit,
+        colors.rockShade,
+        colors.snowLit,
+        colors.snowShade,
+      });
+      // Sky shows above the peaks.
+      expect(
+        [for (var x = 0; x < range.width; x++) range.at(x, 0)]
+            .where((c) => c == 0),
+        isNotEmpty,
+      );
+    },
+  );
+
+  test('the Moon curves away towards both edges', () {
+    final horizon = lunarHorizon(width: 270, height: 90, seed: 5);
+    int top(int x) {
+      for (var y = 0; y < horizon.height; y++) {
+        if (horizon.at(x, y) != 0) return y;
+      }
+      return horizon.height;
+    }
+
+    expect(top(135), lessThan(top(2)));
+    expect(top(135), lessThan(top(267)));
+    expect(horizon.at(135, top(135)), lunarSurface.first, reason: 'lit rim');
+  });
+
+  test('ground starts on its surface line with a lit rim', () {
+    final tops = [for (var x = 0; x < 60; x++) 10 + x ~/ 6];
+    for (final craters in [false, true]) {
+      final ground = groundFill(
+        height: 40,
+        tops: tops,
+        colors: craters ? lunarSurface : snowGround,
+        seed: 2,
+        craters: craters,
+      );
+      for (var x = 0; x < tops.length; x++) {
+        expect(ground.at(x, tops[x] - 1), 0, reason: 'air above column $x');
+        expect(ground.at(x, tops[x]), isNot(0), reason: 'surface at $x');
+        expect(ground.at(x, ground.height - 1), isNot(0), reason: 'solid');
+      }
+    }
+  });
+
+  test(
+    'a volcano stands over far peaks and lava runs down from its crater',
+    () {
+      var craterX = -1;
+      var craterY = -1;
+      final volcano = volcanoRange(
+        width: 270,
+        height: 144,
+        seed: 17,
+        crater: (x, y) {
+          craterX = x;
+          craterY = y;
+        },
+      );
+      for (var x = 0; x < volcano.width; x++) {
+        expect(
+          volcano.at(x, volcano.height - 1),
+          isNot(0),
+          reason: 'column $x',
+        );
+      }
+      // The crater is the top of the cone, with sky above it.
+      expect(craterY, lessThan(volcano.height * 0.2));
+      expect(volcano.at(craterX, craterY - 1), 0);
+      for (var x = 0; x < volcano.width; x++) {
+        if ((x - craterX).abs() < 20) continue;
+        expect(volcano.at(x, craterY), 0, reason: 'nothing as high at $x');
+      }
+      // Glowing lava shows at the rim and well down the flanks.
+      const glowing = {0xFFFFE27A, 0xFFFFA02E, 0xFFE0521C};
+      var rim = 0;
+      var flanks = 0;
+      for (var y = 0; y < volcano.height; y++) {
+        for (var x = 0; x < volcano.width; x++) {
+          if (!glowing.contains(volcano.at(x, y))) continue;
+          if (y <= craterY + 3) rim++;
+          if (y > craterY + volcano.height * 0.4) flanks++;
+        }
+      }
+      expect(rim, greaterThan(8));
+      expect(flanks, greaterThan(20));
+    },
+  );
+
+  test('ash clouds only darken the sky they hang in', () {
+    const stops = [0xFF000010, 0xFF000020, 0xFF000030];
+    final sky = bandedSky(120, 200, stops, seam: 12);
+    final clear = List.of(sky.pixels);
+    ashClouds(sky, count: 6, seed: 4, dark: 0xFF000001, lit: 0xFF000002);
+    var changed = 0;
+    for (var i = 0; i < sky.pixels.length; i++) {
+      if (sky.pixels[i] == clear[i]) continue;
+      changed++;
+      expect(sky.pixels[i], anyOf(0xFF000001, 0xFF000002));
+    }
+    expect(changed, greaterThan(200));
+    // The bottom of the sky stays clear above the volcano.
+    for (var x = 0; x < sky.width; x++) {
+      expect(sky.at(x, sky.height - 1), stops.last);
+    }
+  });
+
+  test('smooth noise wraps across so a scrolling texture has no seam', () {
+    for (var y = 0.0; y < 6; y += 0.37) {
+      expect(
+        smoothNoise(0, y, period: 9, seed: 3),
+        smoothNoise(9, y, period: 9, seed: 3),
+      );
+      final value = smoothNoise(4.2, y, period: 9, seed: 3);
+      expect(value, inInclusiveRange(0, 1));
+    }
+    // Neighbouring samples are close: it is smooth, not static.
+    for (var x = 0.0; x < 9; x += 0.05) {
+      final step =
+          smoothNoise(x + 0.05, 1.3, period: 9) -
+          smoothNoise(x, 1.3, period: 9);
+      expect(step.abs(), lessThan(0.2));
+    }
+  });
+
+  test('the Earth turns once in a while and keeps turning', () {
+    expect(MoonSky.earthFrame(0), 0);
+    final step = MoonSky.earthTurn / MoonSky.earthFrames;
+    expect(MoonSky.earthFrame(step * 1.5), 1);
+    expect(
+      MoonSky.earthFrame(MoonSky.earthTurn - step / 2),
+      MoonSky.earthFrames - 1,
+    );
+    expect(MoonSky.earthFrame(MoonSky.earthTurn + step / 2), 0);
+    // Slowly: one full turn takes well over half a minute.
+    expect(MoonSky.earthTurn, greaterThan(30));
+  });
+}

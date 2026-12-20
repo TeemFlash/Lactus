@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../config/game_config.dart';
 
 class ShotAward {
@@ -6,30 +8,44 @@ class ShotAward {
     required this.perfect,
     required this.bounce,
     required this.streak,
+    this.multiplier = 1,
   });
 
   final int points;
   final bool perfect;
   final bool bounce;
   final int streak;
+
+  /// Points are multiplied this many times away from home.
+  final int multiplier;
 }
 
 class ShotScore {
   int total = 0;
   int perfectStreak = 0;
 
-  ShotAward award({required bool rimTouched, required int wallBounces}) {
-    final perfect = !rimTouched;
-    final bounce = rimTouched || wallBounces > 0;
+  /// Scores a first landing on an island: [perfect] when it hit the middle,
+  /// with a bonus after touching a side wall on the way, all of it times
+  /// [multiplier] in worlds away from home.
+  ShotAward land({
+    required bool perfect,
+    required int wallBounces,
+    int multiplier = 1,
+  }) {
+    final bounce = wallBounces > 0;
     perfectStreak = perfect ? perfectStreak + 1 : 0;
-    final base = perfect ? GameConfig.perfectBase + perfectStreak - 1 : 1;
-    final points = base + (bounce ? GameConfig.bounceBonus : 0);
+    final base = perfect
+        ? GameConfig.perfectBase +
+              math.min<int>(perfectStreak - 1, GameConfig.perfectBonusMax)
+        : 1;
+    final points = (base + (bounce ? GameConfig.bounceBonus : 0)) * multiplier;
     total += points;
     return ShotAward(
       points: points,
       perfect: perfect,
       bounce: bounce,
       streak: perfectStreak,
+      multiplier: multiplier,
     );
   }
 

@@ -1,10 +1,20 @@
 # Original Ball Designs
 
-Eight images were created for HoopFlick using the built-in imagegen tool in generation mode, not edit mode. The RGBA masters were copied without changes. Each has its own material and design, rather than a color filter; no Pinterest or NBA images were downloaded or included. The classic basketball remains the ninth option.
+Eight images were created for HoopFlick using the built-in imagegen tool in generation mode, not edit mode. The RGBA masters were copied without changes. Each has its own material and design, rather than a color filter; no Pinterest or NBA images were downloaded or included. The classic basketball remains the ninth option, and Winged, drawn entirely in code, is the tenth.
 
 Visual references for types of collectible basketballs: [Wilson collabs](https://www.wilson.com/en-us/basketball/basketballs/collabs-limited-edition), [Maker Series Tempera](https://www.wilson.com/en-us/products/maker-series-basketball-tempera-wz20262), [Airless prototype](https://www.wilson.com/en-us/explore/basketball/airless-prototype). Original images from these sources were not supplied to the generator; the results contain no logos. No CC0 claim is made.
 
-Flame decodes all variants in advance at up to 256 px (about 2.25 MiB of RGBA data for 9 balls); the UI uses `cacheWidth=128`. Full-resolution master PNGs remain in assets.
+The masters below are no longer bundled in the app. They are the sources of the pixel balls the game draws.
+
+## Pixel versions
+
+The game draws every ball as 32-bit pixel art on the island grid. `tool/pixel_balls.py` reads each master (and `assets/images/basketball.png` for Classic), divides out its baked light, finds its seams and redraws it on a 22-pixel disc. Shading uses four bands with cool shadows and warm lights, a rim light and a white highlight. Each ball gets one palette of 14 to 18 colours and a one-pixel outline. Chrome and the golden Winged ball mirror a small sky-and-ground scene, so they read as metal.
+
+Each sheet holds 16 spin frames in three squash rows: 22×22, 24×19 and 26×16 pixels for the hardest landing. The light stays at the top left while only the surface turns. All ten sheets, with their menu icons and the wings, take about 200 KB. Rebuild them with `python3 tool/pixel_balls.py [skin ...]`.
+
+## Winged
+
+The tenth ball has no master: the script draws a polished gold ball with dark seams and two feathered wings, in four flap frames in `golden_wings.png`. The wings beat 14 times a second in flight and slowly at rest. It is an original design and does not copy any film, book or game prop.
 
 ## graffiti
 

@@ -1,28 +1,29 @@
 <div align="center">
   <img src="assets/branding/lactus-logo.png" width="130" alt="Lactus logo: the letter L and a basketball">
   <h1>Lactus</h1>
-  <p><strong>Stretch the net. Find your arc. Keep the streak.</strong></p>
-  <p>A one-finger basketball arcade for Android and iOS.</p>
+  <p><strong>Pull back. Find your arc. Land on the next island.</strong></p>
+  <p>A one-finger island-hopping arcade for Android and iOS.</p>
   <p>
-    <img src="https://img.shields.io/badge/Flutter-3.50.1-12AFEC?style=flat-square" alt="Flutter 3.50.1">
+    <img src="https://img.shields.io/badge/Flutter-3.50.3-12AFEC?style=flat-square" alt="Flutter 3.50.3">
     <img src="https://img.shields.io/badge/Flame-1.38.2-FF8C00?style=flat-square" alt="Flame 1.38.2">
     <img src="https://img.shields.io/badge/Offline-Ready-606060?style=flat-square" alt="Works offline">
     <img src="https://img.shields.io/badge/Language-RU%20%2F%20EN-606060?style=flat-square" alt="Russian and English">
   </p>
   <p>
     <a href="#how-to-play">How to play</a> ·
+    <a href="#portals-and-worlds">Worlds</a> ·
     <a href="#star-challenges">Challenges</a> ·
     <a href="#your-ball-your-court">Customization</a> ·
     <a href="#run-it">Run it</a>
   </p>
 </div>
 
-The ball rests in the net. Pull back, use the dotted arc to judge your shot, and release. Reach the next hoop with a direct shot or a bounce off the wall. Clean baskets keep your streak alive and earn more points with every shot.
+The ball rests on a pixel hill under a sky full of floating islands. Pull back, use the dotted arc to judge your jump, and release. Land on the next island to score, straight or off a side wall; land in its middle to keep your PERFECT streak going. Every round grows a new sky of islands, each one generated in the style of the Pixel Lands art.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/home.png" width="230" alt="Lactus main menu with its logo, ball, and customization buttons"><br><b>01 / Step onto the court</b></td>
-    <td align="center"><img src="docs/screenshots/gameplay.png" width="230" alt="Lactus after a successful shot: a score of 2 and the next hoop"><br><b>02 / Keep the streak</b></td>
+    <td align="center"><img src="docs/screenshots/home.png" width="230" alt="Lactus main menu over the pixel hill and floating islands"><br><b>01 / Step onto the hill</b></td>
+    <td align="center"><img src="docs/screenshots/gameplay.png" width="230" alt="Lactus mid-climb: a score of 9 after a third PERFECT landing in a row"><br><b>02 / Keep the streak</b></td>
     <td align="center"><img src="docs/screenshots/challenges.png" width="230" alt="Kobe Bryant and Stephen Curry challenge cards with portraits"><br><b>03 / Accept the challenge</b></td>
   </tr>
 </table>
@@ -31,55 +32,83 @@ The ball rests in the net. Pull back, use the dotted arc to judge your shot, and
 
 | Step | Action | What happens |
 | --- | --- | --- |
-| Start | Tap an empty area of the main menu | Classic begins, with no separate Play button |
-| Aim | Touch anywhere on the court and pull back | The net stretches; the dotted arc previews the flight and bounces |
-| Shoot | Release your finger | The ball launches in the opposite direction; drag distance sets the power |
-| Score | Enter the orange hoop from above | The net catches the ball, the camera moves up, and the next target appears |
-| Miss | The ball falls below the court | The round ends; a new drag starts another attempt |
+| Start | Tap anywhere outside the buttons on the main menu | Classic begins on the hill; a pulsing TAP TO PLAY replaces a Play button |
+| Aim | Touch anywhere and pull back | The dotted arc previews the jump, wall bounces included |
+| Jump | Release your finger | The ball flies the opposite way; drag distance sets the power |
+| Score | Come down on a higher island | The camera rises to it and new islands appear above |
+| Miss | The ball falls below the screen | A card shows the score and your best; a new drag starts another attempt |
 
-The court contains the hoop holding your ball, an orange target, and a gray preview of the next hoop. The hoop that catches the ball stays in place: its net launches your next shot. Returning to the launch hoop holds the ball without awarding points.
+Islands are solid from above only: the ball flies up through them and lands when it comes down. The first island always floats over open ground right of the start. Higher up, islands get narrower and further apart. Landing back on the same island, or on the hill, earns nothing and breaks the streak.
 
-### What a clean shot is worth
+### What a landing is worth
 
 ```text
-PERFECT    +2  →  +3  →  +4  →  +5  →  …
-BOUNCE     +1 added to the shot's score
+PERFECT    +2  →  +3  →  +4  →  +5 (max)
+BOUNCE     +1 added to the landing's score
 ```
 
-| Basket | Points |
+| Landing | Points |
 | --- | --- |
-| Rim contact | 1 base point + 1 BOUNCE; the PERFECT streak resets |
-| No rim contact | 2 for the first, 3 for the next in a row, then 4, 5… |
-| After a wall or rim bounce | A +1 bonus per shot, regardless of the number of bounces |
-| Return to the launch hoop | 0; the ball settles for another shot |
+| Middle third of a new island | PERFECT: 2 for the first, 3 for the next in a row, then 4 and 5 |
+| Anywhere else on a new island | 1; the PERFECT streak resets |
+| After touching a side wall in flight | A +1 BOUNCE bonus, however many bounces |
+| The same island or the hill | 0; the streak resets |
 
-A clean shot off the wall earns both PERFECT and BOUNCE. The first such shot, for example, scores 3 points. Your best score and ten best completed rounds are saved on the device.
+Jumping over an island scores only the island you land on; the ones you skipped no longer count. A PERFECT landing off the wall earns both, so the first one scores 3. Your best score and ten best completed rounds are saved on the device.
+
+## Portals and worlds
+
+In a classic round, portals open at random scores: each round draws new thresholds. A portal hangs in the air beside the next island, away from the path of a plain jump, so getting in takes a deliberate throw; it closes at the next landing. Its colour and the mark above it say where it leads. Fly in and the screen closes over the ball in the style of that world; when it opens again, the ball stands on the island it jumped from, in the new world. The score carries on. Challenges never open portals.
+
+| World | Portal | What changes |
+| --- | --- | --- |
+| Pixel Lands (home) | Green with a gold rim, a house above | The world every round starts in. Pixel blocks cover the screen on the way back |
+| Ice Peak | Ice blue, a snowflake above | Points ×2. The ice is slippery: a ball keeps part of its sideways speed, slides on and can slide off the edge. You can aim while it slides. A night sky with the northern lights, snowy ranges and falling snow; frost creeps over the screen on the way in |
+| The Moon | Violet with stars, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Grey cratered islands with floating pebbles, the Milky Way, and the Earth turning slowly in the sky (one turn in 48 seconds); a star iris closes on the portal on the way in |
+| Ember Lands | Orange and red, a flame above | Points ×3. Lava rises from below. It starts just under the screen, creeps up a little faster every second you stay, and never drops far behind as you climb; it waits while the ball rides a portal. If it reaches the ball, the round is over. Dark stone islands with glowing veins, dripping lava and small fires, a volcano with lava running down its flanks and a plume of smoke, ash clouds and rising embers; flames lick up over the screen on the way in |
+
+From home a portal leads to Ice Peak, the Moon or the Ember Lands. Away from home, only the portal with the house leads back, and it turns up more often the longer you search: 30% for the first portal in a world, 15% more for each one after, up to 75%. A new round always starts at home.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/portal.png" width="230" alt="An ice-blue portal with a snowflake beside the next island and the hint to fly in to reach Ice Peak"><br><b>Find the portal</b></td>
+    <td align="center"><img src="docs/screenshots/ice.png" width="230" alt="Ice Peak: snowy islands with icicles under the northern lights, the Ice Peak ×2 badge and a dotted aim"><br><b>Ice Peak</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/moon.png" width="230" alt="The Moon: grey cratered islands, the Earth in the sky and the curve of the Moon below, The Moon ×2 badge"><br><b>The Moon</b></td>
+    <td align="center"><img src="docs/screenshots/fire.png" width="230" alt="Ember Lands: dark stone islands over a volcano, lava rising at the bottom with the warning to jump higher, the Ember Lands ×3 badge and a dotted aim"><br><b>Ember Lands</b></td>
+  </tr>
+</table>
+
+Portals are 32-bit pixel sprites: a three-armed swirl with a bright rim, a glint running round it and sparks. They open in six frames and then loop at 12 frames per second.
+
+The game starts in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. Ice Peak, the Moon and the Ember Lands reuse the shapes and draw them as snow over glacier ice with icicles, as dust over cratered rock, or as ash over dark stone with glowing cracks. Their skies are drawn in code too, on the same pixel grid.
 
 ## Star challenges
 
-Six challenges inspired by different styles of basketball. Each player has a goal; Kobe's and Dirk's challenges also have a timer. Pausing or opening a menu does not use up game time.
+Six challenges named after basketball stars. Each player has a goal; Kobe's and Dirk's challenges also have a timer. Pausing or opening a menu does not use up game time.
 
 | Player | Challenge | Goal |
 | --- | --- | --- |
 | Kobe Bryant | Race for Points | Score 24 points in 90 seconds |
-| Stephen Curry | Sharp Shooter | Make 5 PERFECT baskets in one round |
-| Michael Jordan | Three in a Row | Make 3 PERFECT baskets in a row |
-| LeBron James | All-Rounder | Make 3 PERFECT and 2 BOUNCE baskets in one round |
-| Shaquille O'Neal | Rim Pressure | Score 18 points and make 3 BOUNCE baskets in one round |
-| Dirk Nowitzki | Precision Under Pressure | Make 4 PERFECT baskets in 60 seconds |
+| Stephen Curry | Sharp Shooter | Make 5 PERFECT landings in one round |
+| Michael Jordan | Three in a Row | Make 3 PERFECT landings in a row |
+| LeBron James | All-Rounder | Make 3 PERFECT landings and 2 wall bounces in one round |
+| Shaquille O'Neal | Jump Power | Score 18 points and bounce off a wall 3 times in one round |
+| Dirk Nowitzki | Precision Under Pressure | Make 4 PERFECT landings in 60 seconds |
 
 <p align="center">
   <img src="docs/screenshots/challenges-more.png" width="280" alt="Shaquille O'Neal and Dirk Nowitzki challenges with portraits fading into the card backgrounds">
-  <img src="docs/screenshots/challenge-play.png" width="280" alt="Dirk's challenge in play: 1 of 4 PERFECT baskets and 55 seconds remaining">
+  <img src="docs/screenshots/challenge-play.png" width="280" alt="Dirk's challenge in play: 1 of 4 PERFECT landings and 56 seconds remaining">
 </p>
 
 These goals were designed for Lactus. They are not real records or challenges issued by the athletes. The project is not affiliated with the NBA or the players. [Photo sources and attribution](assets/players/LICENSES.txt).
 
 ## Your ball, your court
 
-Nine distinct ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, and Retro. The patterns and materials change; the physics stays the same.
+Ten ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, Retro, and Winged, a golden ball with feathered wings that flap in flight. Every ball is 32-bit pixel art on the same grid as the islands: 16 frames of spin, a squash on landing, and light that stays at the top left while the ball turns. The patterns and materials change; the physics stays the same.
 
-Choose a light background, an indoor court, or its evening variant. You can also pick a photo from your gallery: it stays on your device.
+Choose the painted islands sky, a light background, an indoor court, or its evening variant. Over the other backgrounds the hill and islands stay; only the sky changes. You can also pick a photo from your gallery: it stays on your device.
 
 <table>
   <tr>
@@ -88,7 +117,23 @@ Choose a light background, an indoor court, or its evening variant. You can also
   </tr>
 </table>
 
-Switch between Russian and English instantly, including from the pause menu, without losing the current shot or score. Sound and vibration have separate controls. A clean swish and a basket with rim contact use different sounds.
+Switch between Russian and English instantly, including from the pause menu, without losing the current jump or score. Sound and vibration have separate controls. A PERFECT landing, a landing on a new island, a plain touchdown and a portal each have their own 8-bit sound and vibration.
+
+## Interface
+
+The menus follow four classic rules of interface design.
+
+| Rule | What it means here |
+| --- | --- |
+| Hick's law: fewer choices decide faster | Home shows one prompt and three tiles. Pause leads with Resume, then Restart and Menu, then two small links |
+| Fitts's law: big, close targets are quicker | The tiles sit low, in thumb reach; Resume is the biggest button; every control is at least 48 dp |
+| Jakob's law: people expect what other games do | Tap to play, pause in the corner, a game over card with score and best, a standard back arrow |
+| Law of proximity: related things sit together | Best score sits by the trophy, score and best share the pause header, sound and vibration share one card |
+
+<p align="center">
+  <img src="docs/screenshots/pause.png" width="280" alt="Pause menu: score 9 and best 14 at the top, a large Resume button, Restart and Menu, then My ball and High scores links">
+  <img src="docs/screenshots/game-over.png" width="280" alt="Game over card with a score of 9 and a best of 14 over the island sky">
+</p>
 
 ## No connection needed
 
@@ -98,13 +143,13 @@ The game works offline. There is no registration, advertising, in-app purchasing
 
 | Layer | Responsibility |
 | --- | --- |
-| Dart / `game_core` | Physics, states, collisions, hoop generation, and scoring without Flutter or Flame dependencies |
-| Flame / `game` | Rendering, net animation, effects, sound, and the game loop integration |
+| Dart / `game_core` | Physics, states, landings, island layout, portals, worlds, ice slides, rising lava, and scoring without Flutter or Flame dependencies |
+| Flame / `game` | Rendering, generated pixel islands and world skies, pixel ball, portal and Earth sprites, transitions, effects, sound, and the game loop integration |
 | Flutter / `ui` | Menus, touch input, HUD, pause, settings, and customization |
 | `data` | Player profile, ball catalog, languages, and challenge rules |
 | `config` | Numeric parameters for physics and visuals |
 
-Physics runs at a fixed step of **1/120 second**. The shot preview uses the same collision calculations as the actual flight. This is the simulation step, not a promise of 120 FPS on every device.
+Physics runs at a fixed step of **1/120 second**. The jump preview uses the same calculations as the actual flight and stops where the ball would land. This is the simulation step, not a promise of 120 FPS on every device. Islands are generated from a seed per round, so a fixed seed replays the same sky in tests.
 
 ```text
 Lactus/
@@ -115,18 +160,19 @@ Lactus/
 │   ├── ui/                   Flutter screens and input
 │   ├── data/                 Profile and catalogs
 │   └── config/               Game parameters
-├── assets/                   Logo, balls, court, portraits, and audio
+├── assets/                   Logo, balls, court, world pictures, portraits, and sounds
 ├── android/                  Android project
 ├── ios/                      iOS project
 ├── test/                     Unit and widget tests
-├── integration_test/         Basket and frame timing checks
-├── scripts/                  Analysis and test commands
+├── integration_test/         Island hop and frame timing checks
+├── scripts/                  Analysis, test, and core benchmark commands
+├── tool/                     Sound synthesizer and pixel sprite generators
 └── docs/                     Screenshots and asset provenance
 ```
 
 ## Run it
 
-Requires **Flutter 3.50.1+** and **Dart 3.14+**. Verified configuration: Flutter 3.50.1, Dart 3.14.0, Flame 1.38.2. Dependency versions are pinned in `pubspec.lock`.
+Requires **Flutter 3.50.1+** and **Dart 3.14+**. Verified configuration: Flutter 3.50.3, Dart 3.14.3, Flame 1.38.2. Dependency versions are pinned in `pubspec.lock`.
 
 ```bash
 git clone https://github.com/TeemFlash/Lactus.git
@@ -145,7 +191,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **132 tests passed**. Coverage includes physics and bounces, entry into a hoop from above, scoring, launch gestures, persistence, challenge rules, and language changes without resetting the round.
+Both checks were run before publication: no analyzer issues and **159 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides to Ice Peak, the Moon, the Ember Lands and back home, where each portal may lead, ice slides that stop or run off the edge, aiming during a slide, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies, the volcano and the turning Earth, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens.
 
 ### Build for Android
 
@@ -169,13 +215,13 @@ The diagnostic overlay is off in normal builds.
 
 | Platform | Verified |
 | --- | --- |
-| Android | Release APK, interface, and shots on an API 34 emulator; the build was installed on a Galaxy S23 |
+| Android | The basket version: release APK, interface, and shots on an API 34 emulator, installed on a Galaxy S23. The island version so far runs in widget tests and rendered screenshots only |
 | iOS | Project and icons prepared; build and launch have not been verified |
 
-Continuous hoop movement, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
+More worlds, moving islands, obstacles, rewarded missions, and an online leaderboard are not implemented yet. The game has not been published on Google Play or the App Store.
 
 ## Assets and rights
 
-The logo, balls, and court were created for the project; hoops and nets are drawn in code. Portraits retain their Wikimedia Commons licenses, and the sound recordings are CC0. [All sources and terms](LICENSES.md).
+The logo, balls, and court were created for the project. The pixel balls and the portals are drawn by `tool/pixel_balls.py` and `tool/pixel_portal.py`; the Winged ball is an original design. The Pixel Lands picture comes from the owner's Gemini art, and the floating islands are generated in code in its style. Ice Peak, the Moon and the Ember Lands are drawn in code; the Earth is drawn by `tool/pixel_earth.py` from public domain Natural Earth coastlines. Portraits retain their Wikimedia Commons licenses, and the sounds are synthesized for the game. [All sources and terms](LICENSES.md).
 
 A separate license for reusing the project's own code has not been selected. Making this repository public does not change the licenses of third-party assets.

@@ -64,10 +64,10 @@ const nbaChallenges = [
     id: 'curry',
     playerName: 'Стефен Карри',
     title: 'Точная рука',
-    description: 'Сделай 5 чистых попаданий за один раунд.',
+    description: 'Сделай 5 точных приземлений за один раунд.',
     playerNameEn: 'Stephen Curry',
     titleEn: 'Sharp Shooter',
-    descriptionEn: 'Make 5 perfect baskets in one round.',
+    descriptionEn: 'Make 5 perfect landings in one round.',
     color: 0xFF187DC1,
     jerseyNumber: '30',
     portraitAsset: 'assets/players/curry.jpg',
@@ -77,10 +77,10 @@ const nbaChallenges = [
     id: 'jordan',
     playerName: 'Майкл Джордан',
     title: 'Три подряд',
-    description: 'Сделай 3 чистых попадания подряд.',
+    description: 'Приземлись точно в центр 3 раза подряд.',
     playerNameEn: 'Michael Jordan',
     titleEn: 'Three in a Row',
-    descriptionEn: 'Make 3 perfect baskets in a row.',
+    descriptionEn: 'Make 3 perfect landings in a row.',
     color: 0xFFCF3347,
     jerseyNumber: '23',
     portraitAsset: 'assets/players/jordan.jpg',
@@ -90,10 +90,10 @@ const nbaChallenges = [
     id: 'lebron',
     playerName: 'Леброн Джеймс',
     title: 'Универсал',
-    description: '3 чистых попадания и 2 рикошета за раунд.',
+    description: '3 точных приземления и 2 отскока от стены за раунд.',
     playerNameEn: 'LeBron James',
     titleEn: 'All-Rounder',
-    descriptionEn: 'Make 3 perfect and 2 bounce baskets in one round.',
+    descriptionEn: 'Make 3 perfect landings and 2 wall bounces in one round.',
     color: 0xFFE4A51E,
     jerseyNumber: '23',
     portraitAsset: 'assets/players/lebron.jpg',
@@ -103,11 +103,12 @@ const nbaChallenges = [
   ChallengeDefinition(
     id: 'shaq',
     playerName: 'Шакил О’Нил',
-    title: 'Давление на кольцо',
-    description: 'Набери 18 очков и сделай 3 рикошета за раунд.',
+    title: 'Сила прыжка',
+    description: 'Набери 18 очков и 3 раза отскочи от стены за раунд.',
     playerNameEn: 'Shaquille O’Neal',
-    titleEn: 'Rim Pressure',
-    descriptionEn: 'Score 18 points and make 3 bounce baskets in one round.',
+    titleEn: 'Jump Power',
+    descriptionEn:
+        'Score 18 points and bounce off a wall 3 times in one round.',
     color: 0xFF8556B7,
     jerseyNumber: '34',
     portraitAsset: 'assets/players/shaq.jpg',
@@ -118,10 +119,10 @@ const nbaChallenges = [
     id: 'dirk',
     playerName: 'Дирк Новицки',
     title: 'Точность под давлением',
-    description: 'Сделай 4 чистых попадания за 60 секунд.',
+    description: 'Сделай 4 точных приземления за 60 секунд.',
     playerNameEn: 'Dirk Nowitzki',
     titleEn: 'Precision Under Pressure',
-    descriptionEn: 'Make 4 perfect baskets in 60 seconds.',
+    descriptionEn: 'Make 4 perfect landings in 60 seconds.',
     color: 0xFF246AA5,
     jerseyNumber: '41',
     portraitAsset: 'assets/players/dirk.jpg',
@@ -130,7 +131,8 @@ const nbaChallenges = [
   ),
 ];
 
-/// Counts only scored baskets; returns to the launch hoop never call observe.
+/// Counts only landings on new islands; hops that land back on the same
+/// island or on the hill never call observe, they only break the streak.
 class ChallengeProgress {
   ChallengeProgress(this.definition, {this.startTime = 0});
 
@@ -171,7 +173,7 @@ class ChallengeProgress {
   void update(double simulationTime) {
     if (completed || failed) return;
     _elapsed = math.max(_elapsed, simulationTime - startTime);
-    // A basket exactly on the deadline is valid; the next simulation step fails.
+    // A landing exactly on the deadline is valid; the next step fails.
     if (definition.timeLimit case final limit? when _elapsed > limit) {
       failed = true;
       _timedOut = true;

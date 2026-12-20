@@ -21,8 +21,10 @@ class GameFeedback {
   bool _disposed = false;
 
   static const _durations = {
-    'swish_recorded.wav': Duration(milliseconds: 550),
-    'rim_recorded.wav': Duration(milliseconds: 950),
+    'land.wav': Duration(milliseconds: 150),
+    'coin.wav': Duration(milliseconds: 260),
+    'perfect.wav': Duration(milliseconds: 380),
+    'warp.wav': Duration(milliseconds: 750),
   };
   static const _playersPerSound = 2;
 
@@ -60,18 +62,42 @@ class GameFeedback {
     }
   }
 
-  Future<void> playBasket({required bool perfect}) async {
+  /// The ball touched down: a soft thud, a coin for a new island, and a
+  /// bright arpeggio when it landed in the middle.
+  Future<void> playLanding({
+    required bool scored,
+    required bool perfect,
+  }) async {
     if (_disposed) return;
-    if (vibrationEnabled) unawaited(_vibrate(perfect));
+    if (vibrationEnabled) unawaited(_vibrate(scored: scored, perfect: perfect));
     if (!soundEnabled) return;
-    final sound = perfect ? 'swish_recorded.wav' : 'rim_recorded.wav';
+    await _play(
+      perfect ? 'perfect.wav' : (scored ? 'coin.wav' : 'land.wav'),
+      volume: scored ? 0.85 : 0.6,
+    );
+  }
+
+  /// The ball was swallowed by a portal: a rising whoosh and a long buzz.
+  Future<void> playPortal() async {
+    if (_disposed) return;
+    if (vibrationEnabled) {
+      try {
+        await HapticFeedback.vibrate();
+      } catch (error) {
+        debugPrint('HoopFlick haptic feedback: $error');
+      }
+    }
+    if (soundEnabled) await _play('warp.wav', volume: 0.8);
+  }
+
+  Future<void> _play(String sound, {required double volume}) async {
     final pool = _pools[sound];
     final playing = _playing[sound] ?? 0;
     // An unready or busy effect is skipped instead of allocating during a frame.
     if (pool == null || playing >= _playersPerSound) return;
     _playing[sound] = playing + 1;
     try {
-      final stop = await pool.start(volume: 0.85);
+      final stop = await pool.start(volume: volume);
       if (_disposed) {
         await stop();
         return;
@@ -91,12 +117,14 @@ class GameFeedback {
     }
   }
 
-  Future<void> _vibrate(bool perfect) async {
+  Future<void> _vibrate({required bool scored, required bool perfect}) async {
     try {
       if (perfect) {
         await HapticFeedback.heavyImpact();
-      } else {
+      } else if (scored) {
         await HapticFeedback.mediumImpact();
+      } else {
+        await HapticFeedback.lightImpact();
       }
     } catch (error) {
       debugPrint('HoopFlick haptic feedback: $error');

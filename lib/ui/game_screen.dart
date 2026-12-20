@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,10 +46,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _pages = <MenuPage>[];
   bool _importingPhoto = false;
   bool _roundRecorded = false;
-  int _seenBaskets = 0;
+  int _seenLandings = 0;
+  int _seenTouchdowns = 0;
+  int _seenMisses = 0;
   ChallengeProgress? _challenge;
   bool _challengeResult = false;
   GameState _observedState = GameState.idle;
+  WorldId _observedWorld = WorldId.home;
+
+  /// The record before this round, so the game over card can say when it
+  /// was beaten.
+  int _bestBefore = 0;
 
   @override
   void initState() {
@@ -67,6 +75,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _applyProfile() {
     _game.darkBackground = _profile.selectedBackground == 'night';
+    _game.skyBackdrop = _profile.selectedBackground == 'islands';
     _game.selectedBallId = _profile.selectedBall;
     _feedback.soundEnabled = _profile.soundEnabled;
     _feedback.vibrationEnabled = _profile.vibrationEnabled;
@@ -80,25 +89,45 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _gameChanged() {
     final core = _game.core;
-    if (core.baskets < _seenBaskets ||
+    if (core.touchdowns < _seenTouchdowns ||
+        core.landings < _seenLandings ||
         (_roundRecorded && core.state == GameState.aiming)) {
+      // A new round started.
       _roundRecorded = false;
-      _seenBaskets = 0;
+      _bestBefore = _profile.bestScore;
+      _seenLandings = 0;
+      _seenTouchdowns = 0;
+      _seenMisses = 0;
     }
-    if (core.baskets > _seenBaskets) {
-      _seenBaskets = core.baskets;
+    if (core.landings > _seenLandings) {
+      _seenLandings = core.landings;
       final award = core.lastAward!;
       _challenge?.observe(
         award,
         totalScore: core.score,
         simulationTime: core.simulationTime,
       );
-      unawaited(_feedback.playBasket(perfect: award.perfect));
-    } else if (core.state == GameState.caught &&
-        _observedState != GameState.caught) {
+      unawaited(_feedback.playLanding(scored: true, perfect: award.perfect));
+    } else if (core.touchdowns > _seenTouchdowns) {
+      unawaited(_feedback.playLanding(scored: false, perfect: false));
+    }
+    _seenTouchdowns = core.touchdowns;
+    if (core.misses > _seenMisses) {
+      _seenMisses = core.misses;
       _challenge?.resetStreak();
     }
+    if (core.state == GameState.warping &&
+        _observedState != GameState.warping) {
+      unawaited(_feedback.playPortal());
+    }
     _observedState = core.state;
+    if (core.world != _observedWorld) {
+      // The HUD and the system bars follow the world's colours.
+      _observedWorld = core.world;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     _challenge?.update(core.simulationTime);
     if (core.state == GameState.gameOver) {
       _recordRound();
@@ -140,7 +169,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _challengeResult = false;
     _game.restart();
     _roundRecorded = false;
-    _seenBaskets = 0;
+    _bestBefore = _profile.bestScore;
+    _seenLandings = 0;
+    _seenTouchdowns = 0;
+    _seenMisses = 0;
     _observedState = GameState.idle;
     setState(() {
       if (challenge != null) {
@@ -150,6 +182,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         );
       }
       _game.trackClock = _challenge?.definition.timeLimit != null;
+      _game.core.portalsEnabled = _challenge == null;
       _menu = null;
       _pages.clear();
     });
@@ -248,36 +281,200 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// White HUD text reads on the painted sky and dark backdrops; ink on
+  /// the light ones. Ice Peak and the Moon are night skies.
+  bool get _lightHud =>
+      !_game.core.world.isHome ||
+      _profile.selectedBackground == 'night' ||
+      _profile.selectedBackground == 'islands';
+
+  String _worldName(WorldId world) => switch (world) {
+    WorldId.home => _t('Снова дома!', 'Back home!'),
+    WorldId.ice => _t('Ледяной пик', 'Ice Peak'),
+    WorldId.moon => _t('Луна', 'The Moon'),
+    WorldId.fire => _t('Огненные земли', 'Ember Lands'),
+  };
+
+  /// What is different there, under the title on arrival.
+  String? _worldRules(WorldId world) => switch (world) {
+    WorldId.home => null,
+    WorldId.ice => _t('Очки ×2 · лёд скользкий', 'Points ×2 · slippery ice'),
+    WorldId.moon => _t(
+      'Очки ×2 · слабая гравитация',
+      'Points ×2 · low gravity',
+    ),
+    WorldId.fire => _t(
+      'Очки ×3 · снизу поднимается лава',
+      'Points ×3 · the lava is rising',
+    ),
+  };
+
+  /// Rim and shadow colours of each world's HUD.
+  static Color _worldInk(WorldId world) => switch (world) {
+    WorldId.home => const Color(0xFF12301F),
+    WorldId.ice => const Color(0xFF152B57),
+    WorldId.moon => const Color(0xFF2A1B4F),
+    WorldId.fire => const Color(0xFF3A0E0A),
+  };
+
+  static Color _worldAccent(WorldId world) => switch (world) {
+    WorldId.home => const Color(0xFF5CD483),
+    WorldId.ice => const Color(0xFF8FDDF5),
+    WorldId.moon => const Color(0xFFC59BFF),
+    WorldId.fire => const Color(0xFFFF8A2A),
+  };
+
+  /// Under the score away from home: where the ball is and that points
+  /// count double there.
+  Widget _worldBadge() {
+    final world = _game.core.world;
+    if (world.isHome) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: DecoratedBox(
+        key: const Key('world-badge'),
+        decoration: BoxDecoration(
+          color: _worldInk(world).withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _worldAccent(world), width: 2),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Text(
+            '${_worldName(world).toUpperCase()}  ×${world.scoreMultiplier}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Small HUD text; white with a soft shadow where it sits over painted
+  /// art, so it stays readable in front of busy islands.
+  TextStyle _hudTextStyle(bool light) => light
+      ? const TextStyle(
+          color: Colors.white,
+          shadows: [
+            Shadow(
+              color: Color(0xB3000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
+        )
+      : const TextStyle();
+
+  TextStyle _scoreStyle(bool light) => TextStyle(
+    color: light ? const Color(0xE6FFF6C8) : const Color(0x59000000),
+    fontFamily: 'PressStart2P',
+    fontSize: GameConfig.scoreSize * 0.7,
+    height: 1,
+    shadows: light
+        ? [
+            Shadow(
+              color: _worldInk(_game.core.world),
+              offset: const Offset(6, 6),
+            ),
+          ]
+        : null,
+  );
+
+  Widget _hint(String text, bool light) {
+    final label = Text(
+      text,
+      key: const Key('game-hint'),
+      textAlign: TextAlign.center,
+      style: _hudTextStyle(light),
+    );
+    if (_game.core.world != WorldId.fire) return label;
+    // The hint sits over the lava there, so a dark chip keeps it readable.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xB33A0E0A),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: label,
+      ),
+    );
+  }
+
   String? get _instruction => switch (_game.core.state) {
-    GameState.idle when _game.core.baskets == 0 => _t(
-      'Потяните и отпустите',
-      'Drag and release',
+    GameState.idle when _game.core.portal != null => _portalHint(
+      _game.core.portal!.destination,
+    ),
+    // The lava warning comes first: it is the one that cannot wait.
+    GameState.idle || GameState.aiming when _game.lavaWarning => _t(
+      'Лава поднимается, прыгай выше!',
+      'The lava is rising: jump higher!',
+    ),
+    GameState.idle when _game.core.landings == 0 => _t(
+      'Потяни и отпусти, чтобы прыгнуть на остров',
+      'Drag and release to jump onto an island',
     ),
     GameState.gameOver => _t(
-      'Потяните для нового броска',
+      'Потяни, чтобы начать заново',
       'Drag to play again',
     ),
     _ => null,
+  };
+
+  String _portalHint(WorldId destination) => switch (destination) {
+    WorldId.home => _t(
+      'Портал с домиком ведёт домой',
+      'The portal with the house leads home',
+    ),
+    WorldId.ice => _t(
+      'Залети в портал: он ведёт на Ледяной пик',
+      'Fly into the portal to reach Ice Peak',
+    ),
+    WorldId.moon => _t(
+      'Залети в портал: он ведёт на Луну',
+      'Fly into the portal to reach the Moon',
+    ),
+    WorldId.fire => _t(
+      'Залети в портал: он ведёт в Огненные земли',
+      'Fly into the portal to reach the Ember Lands',
+    ),
   };
 
   String? get _challengeLabel => _challenge == null
       ? null
       : '${_challenge!.definition.playerNameFor(_profile.language)}\n${_challenge!.labelFor(_profile.language)}';
 
+  /// Light system bar icons over the night court, the painted sky of the
+  /// islands and the other worlds while playing; dark ones over the menus.
+  bool get _lightSystemBars => _menu == null && _lightHud;
+
+  Color get _navigationBarColor => !_lightSystemBars
+      ? const Color(GameConfig.backgroundColor)
+      : switch (_game.core.world) {
+          WorldId.ice => const Color(0xFF0F2547),
+          WorldId.moon => const Color(0xFF0B0B1E),
+          WorldId.fire => const Color(0xFF2A0B0D),
+          WorldId.home =>
+            _profile.selectedBackground == 'night'
+                ? const Color(0xFF172230)
+                : const Color(0xFF12301F),
+        };
+
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value:
-        (_menu == null && _profile.selectedBackground == 'night'
+        (_lightSystemBars
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark)
             .copyWith(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor:
-                  _menu == null && _profile.selectedBackground == 'night'
-                  ? const Color(0xFF172230)
-                  : const Color(GameConfig.backgroundColor),
-              systemNavigationBarIconBrightness:
-                  _menu == null && _profile.selectedBackground == 'night'
+              systemNavigationBarColor: _navigationBarColor,
+              systemNavigationBarIconBrightness: _lightSystemBars
                   ? Brightness.light
                   : Brightness.dark,
               systemNavigationBarContrastEnforced: false,
@@ -291,7 +488,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final viewport = constraints.biggest;
-            final night = _profile.selectedBackground == 'night';
+            final night = _lightHud;
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -340,37 +537,37 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   key: const Key('game-score'),
                                   semanticsLabel:
                                       '${_t('Счёт', 'Score')}: ${_game.core.score}',
-                                  style: TextStyle(
-                                    color: night
-                                        ? const Color(0x99FFFFFF)
-                                        : const Color(GameConfig.scoreColor),
-                                    fontSize: GameConfig.scoreSize,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1,
-                                  ),
+                                  style: _scoreStyle(night),
                                 ),
                               ),
                             ),
+                            _worldBadge(),
                             if (_challengeLabel case final label?)
                               Text(
                                 label,
                                 key: const Key('challenge-progress'),
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: night ? Colors.white : null,
-                                ),
+                                style: _hudTextStyle(night),
                               ),
-                            if (widget.debugInput) _debugOverlay(),
-                            const Spacer(),
+                            // Diagnostics get the room that is left and
+                            // never push the hint off a small screen.
+                            Expanded(
+                              child: widget.debugInput
+                                  ? Align(
+                                      alignment: Alignment.topLeft,
+                                      child: ClipRect(child: _debugOverlay()),
+                                    )
+                                  : _game.core.state == GameState.gameOver &&
+                                        _challenge == null
+                                  ? Center(
+                                      child: SingleChildScrollView(
+                                        child: _gameOverCard(),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
                             if (_instruction case final instruction?)
-                              Text(
-                                instruction,
-                                key: const Key('game-hint'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: night ? Colors.white : null,
-                                ),
-                              ),
+                              _hint(instruction, night),
                           ],
                         ),
                       ),
@@ -384,6 +581,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         key: const Key('pause-game'),
                         tooltip: _t('Пауза', 'Pause'),
                         onPressed: () => _open(MenuPage.pause),
+                        // A round, visible target that stays quiet.
+                        style: IconButton.styleFrom(
+                          backgroundColor: night
+                              ? const Color(0x66FFFFFF)
+                              : const Color(0x14000000),
+                          minimumSize: const Size(48, 48),
+                        ),
                         icon: const Icon(
                           Icons.pause_rounded,
                           color: Color(0xFFA4A4A4),
@@ -422,6 +626,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
+                  IgnorePointer(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _game.changes,
+                      builder: (context, value, child) =>
+                          _game.core.worldVisits == 0
+                          ? const SizedBox.shrink()
+                          : _WorldBanner(
+                              key: ValueKey(_game.core.worldVisits),
+                              title: _worldName(_game.core.world),
+                              rules: _worldRules(_game.core.world),
+                              ink: _worldInk(_game.core.world),
+                              accent: _worldAccent(_game.core.world),
+                            ),
+                    ),
+                  ),
                 ],
                 if (_menu case final page?)
                   GameMenu(
@@ -435,6 +654,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     onPickPhoto: _pickPhoto,
                     onPage: _open,
                     onChallenge: (id) => _start(challenge: id),
+                    onRestart: () =>
+                        _start(challenge: _challenge?.definition.id),
                     importingPhoto: _importingPhoto,
                   ),
                 if (_challengeResult && _challenge != null)
@@ -455,34 +676,184 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     ),
   );
 
+  /// The score of the round that just ended next to the record, as most
+  /// games show it. It lets touches through: a drag starts the next round.
+  Widget _gameOverCard() {
+    final score = _game.core.score;
+    final best = math.max(score, _profile.bestScore);
+    final record = score > 0 && score > _bestBefore;
+    return DecoratedBox(
+      key: const Key('game-over'),
+      decoration: BoxDecoration(
+        color: const Color(0xE612301F),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF5CD483), width: 3),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 18, 28, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              record
+                  ? _t('НОВЫЙ РЕКОРД!', 'NEW RECORD!')
+                  : _t('ИГРА ОКОНЧЕНА', 'GAME OVER'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: record ? const Color(0xFFFFD84A) : Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$score',
+              key: const Key('game-over-score'),
+              style: const TextStyle(
+                color: Color(0xFFFFF6C8),
+                fontFamily: 'PressStart2P',
+                fontSize: 40,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Color(0xFFFF8C00),
+                  size: 22,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _t('РЕКОРД  $best', 'BEST  $best'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _debugOverlay() {
     final core = _game.core;
     final state = core.state == GameState.gameOver
         ? 'GAME_OVER'
         : core.state.name.toUpperCase();
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: ColoredBox(
-        key: const Key('input-debug-overlay'),
-        color: const Color(GameConfig.debugBackgroundColor),
-        child: Padding(
-          padding: const EdgeInsets.all(GameConfig.debugPadding),
-          child: Text(
-            '$state  L=${core.dragLength.toStringAsFixed(2)} u  '
-            's=${core.strength.toStringAsFixed(2)}\n'
-            'updates=${core.updateCount}  t=${core.elapsedTime.toStringAsFixed(2)} s\n'
-            'score=${core.score}  hoop=${_game.hasLayout ? core.activeHoop.id : 0}\n'
-            'v=(${core.ball.velocity.x.toStringAsFixed(2)}, '
-            '${core.ball.velocity.y.toStringAsFixed(2)}) u/s\n'
-            '${_game.pointerEvents.isEmpty ? 'pointer: none' : _game.pointerEvents.join('\n')}',
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              height: 1.1,
-              fontSize: GameConfig.debugFontSize,
-            ),
+    return ColoredBox(
+      key: const Key('input-debug-overlay'),
+      color: const Color(GameConfig.debugBackgroundColor),
+      child: Padding(
+        padding: const EdgeInsets.all(GameConfig.debugPadding),
+        child: Text(
+          '$state  L=${core.dragLength.toStringAsFixed(2)} u  '
+          's=${core.strength.toStringAsFixed(2)}\n'
+          'updates=${core.updateCount}  t=${core.elapsedTime.toStringAsFixed(2)} s\n'
+          'score=${core.score}  island=${core.standing?.id ?? 0}\n'
+          'v=(${core.ball.velocity.x.toStringAsFixed(2)}, '
+          '${core.ball.velocity.y.toStringAsFixed(2)}) u/s\n'
+          '${_game.pointerEvents.isEmpty ? 'pointer: none' : _game.pointerEvents.join('\n')}',
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            height: 1.1,
+            fontSize: GameConfig.debugFontSize,
           ),
         ),
       ),
     );
   }
+}
+
+/// A big title that pops in when the round arrives in a new world, with
+/// what is different there underneath.
+class _WorldBanner extends StatelessWidget {
+  const _WorldBanner({
+    super.key,
+    required this.title,
+    required this.rules,
+    required this.ink,
+    required this.accent,
+  });
+
+  final String title;
+  final String? rules;
+  final Color ink;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 2400),
+    builder: (context, t, child) {
+      final opacity = t < 0.1
+          ? t / 0.1
+          : t > 0.78
+          ? (1 - t) / 0.22
+          : 1.0;
+      final pop = t < 0.18 ? Curves.easeOutBack.transform(t / 0.18) : 1.0;
+      return Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Align(
+          alignment: const Alignment(0, -0.3),
+          child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
+        ),
+      );
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        key: const Key('world-banner'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFFFFF6C8),
+                fontFamily: 'PressStart2P',
+                fontSize: 26,
+                height: 1.4,
+                shadows: [Shadow(color: ink, offset: const Offset(4, 4))],
+              ),
+            ),
+          ),
+          if (rules case final rules?) ...[
+            const SizedBox(height: 10),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent, width: 2),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  rules,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

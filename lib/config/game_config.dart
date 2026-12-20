@@ -2,72 +2,89 @@
 abstract final class GameConfig {
   static const worldWidth = 10.0;
   static const ballRadius = 0.40;
-  static const rimPointRadius = 0.12;
-  static const hoopOpening = 1.9;
-  static const netDepth = 0.9;
   static const gravity = 28.0;
+  static const collisionEpsilon = 1e-9;
+  static const fixedDt = 1 / 120;
+
+  // Drag back and release: the ball flies the opposite way, like a sling.
   static const vMax = 22.0;
   static const maxDrag = 3.0;
   static const minDrag = 0.25;
   static const wallRestitution = 0.85;
-  static const rimRestitution = 0.55;
-  static const rimTangentialDamping = 0.98;
-  static const collisionEpsilon = 1e-9;
-  static const fixedDt = 1 / 120;
   static const previewDots = 9;
   static const previewStep = 0.06;
-  static const hoopGapMin = 4.2;
-  static const hoopGapMax = 6.2;
-  static const hoopHorizontalGapMin = 3.0;
-  static const hoopSideZoneWidth = 1.4;
-  static const cameraAnchor = 0.25;
-  static const cameraTime = 0.45;
-  static const perfectBase = 2;
-  static const bounceBonus = 1;
-  static const straightenOnCatch = true;
-
-  static const deathMargin = 1.0;
   static const aimStretch = 0.5;
   static const previewDotRadius = 0.075;
   static const previewOpacity = 0.7;
+  static const landSlack = 0.5; // Fraction of the radius that may hang off.
+  static const perfectZone = 0.33; // Central fraction of an island's half.
+  static const perfectBonusMax = 3; // A perfect streak adds at most this.
+  static const startX = 3.7;
+
+  // Floating islands. Difficulty ramps over [difficultyIslands] islands.
+  static const islandHalfWidthMax = 1.45;
+  static const islandHalfWidthMin = 0.9;
+  static const islandGapEasyMin = 2.4;
+  static const islandGapEasyMax = 3.4;
+  static const islandGapHardMin = 3.2;
+  static const islandGapHardMax = 4.6;
+  static const islandShiftMin = 1.6;
+  static const islandShiftMax = 6.0;
+  static const islandEdgeMargin = 0.15;
+  static const difficultyIslands = 40;
+  static const islandPixelsPerUnit = 27;
+
+  // The camera keeps the island the ball stands on low on the screen.
+  static const cameraAnchor = 0.24;
+  static const cameraTime = 0.45;
+  static const deathMargin = 0.6;
+
+  static const perfectBase = 2;
+  static const bounceBonus = 1;
+
+  // Portals lead to other worlds (classic mode only).
+  static const portalRadius = 0.8;
+  static const portalScoreGapMin = 3;
+  static const portalScoreGapMax = 12;
+  static const portalSideGap = 2.6;
+  static const homePortalChance = 0.3;
+  static const homePortalChanceStep = 0.15;
+  static const homePortalChanceMax = 0.75;
+  static const warpTime = 1.1;
+  static const warpSwitch = 0.5;
+  static const portalAppearTime = 0.45;
+
+  // Ice Peak: a landing ball keeps this share of its sideways speed and
+  // slides on until friction (u/s²) stops it.
+  static const iceKeep = 0.55;
+  static const iceFriction = 4.0;
+  static const iceStopSpeed = 0.15;
+
+  // Ember Lands: lava starts [lavaLag] below the bottom of the screen and
+  // rises at [lavaSpeed] u/s, a little faster every second, up to
+  // [lavaSpeedMax]. It never falls further behind than [lavaLag].
+  static const lavaLag = 2.5;
+  static const lavaSpeed = 0.75;
+  static const lavaAccel = 0.012;
+  static const lavaSpeedMax = 1.4;
+
   static const debugInput = bool.fromEnvironment('HOOPFLICK_DEBUG');
   static const debugEventLimit = 4;
   static const debugFontSize = 11.0;
   static const debugPadding = 8.0;
   static const debugBackgroundColor = 0xE6FFFFFF;
 
-  static const initialLaunchX = 2.5;
-  static const initialTargetX = 8.0;
-  static const hoopXMin = 1.8;
-  static const hoopXMax = 8.2;
-  static const hoopTopMargin = 1.0;
-  static const catchSettleTime = 0.24;
-  static const catchSpringRate = 28.0;
-  static const ghostColor = 0xFFA8A8A8;
-  static const ghostOpacity = 0.45;
-  static const hoopAppearTime = 0.3;
-  static const hoopAppearOffset = 0.6;
-  static const rimPulseAmount = 0.08;
-  static const netStretchAmount = 0.45;
-  static const netSwayAmount = 0.20;
-  static const hoopSwayTiltMax = 0.4; // Radians; visual flex while held.
-  static const netSpringFrequency = 18.0;
-  static const netSpringDecay = 7.0;
-  static const feedbackTime = 1.0;
-  static const feedbackSize = 22.0;
-  static const ballSeatDepth = 0.5;
-  static const netStrands = 5;
-  static const rimEllipseHeight = 0.42;
-  static const rimStroke = 0.18;
-  static const netStroke = 0.045;
+  static const squashTime = 0.16;
+  static const squashAmount = 0.28;
+  static const islandDipTime = 0.3;
+  static const islandDip = 0.07;
   static const ballSpin = 1.2;
   static const ballSpriteInset = 0.035;
   static const backgroundColor = 0xFFE8E8E8;
-  static const rimColor = 0xFFD9502D;
-  static const rimBackColor = 0xFFB34227;
-  static const netColor = 0xFFFFFFFF;
   static const textColor = 0xFF757575;
   static const scoreColor = 0x26000000;
+  static const feedbackTime = 1.0;
+  static const feedbackSize = 22.0;
   static const hudPadding = 24.0;
   static const labelSize = 12.0;
   static const scoreSize = 112.0;

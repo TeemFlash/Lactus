@@ -24,6 +24,7 @@ class GameMenu extends StatelessWidget {
     required this.onPickPhoto,
     required this.onPage,
     required this.onChallenge,
+    this.onRestart,
     this.importingPhoto = false,
   });
 
@@ -37,6 +38,9 @@ class GameMenu extends StatelessWidget {
   final VoidCallback onPickPhoto;
   final ValueChanged<MenuPage> onPage;
   final ValueChanged<String> onChallenge;
+
+  /// Starts the round over from the pause menu.
+  final VoidCallback? onRestart;
   final bool importingPhoto;
 
   static const _ink = Color(0xFF606060);
@@ -75,8 +79,14 @@ class GameMenu extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                     child: switch (page) {
-                      MenuPage.home => _home(context, constraints.biggest),
-                      MenuPage.pause => _pause(constraints.maxHeight - 32),
+                      MenuPage.home => _fill(
+                        constraints.maxHeight - 32,
+                        _home(context, constraints.biggest),
+                      ),
+                      MenuPage.pause => _fill(
+                        constraints.maxHeight - 32,
+                        _pause(context),
+                      ),
                       MenuPage.balls => _balls(context),
                       MenuPage.backgrounds => _backgrounds(context),
                       MenuPage.records => _records(),
@@ -93,40 +103,67 @@ class GameMenu extends StatelessWidget {
     ),
   );
 
+  /// At least a screen tall, so [child] can push its actions down to the
+  /// thumb; it still scrolls when the text is very large.
+  Widget _fill(double height, Widget child) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: math.max(0, height)),
+    child: IntrinsicHeight(child: child),
+  );
+
+  // The menus follow four rules of thumb:
+  // * Hick: few choices at a time, and the main one stands out.
+  // * Fitts: the actions used most are big and low, under the thumb.
+  // * Jakob: what players know from other games (tap to play, a pause menu
+  //   that resumes first, a back arrow, a game over card).
+  // * Proximity: things that belong together sit together.
   Widget _home(BuildContext context, Size safeViewport) {
     final height = safeViewport.height - 32;
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 23;
+    final ball = ballStyles.firstWhere(
+      (style) => style.id == profile.selectedBall,
+      orElse: () => ballStyles.first,
+    );
     final tiles = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _tile(
-                key: 'open-balls',
-                label: _t('МЯЧ', 'BALL'),
-                icon: Icons.sports_basketball_rounded,
-                onTap: () => onPage(MenuPage.balls),
+        // The two looks of the game side by side, the mode under them.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _tile(
+                  key: 'open-balls',
+                  label: _t('МЯЧ', 'BALL'),
+                  icon: Icons.sports_basketball_rounded,
+                  picture: Image.asset(
+                    ball.asset,
+                    height: 46,
+                    filterQuality: FilterQuality.none,
+                    excludeFromSemantics: true,
+                  ),
+                  onTap: () => onPage(MenuPage.balls),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _tile(
-                key: 'open-challenges',
-                label: _t('ИСПЫТАНИЯ', 'CHALLENGES'),
-                icon: Icons.workspace_premium_rounded,
-                onTap: () => onPage(MenuPage.challenges),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _tile(
+                  key: 'open-backgrounds',
+                  label: _t('ФОН', 'BACKGROUND'),
+                  icon: Icons.wallpaper_rounded,
+                  onTap: () => onPage(MenuPage.backgrounds),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         _tile(
-          key: 'open-backgrounds',
-          label: _t('ФОН', 'BACKGROUND'),
-          icon: Icons.wallpaper_rounded,
+          key: 'open-challenges',
+          label: _t('ИСПЫТАНИЯ', 'CHALLENGES'),
+          icon: Icons.workspace_premium_rounded,
           horizontal: true,
-          onTap: () => onPage(MenuPage.backgrounds),
+          onTap: () => onPage(MenuPage.challenges),
         ),
       ],
     );
@@ -141,58 +178,75 @@ class GameMenu extends StatelessWidget {
               label: _t('Настройки', 'Settings'),
               onTap: () => onPage(MenuPage.settings),
             ),
-            _iconButton(
-              key: 'open-records',
-              icon: Icons.leaderboard_rounded,
-              label: _t('Таблица рекордов', 'High scores'),
-              onTap: () => onPage(MenuPage.records),
-            ),
-            Expanded(child: _bestScore()),
+            const Spacer(),
+            // The best score opens the table of records.
+            _bestScore(),
           ],
         ),
-        SizedBox(height: (height * .095).clamp(30, 88)),
+        SizedBox(height: (height * .07).clamp(20, 64)),
         const _Wordmark(),
-        SizedBox(height: largeText ? 28 : (height * .25).clamp(90, 190)),
+        const Spacer(),
+        SizedBox(height: (height * .12).clamp(24, 120)),
+        _TapToPlay(label: _t('Нажми, чтобы играть', 'Tap to play')),
+        const SizedBox(height: 14),
         if (largeText)
           tiles
         else
+          // The left of the screen stays free: tapping it starts a round.
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Expanded(flex: 4, child: SizedBox.shrink()),
+              const Expanded(flex: 3, child: SizedBox.shrink()),
               const SizedBox(width: 7),
-              Expanded(
-                flex: 6,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: tiles,
-                ),
-              ),
+              Expanded(flex: 7, child: tiles),
             ],
           ),
+        const SizedBox(height: 8),
       ],
     );
   }
 
-  Widget _bestScore() => Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      Flexible(
-        child: Text(
-          '${profile.bestScore}',
-          semanticsLabel: _t(
-            'Рекорд ${profile.bestScore}',
-            'Best ${profile.bestScore}',
+  Widget _bestScore() => Semantics(
+    button: true,
+    label: _t(
+      'Рекорды, лучший счёт ${profile.bestScore}',
+      'High scores, best ${profile.bestScore}',
+    ),
+    child: ExcludeSemantics(
+      child: Material(
+        color: Colors.white.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const Key('open-records'),
+          onTap: () => onPage(MenuPage.records),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${profile.bestScore}',
+                    style: const TextStyle(color: _ink, fontSize: 24),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    color: _orange,
+                    size: 28,
+                  ),
+                ],
+              ),
+            ),
           ),
-          style: const TextStyle(color: _muted, fontSize: 25),
         ),
       ),
-      const SizedBox(width: 5),
-      const Icon(Icons.emoji_events_outlined, color: _orange, size: 30),
-    ],
+    ),
   );
 
-  Widget _pause(double height) => Column(
+  Widget _pause(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Row(
@@ -203,17 +257,32 @@ class GameMenu extends StatelessWidget {
             label: _t('Настройки', 'Settings'),
             onTap: () => onPage(MenuPage.settings),
           ),
+          // This round's score and the best one, together.
           Expanded(
-            child: Text(
-              _t('СЧЁТ  $score', 'SCORE  $score'),
-              key: const Key('pause-score'),
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: _muted, fontSize: 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _t('СЧЁТ  $score', 'SCORE  $score'),
+                  key: const Key('pause-score'),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: _ink, fontSize: 22),
+                ),
+                Text(
+                  _t(
+                    'РЕКОРД  ${math.max(score, profile.bestScore)}',
+                    'BEST  ${math.max(score, profile.bestScore)}',
+                  ),
+                  key: const Key('pause-best'),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: _muted, fontSize: 15),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      SizedBox(height: (height * .11).clamp(38, 96)),
+      const Spacer(),
       Text(
         _t('ПАУЗА', 'PAUSED'),
         textAlign: TextAlign.center,
@@ -223,47 +292,110 @@ class GameMenu extends StatelessWidget {
           fontWeight: FontWeight.w900,
         ),
       ),
-      SizedBox(height: (height * .085).clamp(30, 68)),
+      const Spacer(),
+      const SizedBox(height: 28),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _pill(
-              key: 'go-home',
-              label: _t('ГЛАВНОЕ МЕНЮ', 'MAIN MENU'),
-              icon: Icons.home_rounded,
-              color: _orange,
-              onTap: onHome,
-            ),
-            const SizedBox(height: 23),
-            _pill(
-              key: 'open-balls',
-              label: _t('МОЙ МЯЧ', 'MY BALL'),
-              icon: Icons.sports_basketball_rounded,
-              color: _orange,
-              onTap: () => onPage(MenuPage.balls),
-            ),
-            const SizedBox(height: 23),
-            _pill(
-              key: 'open-records',
-              label: _t('РЕКОРДЫ', 'HIGH SCORES'),
-              icon: Icons.leaderboard_rounded,
-              color: _orange,
-              onTap: () => onPage(MenuPage.records),
-            ),
-            const SizedBox(height: 38),
-            _pill(
-              key: 'resume-game',
+            // One clear way back into the game, the biggest and lowest
+            // button but one; then the two ways out; then the extras.
+            _PillButton(
+              controlKey: 'resume-game',
               label: _t('ПРОДОЛЖИТЬ', 'RESUME'),
               icon: Icons.play_arrow_rounded,
               color: _blue,
               onTap: onResume,
+              large: true,
+            ),
+            const SizedBox(height: 16),
+            _pairOrColumn(context, [
+              if (onRestart != null)
+                _pill(
+                  key: 'restart-game',
+                  label: _t('ЗАНОВО', 'RESTART'),
+                  icon: Icons.replay_rounded,
+                  color: _orange,
+                  onTap: onRestart,
+                ),
+              _pill(
+                key: 'go-home',
+                label: _t('В МЕНЮ', 'MENU'),
+                icon: Icons.home_rounded,
+                color: _orange,
+                onTap: onHome,
+              ),
+            ]),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                _textAction(
+                  key: 'open-balls',
+                  label: _t('МОЙ МЯЧ', 'MY BALL'),
+                  icon: Icons.sports_basketball_rounded,
+                  onTap: () => onPage(MenuPage.balls),
+                ),
+                _textAction(
+                  key: 'open-records',
+                  label: _t('РЕКОРДЫ', 'HIGH SCORES'),
+                  icon: Icons.leaderboard_rounded,
+                  onTap: () => onPage(MenuPage.records),
+                ),
+              ],
             ),
           ],
         ),
       ),
     ],
+  );
+
+  /// Two buttons side by side, or stacked when large text needs the room.
+  Widget _pairOrColumn(BuildContext context, List<Widget> buttons) {
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 23;
+    if (buttons.length < 2 || largeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < buttons.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            buttons[i],
+          ],
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: buttons[0]),
+        const SizedBox(width: 12),
+        Expanded(child: buttons[1]),
+      ],
+    );
+  }
+
+  Widget _textAction({
+    required String key,
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) => TextButton.icon(
+    key: Key(key),
+    onPressed: onTap,
+    icon: Icon(icon, size: 24),
+    label: Text(label),
+    style: TextButton.styleFrom(
+      foregroundColor: _ink,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
   );
 
   Widget _balls(BuildContext context) => Column(
@@ -279,8 +411,12 @@ class GameMenu extends StatelessWidget {
             selected: profile.selectedBall == ball.id,
             onTap: () => _save(context, () => profile.selectBall(ball.id)),
             preview: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Image.asset(ball.asset, cacheWidth: 192),
+              padding: const EdgeInsets.all(14),
+              child: Image.asset(
+                ball.asset,
+                filterQuality: FilterQuality.none,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
       ]),
@@ -440,24 +576,34 @@ class GameMenu extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 34),
-      _toggle(
-        key: 'sound-switch',
-        label: _t('Звуки', 'Sound'),
-        icon: Icons.volume_up_rounded,
-        value: profile.soundEnabled,
-        onChanged: (value) =>
-            _save(context, () => profile.setSoundEnabled(value)),
+      // What the game sounds and feels like, in one card; language apart.
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            _toggle(
+              key: 'sound-switch',
+              label: _t('Звуки', 'Sound'),
+              icon: Icons.volume_up_rounded,
+              value: profile.soundEnabled,
+              onChanged: (value) =>
+                  _save(context, () => profile.setSoundEnabled(value)),
+            ),
+            const Divider(height: 1, indent: 18, endIndent: 18),
+            _toggle(
+              key: 'vibration-switch',
+              label: _t('Вибрация', 'Vibration'),
+              icon: Icons.vibration_rounded,
+              value: profile.vibrationEnabled,
+              onChanged: (value) =>
+                  _save(context, () => profile.setVibrationEnabled(value)),
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 16),
-      _toggle(
-        key: 'vibration-switch',
-        label: _t('Вибрация', 'Vibration'),
-        icon: Icons.vibration_rounded,
-        value: profile.vibrationEnabled,
-        onChanged: (value) =>
-            _save(context, () => profile.setVibrationEnabled(value)),
-      ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 28),
       Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
@@ -485,7 +631,12 @@ class GameMenu extends StatelessWidget {
                       isExpanded: true,
                       underline: const SizedBox.shrink(),
                       borderRadius: BorderRadius.circular(18),
-                      style: const TextStyle(color: _ink, fontSize: 17),
+                      style: const TextStyle(
+                        color: _ink,
+                        fontFamily: 'Roboto',
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
                       items: const [
                         DropdownMenuItem(
                           value: AppLanguage.ru,
@@ -674,7 +825,7 @@ class GameMenu extends StatelessWidget {
     children: [
       _iconButton(
         key: 'menu-back',
-        icon: Icons.arrow_left_rounded,
+        icon: Icons.arrow_back_rounded,
         label: _t('Назад', 'Back'),
         onTap: onBack,
       ),
@@ -711,6 +862,7 @@ class GameMenu extends StatelessWidget {
     required String label,
     required IconData icon,
     required VoidCallback onTap,
+    Widget? picture,
     bool horizontal = false,
   }) => Semantics(
     button: true,
@@ -727,8 +879,8 @@ class GameMenu extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: horizontal ? 12 : 14,
+              horizontal: 16,
+              vertical: horizontal ? 14 : 16,
             ),
             child: horizontal
                 ? Row(
@@ -736,40 +888,41 @@ class GameMenu extends StatelessWidget {
                     children: [
                       Icon(icon, color: Colors.white, size: 34),
                       const SizedBox(width: 10),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 23,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
+                      Flexible(child: _tileLabel(label, 23)),
                     ],
                   )
                 : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(icon, color: Colors.white, size: 43),
-                      const SizedBox(height: 8),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                      SizedBox(
+                        height: 46,
+                        child: Center(
+                          child:
+                              picture ??
+                              Icon(icon, color: Colors.white, size: 44),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      _tileLabel(label, 17),
                     ],
                   ),
           ),
         ),
+      ),
+    ),
+  );
+
+  /// One line, shrunk to fit rather than wrapped.
+  Widget _tileLabel(String label, double size) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      label,
+      maxLines: 1,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size,
+        fontWeight: FontWeight.w900,
       ),
     ),
   );
@@ -868,9 +1021,7 @@ class GameMenu extends StatelessWidget {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(24),
-    clipBehavior: Clip.antiAlias,
+    color: Colors.transparent,
     child: SwitchListTile(
       key: Key(key),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -1042,6 +1193,66 @@ class _Wordmark extends StatelessWidget {
   );
 }
 
+/// The cue that the whole screen starts a round, as in most arcade games.
+/// It breathes gently unless the system asks for less motion.
+class _TapToPlay extends StatefulWidget {
+  const _TapToPlay({required this.label});
+
+  final String label;
+
+  @override
+  State<_TapToPlay> createState() => _TapToPlayState();
+}
+
+class _TapToPlayState extends State<_TapToPlay>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.value = 0;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  // A gentle swell rather than a fade, so the words stay readable over
+  // any background, a bright gallery photo included.
+  Widget build(BuildContext context) => ScaleTransition(
+    key: const Key('tap-to-play'),
+    scale: Tween<double>(
+      begin: 1,
+      end: 1.06,
+    ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
+    child: Text(
+      widget.label.toUpperCase(),
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 17,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.2,
+        shadows: [
+          Shadow(color: Color(0xE612301F), offset: Offset(0, 2)),
+          Shadow(color: Color(0xAA12301F), blurRadius: 8),
+        ],
+      ),
+    ),
+  );
+}
+
 class _PillButton extends StatelessWidget {
   const _PillButton({
     required this.controlKey,
@@ -1049,12 +1260,16 @@ class _PillButton extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    this.large = false,
   });
   final String controlKey;
   final String label;
   final IconData icon;
   final Color color;
   final VoidCallback? onTap;
+
+  /// The main action of a page: taller, with bigger type.
+  final bool large;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -1075,23 +1290,23 @@ class _PillButton extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(48),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 55),
+              constraints: BoxConstraints(minHeight: large ? 68 : 55),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: 17,
-                  vertical: 13,
+                  vertical: large ? 16 : 13,
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, color: Colors.white, size: 31),
+                    Icon(icon, color: Colors.white, size: large ? 36 : 31),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         label,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: large ? 21 : 17,
                           fontWeight: FontWeight.w900,
                         ),
                       ),

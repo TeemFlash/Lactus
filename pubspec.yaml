@@ -1,5 +1,5 @@
 name: hoop_flick
-description: Lactus - an offline portrait basketball arcade.
+description: Lactus - an offline portrait island-hopping arcade.
 publish_to: none
 version: 1.0.0+1
 
@@ -29,9 +29,15 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/basketball.png
-    - assets/images/balls/
+    - assets/images/pixel_balls/
+    - assets/images/portals/
+    - assets/images/earth.png
     - assets/players/
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png
     - assets/audio/
+    - assets/worlds/
+  fonts:
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P-Regular.ttf

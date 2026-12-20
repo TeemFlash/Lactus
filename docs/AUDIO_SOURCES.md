@@ -1,32 +1,41 @@
-# HoopFlick Sound Recordings
+# Lactus Sound Effects
 
-The game build uses real recordings, replacing the synthetic effects.
+The island game uses four short 8-bit effects that match the pixel art. They
+are synthesized from square waves by [tool/synth_sounds.py](../tool/synth_sounds.py),
+so they are original, contain no recordings and come out byte-identical on
+every run.
 
-| App file | Recording and creator | License | Processing |
+| App file | When it plays | How it is made | Length |
 | --- | --- | --- | --- |
-| `assets/audio/swish_recorded.wav` | [Basketball Swish - vhschool2019](https://freesound.org/people/vhschool2019/sounds/716930/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Full 0.5 s; mono PCM16 / 44.1 kHz; 100 Hz / 12 kHz filters, short fades, -4 dB |
-| `assets/audio/rim_recorded.wav` | [basketball.wav - reedhos](https://freesound.org/people/reedhos/sounds/244348/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | First impact: 0.11-1.01 s; mono PCM16 / 44.1 kHz; 85 Hz / 11 kHz filters, short fades, -5 dB |
+| `assets/audio/land.wav` | The ball lands without scoring: back on the same island or on the hill | Square wave sliding 260 → 90 Hz plus a puff of seeded noise | 0.11 s |
+| `assets/audio/coin.wav` | First landing on a new island | Two square notes, 988 Hz then 1319 Hz | 0.22 s |
+| `assets/audio/perfect.wav` | A landing in the middle of a new island | Rising arpeggio 1047, 1319, 1568, 2093 Hz with a 25% pulse | 0.345 s |
+| `assets/audio/warp.wav` | The ball flies into a portal | Wobbling square sweep rising from 180 Hz over 2.6 octaves | 0.7 s |
 
-The creator of the first recording describes a ball passing through a net, recorded on an iPad. The creator of the second describes several basketball impacts against a rim, recorded on a Samsung Galaxy S3. Both pages explicitly state CC0. The files were prepared from Freesound's public HQ MP3 previews, not the uncompressed source WAV files.
-
-Links to the files used:
-
-- [Swish HQ](https://cdn.freesound.org/previews/716/716930_9589340-hq.mp3)
-- [Rim HQ](https://cdn.freesound.org/previews/244/244348_4468535-hq.mp3)
-
-Final parameters were checked programmatically: one channel, PCM16, 44.1 kHz, durations of 0.5 / 0.9 s, and peaks of -5.14 / -4.52 dBFS. The game also applies a volume of 0.85. There is no additional loss from MP3 re-encoding: the results are stored as WAV files.
+All four are mono PCM16 at 22.05 kHz. To change one, edit the script and run
+`python3 tool/synth_sounds.py` (needs numpy); it rewrites the files in place.
 
 SHA-256:
 
 ```text
-0e18b49ecdc5e7e3c398fd044d5fa971192e9973cc82f75c1e1036338adbc5c1  swish_recorded.wav
-82f725b9996ab14b8f845bb6f7745a75049c6734ef7aa0ab0b22a130e988e1b7  rim_recorded.wav
+b58b55e847a9a27f88c9055c264253492303dd1bbf326b5b02b15288af17bdb8  land.wav
+914f3c7b3797a0ee153a50b3c47f72808fcf773fb85664ae8763b3e92c19df4b  coin.wav
+71907f35548c9d809f6d73f364623cafdcdbaf95fbb7229760824b334228ccac  perfect.wav
+222aa23c3e1516e9163eb9e673529f73f8d1072e64d09a3771f3561273329b56  warp.wav
 ```
 
-## Delay on a successful shot
+The recorded basketball swish and rim sounds from the basket version of the
+game (CC0 recordings from Freesound) were removed together with the hoops.
 
-Before the change, `FlameAudio.createPool` used the default `MediaPlayer` mode. The scoring event handler waited for haptics and audio loading or reloading in sequence. If an error occurred or the initial preload was still incomplete, the handler could create and prepare native audio players.
+## No delay when the ball lands
 
-The menu now preloads two players for each short effect in `PlayerMode.lowLatency` (SoundPool on Android). The scoring event handler plays a ready sound, does not call `load`, does not wait for haptics, and does not create players when the pool is full. Since SoundPool does not report completion, a timer returns the player to the pool after the clip duration plus 50 ms. If two instances of the same effect are already playing, the next one is skipped until a player becomes available. A failed load can only be retried by an explicit menu preload.
+The menu preloads two players for each effect in `PlayerMode.lowLatency`
+(SoundPool on Android). The landing handler plays a ready sound, does not
+call `load`, does not wait for haptics, and does not create players when the
+pool is full. Since SoundPool does not report completion, a timer returns the
+player to the pool a little after the clip ends (35 to 50 ms). If two instances of the same
+effect are already playing, the next one is skipped until a player becomes
+available. A failed load can only be retried by an explicit menu preload.
 
-This removes the identified path that initialized audio late. A severe freeze on a particular phone cannot be attributed solely to this path without profiling. Perceived loudness and playback through the phone speaker need to be checked on the device; the local tool does not support audio playback.
+Perceived loudness through the phone speaker still needs to be checked on a
+device; the build machine cannot play audio.

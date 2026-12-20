@@ -1,0 +1,257 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/config/game_config.dart';
+import 'package:hoop_flick/game_core/game_session.dart';
+
+import 'island_helpers.dart';
+
+void main() {
+  late GameSession core;
+
+  setUp(() {
+    core = GameSession(seed: 11)..resize(20);
+  });
+
+  /// Puts the ball in flight at [position] with [velocity].
+  void fling(Vec2 position, Vec2 velocity) {
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -1));
+    core.ball.position = position;
+    core.ball.velocity = velocity;
+  }
+
+  test('a round starts on the hill with islands stacked above it', () {
+    final hill = groundHeight(pixelLandsGround, GameConfig.startX);
+    expect(core.state, GameState.idle);
+    expect(core.standing, isNull);
+    expect(core.ball.position.x, GameConfig.startX);
+    expect(core.ball.position.y, closeTo(hill + GameConfig.ballRadius, 1e-12));
+    expect(core.islands, isNotEmpty);
+    expect(core.islands.first.top, greaterThan(hill));
+    for (var i = 0; i < core.islands.length; i++) {
+      final island = core.islands[i];
+      expect(island.left, greaterThanOrEqualTo(0));
+      expect(island.right, lessThanOrEqualTo(GameConfig.worldWidth));
+      if (i > 0) expect(island.top, greaterThan(core.islands[i - 1].top));
+    }
+    // Two screens of islands wait above the camera.
+    expect(core.islands.last.top, greaterThan(core.cameraBottom + 40));
+  });
+
+  test('landing on the next island scores and lifts the camera to it', () {
+    final target = jumpToNext(core);
+    expect(core.state, GameState.idle);
+    expect(core.standing, same(target));
+    expect(core.landings, 1);
+    expect(core.touchdowns, 1);
+    expect(core.score, greaterThan(0));
+    expect(core.ball.position.y, target.top + GameConfig.ballRadius);
+    expect(core.ball.velocity.length, 0);
+    expect(core.launchOrigin, same(core.ball.position));
+    core.update(GameConfig.cameraTime + GameConfig.fixedDt);
+    expect(
+      core.cameraBottom,
+      closeTo(target.top - 20 * GameConfig.cameraAnchor, 1e-9),
+    );
+  });
+
+  test('perfect landings build a streak whose bonus is capped', () {
+    final points = <int>[];
+    for (var i = 0; i < 6; i++) {
+      jumpToNext(core);
+      expect(core.lastAward!.perfect, isTrue);
+      points.add(core.lastAward!.points);
+    }
+    expect(points, [2, 3, 4, 5, 5, 5]);
+    expect(core.lastAward!.streak, 6);
+    expect(core.score, 24);
+  });
+
+  test('an edge landing scores one point and ends the streak', () {
+    jumpToNext(core);
+    expect(core.lastAward!.streak, 1);
+    final target = jumpToNext(core, offset: 0.8);
+    expect(core.standing, same(target));
+    expect(core.lastAward!.perfect, isFalse);
+    expect(core.lastAward!.points, 1);
+    expect(core.lastAward!.streak, 0);
+    expect(core.score, 3);
+  });
+
+  test('a side wall bounce on the way earns the BOUNCE bonus', () {
+    core.islands
+      ..clear()
+      ..add(Island(id: 99, x: 8.6, top: 9, halfWidth: 1.2, seed: 1));
+    fling(const Vec2(9.3, 10.5), const Vec2(6, -1));
+    settle(core);
+    expect(core.wallBounces, 1);
+    expect(core.standing?.id, 99);
+    expect(core.lastAward!.bounce, isTrue);
+    // The bounce sends it back over the middle of the island: a perfect
+    // landing plus the bounce bonus.
+    expect(core.lastAward!.perfect, isTrue);
+    expect(
+      core.lastAward!.points,
+      GameConfig.perfectBase + GameConfig.bounceBonus,
+    );
+  });
+
+  test('a hop back onto the same island scores nothing', () {
+    final island = jumpToNext(core);
+    final score = core.score;
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -0.6));
+    expect(core.state, GameState.flying);
+    settle(core);
+    expect(core.standing, same(island));
+    expect(core.score, score);
+    expect(core.misses, 1);
+    expect(core.touchdowns, 2);
+    expect(core.scoring.perfectStreak, 0);
+  });
+
+  test('falling back to the hill breaks the streak without points', () {
+    final island = Island(id: 99, x: 2, top: 8, halfWidth: 1, seed: 1);
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(const Vec2(2, 9), const Vec2(0, -1));
+    settle(core);
+    expect(core.standing, same(island));
+    expect(core.score, 2);
+    fling(const Vec2(3.3, 8.6), const Vec2(1, 1));
+    settle(core);
+    expect(core.standing, isNull);
+    expect(core.score, 2);
+    expect(core.misses, 1);
+    expect(core.scoring.perfectStreak, 0);
+  });
+
+  test('islands are solid from above only', () {
+    final island = Island(id: 99, x: 5, top: 9, halfWidth: 1.2, seed: 1);
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(const Vec2(5, 7), const Vec2(0, 14));
+    var rose = false;
+    for (var tick = 0; tick < 240 && core.state == GameState.flying; tick++) {
+      core.update(GameConfig.fixedDt);
+      if (core.ball.position.y - GameConfig.ballRadius > island.top) {
+        rose = true;
+      }
+    }
+    expect(rose, isTrue);
+    expect(core.standing, same(island));
+    expect(core.ball.position.y, island.top + GameConfig.ballRadius);
+  });
+
+  test('the highest top crossed in one tick wins', () {
+    final low = Island(id: 1, x: 5, top: 9, halfWidth: 1, seed: 1);
+    final high = Island(id: 2, x: 5, top: 9.05, halfWidth: 1, seed: 2);
+    core.islands
+      ..clear()
+      ..addAll([low, high]);
+    fling(const Vec2(5, 9.6), const Vec2(0, -30));
+    core.update(GameConfig.fixedDt);
+    expect(core.standing, same(high));
+  });
+
+  test('a ball may hang over the edge by part of its radius', () {
+    final island = Island(id: 99, x: 5, top: 9, halfWidth: 1, seed: 1);
+    const reach = GameConfig.ballRadius * GameConfig.landSlack;
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(Vec2(island.right + reach - 0.02, 9.5), const Vec2(0, -1));
+    settle(core);
+    expect(core.standing, same(island));
+    // The ball comes to rest on the island, not in the air beside it.
+    expect(core.ball.position.x, island.right);
+
+    core.reset();
+    core.islands
+      ..clear()
+      ..add(island);
+    fling(Vec2(island.right + reach + 0.02, 9.5), const Vec2(0, -1));
+    settle(core);
+    expect(core.standing, isNull);
+  });
+
+  test('dropping off the bottom of the screen ends the round', () {
+    for (var i = 0; i < 4; i++) {
+      jumpToNext(core);
+    }
+    core.update(GameConfig.cameraTime);
+    final standing = core.standing!;
+    expect(core.cameraBottom, greaterThan(standing.top - 20));
+    final hill = groundHeight(pixelLandsGround, core.ball.position.x);
+    expect(hill, lessThan(core.cameraBottom - GameConfig.deathMargin));
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(Vec2(core.ball.position.x < 5 ? -1.5 : 1.5, -0.3));
+    settle(core);
+    expect(core.state, GameState.gameOver);
+    expect(
+      core.ball.position.y + GameConfig.ballRadius,
+      lessThan(core.cameraBottom - GameConfig.deathMargin),
+    );
+    expect(core.beginAim(const Vec2.zero()), isFalse);
+  });
+
+  test('islands far below are dropped while new ones keep coming', () {
+    for (var i = 0; i < 30; i++) {
+      jumpToNext(core);
+      core.update(GameConfig.cameraTime);
+      expect(core.islands.first.top, greaterThan(core.cameraBottom - 7));
+      expect(core.islands.last.top, greaterThan(core.cameraBottom + 40));
+      expect(core.islands.length, lessThan(30));
+    }
+    expect(core.landings, 30);
+  });
+
+  test('a fixed seed replays its islands; without one rounds differ', () {
+    List<int> layout(GameSession session) => [
+      for (final island in session.islands) island.seed,
+    ];
+    final first = layout(core);
+    expect(layout(GameSession(seed: 11)..resize(20)), first);
+    jumpToNext(core);
+    core.reset();
+    expect(layout(core), first);
+
+    final free = GameSession()..resize(20);
+    final before = layout(free);
+    free.reset();
+    expect(layout(free), isNot(before));
+    expect(layout(GameSession()..resize(20)), isNot(before));
+  });
+
+  test('the preview stops where a short hop touches down', () {
+    core.beginAim(const Vec2.zero());
+    core.moveAim(const Vec2(0.25, -0.4));
+    final preview = core.previewTrajectory();
+    expect(preview, hasLength(GameConfig.previewDots));
+    expect(preview.last, isNot(core.launchOrigin));
+    expect(preview[preview.length - 2].x, preview.last.x);
+    core.releaseAim(const Vec2(0.25, -0.4));
+    settle(core);
+    expect(core.state, GameState.idle);
+    expect(core.ball.position.x, closeTo(preview.last.x, 1e-9));
+    expect(core.ball.position.y, closeTo(preview.last.y, 1e-9));
+  });
+
+  test('restart clears the round', () {
+    for (var i = 0; i < 3; i++) {
+      jumpToNext(core);
+    }
+    core.reset();
+    expect(core.state, GameState.idle);
+    expect(core.score, 0);
+    expect(core.landings, 0);
+    expect(core.touchdowns, 0);
+    expect(core.misses, 0);
+    expect(core.cameraBottom, 0);
+    expect(core.standing, isNull);
+    expect(core.lastAward, isNull);
+    expect(core.ball.position.x, GameConfig.startX);
+    expect(core.islands.every((island) => !island.visited), isTrue);
+  });
+}
