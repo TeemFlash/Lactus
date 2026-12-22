@@ -144,6 +144,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _gameChanged() {
     final core = _game.core;
+    _turnScreen();
     if (core.touchdowns < _seenTouchdowns ||
         core.landings < _seenLandings ||
         (_roundRecorded && core.state == GameState.aiming)) {
@@ -203,6 +204,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (mounted) setState(() {});
       });
     }
+  }
+
+  /// Whether the screen was asked to lie on its side.
+  bool _wide = false;
+
+  /// The Wizard Stadium is played with the phone on its side, everything
+  /// else upright.
+  void _turnScreen() {
+    final wide = _game.core.world.wide;
+    if (wide == _wide) return;
+    _wide = wide;
+    unawaited(
+      SystemChrome.setPreferredOrientations(
+        wide
+            ? const [
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]
+            : const [DeviceOrientation.portraitUp],
+      ),
+    );
   }
 
   String _t(String ru, String en) => _profile.language.text(ru, en);
@@ -335,6 +357,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_wide) {
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]),
+      );
+    }
     _profile.removeListener(_profileChanged);
     _game.changes.removeListener(_gameChanged);
     if (widget.profile == null) _profile.dispose();
@@ -343,7 +372,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Vec2 _worldPosition(PointerEvent event, Size viewport) {
-    final unitsPerPixel = GameConfig.worldWidth / viewport.width;
+    final unitsPerPixel = _game.core.worldWidth / viewport.width;
     return Vec2(
       event.localPosition.dx * unitsPerPixel,
       (viewport.height - event.localPosition.dy) * unitsPerPixel +
@@ -403,6 +432,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   /// Under the score away from home: where the ball is and that points
   /// count double there.
+  Widget _score(double height, bool night) => SizedBox(
+    height: height,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '${_game.core.score}',
+        key: const Key('game-score'),
+        semanticsLabel: '${_t('Счёт', 'Score')}: ${_game.core.score}',
+        style: _scoreStyle(night),
+      ),
+    ),
+  );
+
   Widget _worldBadge() {
     final world = _game.core.world;
     if (world.isHome) return const SizedBox.shrink();
@@ -521,12 +563,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       textAlign: TextAlign.center,
       style: _hudTextStyle(light),
     );
-    if (_game.core.world != WorldId.fire) return label;
-    // The hint sits over the lava there, so a dark chip keeps it readable.
+    final world = _game.core.world;
+    if (world != WorldId.fire && !world.wide) return label;
+    // Over the lava or the busy stands a dark chip keeps it readable.
     return DecoratedBox(
-      decoration: const ShapeDecoration(
-        color: Color(0xB33A0E0A),
-        shape: PixelBorder(unit: 2),
+      decoration: ShapeDecoration(
+        color: world.wide ? const Color(0xB31A2348) : const Color(0xB33A0E0A),
+        shape: const PixelBorder(unit: 2),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -546,8 +589,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'The lava is rising: jump higher!',
     ),
     GameState.idle || GameState.aiming when _game.diveWarning => _t(
-      'Волшебник целится, прыгай!',
-      'A wizard is aiming: jump!',
+      'Волшебник рядом, прыгай!',
+      'A wizard is close: jump!',
     ),
     GameState.idle || GameState.aiming when _game.crumbleWarning => _t(
       'Остров рассыпается, прыгай!',
@@ -581,8 +624,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Drag and release to jump onto an island',
     ),
     GameState.gameOver when _game.core.catcher != null => _t(
-      'Мяч поймали! Потяни, чтобы начать заново',
-      'The ball was caught! Drag to play again',
+      'Мяч поймали! Коснись, чтобы начать заново',
+      'The ball was caught! Tap to play again',
     ),
     GameState.gameOver => _t(
       'Потяни, чтобы начать заново',
@@ -693,55 +736,88 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     child: IgnorePointer(
                       child: ValueListenableBuilder<int>(
                         valueListenable: _game.changes,
-                        builder: (context, value, child) => Column(
-                          children: [
-                            SizedBox(
-                              height: widget.debugInput
-                                  ? GameConfig.scoreSize / 2
-                                  : GameConfig.scoreSize,
-                              width: double.infinity,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${_game.core.score}',
-                                  key: const Key('game-score'),
-                                  semanticsLabel:
-                                      '${_t('Счёт', 'Score')}: ${_game.core.score}',
-                                  style: _scoreStyle(night),
-                                ),
-                              ),
-                            ),
-                            _worldBadge(),
-                            _chaseBadge(),
-                            if (_challengeLabel case final label?)
-                              Text(
-                                label,
-                                key: const Key('challenge-progress'),
-                                textAlign: TextAlign.center,
-                                style: _hudTextStyle(night),
-                              ),
-                            // Diagnostics get the room that is left and
-                            // never push the hint off a small screen.
-                            Expanded(
-                              child: widget.debugInput
-                                  ? Align(
-                                      alignment: Alignment.topLeft,
-                                      child: ClipRect(child: _debugOverlay()),
+                        builder: (context, value, child) => _game.turning
+                            ? const SizedBox.shrink()
+                            : Column(
+                                children: [
+                                  // One line across the top when the phone
+                                  // lies on its side.
+                                  if (_game.core.world.wide)
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.centerRight,
+                                            child: _worldBadge(),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                          ),
+                                          child: _score(48, night),
+                                        ),
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: _chaseBadge(),
+                                          ),
+                                        ),
+                                      ],
                                     )
-                                  : _game.core.state == GameState.gameOver &&
-                                        _challenge == null &&
-                                        !_game.carryingOff
-                                  ? Center(
-                                      child: SingleChildScrollView(
-                                        child: _gameOverCard(),
+                                  else ...[
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: _score(
+                                        widget.debugInput
+                                            ? GameConfig.scoreSize / 2
+                                            : GameConfig.scoreSize,
+                                        night,
                                       ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                            if (_instruction case final instruction?)
-                              _hint(instruction, night),
-                          ],
-                        ),
+                                    ),
+                                    _worldBadge(),
+                                  ],
+                                  // The ball starts at the bottom there, so
+                                  // the hint goes to the top.
+                                  if (_game.core.world.wide)
+                                    if (_instruction case final instruction?)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: _hint(instruction, night),
+                                      ),
+                                  if (_challengeLabel case final label?)
+                                    Text(
+                                      label,
+                                      key: const Key('challenge-progress'),
+                                      textAlign: TextAlign.center,
+                                      style: _hudTextStyle(night),
+                                    ),
+                                  // Diagnostics get the room that is left and
+                                  // never push the hint off a small screen.
+                                  Expanded(
+                                    child: widget.debugInput
+                                        ? Align(
+                                            alignment: Alignment.topLeft,
+                                            child: ClipRect(
+                                              child: _debugOverlay(),
+                                            ),
+                                          )
+                                        : _game.core.state ==
+                                                  GameState.gameOver &&
+                                              _challenge == null &&
+                                              !_game.carryingOff
+                                        ? Center(
+                                            child: SingleChildScrollView(
+                                              child: _gameOverCard(),
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                  if (!_game.core.world.wide)
+                                    if (_instruction case final instruction?)
+                                      _hint(instruction, night),
+                                ],
+                              ),
                       ),
                     ),
                   ),
@@ -811,7 +887,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               rules: _worldRules(_game.core.world),
                               ink: _worldInk(_game.core.world),
                               accent: _worldAccent(_game.core.world),
-                              // Clear of the chase clock under the score.
+                              // Clear of the clock and the hint at the top.
                               lower: _game.core.world.chases,
                             ),
                     ),
@@ -1000,7 +1076,7 @@ class _WorldBanner extends StatelessWidget {
       return Opacity(
         opacity: opacity.clamp(0.0, 1.0),
         child: Align(
-          alignment: Alignment(0, lower ? -0.12 : -0.3),
+          alignment: Alignment(0, lower ? 0 : -0.3),
           child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
         ),
       );

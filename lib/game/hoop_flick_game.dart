@@ -12,8 +12,8 @@ import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/sky_pixels.dart';
-import 'art/stadium_art.dart' show chaserRobes, chaserSprite, stadiumGround;
 import 'art/world_skies.dart';
+import 'stadium_picture.dart';
 import 'world_art.dart';
 
 class HoopFlickGame extends FlameGame {
@@ -47,6 +47,7 @@ class HoopFlickGame extends FlameGame {
 
   void restart() {
     core.reset();
+    _followWorld();
     _ballRotation = 0;
     activePointer = null;
     _preview = const [];
@@ -71,7 +72,7 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
-  final _stadiumSky = StadiumSky();
+  StadiumPicture? _stadium;
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
@@ -82,9 +83,6 @@ class HoopFlickGame extends FlameGame {
   bool _lastDive = false;
   bool _lastCarry = false;
 
-  /// The wizards of the chase: for each, three frames facing right and the
-  /// same facing left.
-  List<List<Image>>? _chaserSheets;
   Image? _groundImage;
   String? _groundKey;
 
@@ -107,7 +105,7 @@ class HoopFlickGame extends FlameGame {
   final _pixelArt = Paint()..filterQuality = FilterQuality.none;
 
   double get worldHeight =>
-      hasLayout && size.x > 0 ? GameConfig.worldWidth * size.y / size.x : 0;
+      hasLayout && size.x > 0 ? core.worldWidth * size.y / size.x : 0;
 
   @override
   Future<void> onLoad() async {
@@ -128,6 +126,7 @@ class HoopFlickGame extends FlameGame {
             .then((image) => _portalMarks[world] = image),
       ],
       _load('assets/images/earth.png').then((image) => _moonSky.earth = image),
+      StadiumPicture.load(_load).then((picture) => _stadium = picture),
     ]);
   }
 
@@ -167,11 +166,18 @@ class HoopFlickGame extends FlameGame {
 
   void pointerDown(int pointer, Vec2 position) {
     var accepted = false;
-    if (activePointer == null && !paused && isLoaded) {
+    if (activePointer == null && !paused && isLoaded && !turning) {
       if (core.state == GameState.gameOver) {
         final previousCamera = core.cameraBottom;
+        final turned = core.world.wide;
         core.reset();
         _ballRotation = 0;
+        if (turned) {
+          // The phone turns back upright first; this touch only starts over.
+          _followWorld();
+          _notePointer('down', pointer, position, false);
+          return;
+        }
         // The Listener converted this point before resetting the camera.
         position = Vec2(position.x, position.y - previousCamera);
       }
@@ -243,9 +249,34 @@ class HoopFlickGame extends FlameGame {
     if (_menuPaused) pauseEngine();
   }
 
+  /// How long the round waits for the phone to turn on the way into the
+  /// Wizard Stadium and out of it; a screen that cannot turn plays on as it
+  /// is after that.
+  static const turnWait = 1.0;
+  double _turnLeft = 0;
+
+  /// Whether the screen is turning on its side or back: the round waits,
+  /// covered up.
+  bool get turning => _turnLeft > 0 && core.world.wide != (size.x > size.y);
+
+  /// Notices that the ball is in another world, whose size may differ.
+  void _followWorld() {
+    if (core.world == _shownWorld) return;
+    if (core.world.wide != _shownWorld.wide) _turnLeft = turnWait;
+    _shownWorld = core.world;
+    core.resize(worldHeight);
+    _arrivalCamera = core.cameraBottom;
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
+    if (turning) {
+      _turnLeft -= dt;
+      if (!turning) changes.value++;
+      return;
+    }
+    _turnLeft = 0;
     core.update(dt);
     if (core.state == GameState.flying) {
       _ballRotation += core.ball.velocity.x * GameConfig.ballSpin * dt;
@@ -261,10 +292,7 @@ class HoopFlickGame extends FlameGame {
     _preview = core.state == GameState.aiming
         ? core.previewTrajectory()
         : const [];
-    if (core.world != _shownWorld) {
-      _shownWorld = core.world;
-      _arrivalCamera = core.cameraBottom;
-    }
+    _followWorld();
     // The sky of the world a portal leads to is drawn before the ride.
     if (core.portal?.destination case final destination?
         when hasLayout && size.x > 0) {
@@ -321,13 +349,8 @@ class HoopFlickGame extends FlameGame {
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
-    _stadiumSky.dispose();
-    for (final sheet in _chaserSheets ?? const <List<Image>>[]) {
-      for (final image in sheet) {
-        image.dispose();
-      }
-    }
-    _chaserSheets = null;
+    _stadium?.dispose();
+    _stadium = null;
     _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
@@ -346,7 +369,7 @@ class HoopFlickGame extends FlameGame {
 
   // ── rendering ───────────────────────────────────────────────────────────
 
-  double get _unit => size.x / GameConfig.worldWidth;
+  double get _unit => size.x / core.worldWidth;
 
   /// Screen pixels per art pixel.
   double get _pixel => _unit / GameConfig.islandPixelsPerUnit;
@@ -371,7 +394,6 @@ class HoopFlickGame extends FlameGame {
   bool get eruptionWarning =>
       core.eruption != null && core.state != GameState.gameOver;
 
-  /// A wizard of the chase is aiming at the ball or diving at it.
   /// How long the wizard who caught the ball is seen flying off with it
   /// before the game over card comes up.
   static const catchShow = 1.0;
@@ -382,6 +404,7 @@ class HoopFlickGame extends FlameGame {
       core.catcher != null &&
       core.simulationTime - core.caughtTime < catchShow;
 
+  /// A wizard of the chase is winding up to lunge at the resting ball.
   bool get diveWarning =>
       core.diveComing &&
       (core.state == GameState.idle || core.state == GameState.aiming);
@@ -408,10 +431,20 @@ class HoopFlickGame extends FlameGame {
     WorldId.ice => _iceSky,
     WorldId.moon => _moonSky,
     WorldId.fire => _fireSky,
-    WorldId.stadium => _stadiumSky,
+    WorldId.stadium => null,
   };
 
   void _paintBackdrop(Canvas canvas) {
+    if (core.world.wide) {
+      _stadium?.paint(
+        canvas,
+        Size(size.x, size.y),
+        bottom: core.cameraBottom * _unit,
+        time: core.simulationTime,
+        clock: core.chaseLeft,
+      );
+      return;
+    }
     final sky = _skyOf(core.world);
     if (sky != null) {
       sky.paint(
@@ -424,7 +457,6 @@ class HoopFlickGame extends FlameGame {
               GameConfig.islandPixelsPerUnit,
           time: core.simulationTime,
           eruption: core.eruption,
-          clock: core.chaseLeft,
         ),
       );
       _paintFarGround(canvas);
@@ -470,7 +502,6 @@ class HoopFlickGame extends FlameGame {
           colors: switch (core.world) {
             WorldId.ice => snowGround,
             WorldId.fire => fireGround,
-            WorldId.stadium => stadiumGround,
             _ => lunarSurface,
           },
           seed: 3,
@@ -704,189 +735,118 @@ class HoopFlickGame extends FlameGame {
       );
     }
     _drawWarp(canvas);
+    if (turning) {
+      _dot.color = const Color(0xFF14285E);
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), _dot);
+    }
   }
 
-  /// The wizards of the chase on their brooms, twice as fine as the
-  /// islands like the stadium behind them. Sparkles trail from the straw;
-  /// one that aims stops with its wand on the spot where the ball is, a
-  /// ring of light round the spot and a dotted line running out to it, and
-  /// a burst of stars marks the catch.
+  /// The wizards of the chase on their brooms, on the grid of the stadium's
+  /// picture. Sparkles trail from the straw; one that winds up to lunge has
+  /// a "!" over its hat while a ring of light closes in on the ball, and a
+  /// burst of stars marks the catch.
   void _drawChasers(Canvas canvas) {
-    final chasers = core.chasers;
-    if (chasers.isEmpty) return;
-    final sheets = _chaserSheets ??= [
-      for (final robe in chaserRobes)
-        [
-          for (final mirror in [false, true])
-            for (var frame = 0; frame < 3; frame++)
-              rasterizePixels(() {
-                final image = chaserSprite(
-                  frame,
-                  robe: robe.robe,
-                  hat: robe.hat,
-                  scarf: robe.scarf,
-                  hair: robe.hair,
-                );
-                return mirror ? _mirrored(image) : image;
-              }()),
-        ],
-    ];
-    final fine = _pixel / 2;
+    final stadium = _stadium;
+    if (stadium == null || core.chasers.isEmpty) return;
+    final fine = size.x / stadium.width;
     final t = core.simulationTime;
     void dot(double x, double y, double size, Color color) {
       _dot.color = color;
       canvas.drawRect(Rect.fromLTWH(x, y, size, size), _dot);
     }
 
-    for (final chaser in chasers) {
-      final sheet = sheets[chaser.index % sheets.length];
+    void mark(double x, double y, double size, Color color) {
+      dot(x - fine, y - fine, size + 2 * fine, const Color(0xCC2A0E12));
+      dot(x, y, size, color);
+    }
+
+    final ball = Offset(
+      _screenX(core.ball.position.x),
+      _screenY(core.ball.position.y),
+    );
+    for (final chaser in core.chasers) {
       final aiming = chaser.mode == ChaserMode.aiming;
       final diving = chaser.mode == ChaserMode.diving;
-      final frame = aiming
-          ? 2
-          : ((t * (diving ? 16 : 8)).floor() + chaser.index) % 2;
-      final image = sheet[(chaser.facing > 0 ? 0 : 3) + frame];
-      final bob = aiming || diving
+      final resting = chaser.mode == ChaserMode.resting;
+      final facing = chaser.facing.toDouble();
+      final bob = aiming || diving ? 0.0 : math.sin(t * 4 + chaser.index * 2);
+      final shake = aiming ? math.sin(t * 60) * 1.5 * fine : 0.0;
+      final at = Offset(
+        _screenX(chaser.position.x) + shake,
+        _screenY(chaser.position.y) + bob * 3 * fine,
+      );
+      // The broom points where it flies.
+      final v = chaser.velocity;
+      final speed = v.length;
+      final tilt = resting || speed < 0.5
           ? 0.0
-          : math.sin(t * 3 + chaser.index * 2) * 0.06;
-      final cx = _screenX(chaser.position.x);
-      final cy = _screenY(chaser.position.y + bob);
-      final left = cx - image.width / 2 * fine;
-      final top = cy - image.height / 2 * fine;
-      // Sparkles trailing from the straw.
-      final back = -chaser.facing.toDouble();
-      final trail = diving ? 10 : 6;
-      for (var i = 1; i <= trail; i++) {
-        final sx = cx + back * (26 + i * (diving ? 7 : 4)) * fine;
-        final sy =
-            cy +
-            (10 + (hash01(chaser.index, i, (t * 12).floor()) * 6 - 3)) * fine;
+          : (-math.atan2(v.y, v.x.abs()) * 0.7).clamp(-0.7, 0.7);
+      final trail = diving ? 14 : 7;
+      for (var i = 1; i <= trail && speed > 0.8; i++) {
+        final back = (34 + i * (diving ? 9 : 5)) * fine / speed;
+        final age = (t * 14).floor();
         dot(
-          (sx / fine).floorToDouble() * fine,
-          (sy / fine).floorToDouble() * fine,
-          fine * (i.isEven ? 2 : 1),
-          (i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF))
-              .withValues(alpha: (1 - i / (trail + 1)) * 0.85),
+          at.dx - v.x * back + (hash01(chaser.index, i, age) * 8 - 4) * fine,
+          at.dy +
+              v.y * back +
+              (12 + hash01(chaser.index, i, age + 7) * 10 - 5) * fine,
+          fine * (i.isEven ? 4 : 2),
+          (i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFFFFFFFF))
+              .withValues(alpha: (1 - i / (trail + 1)) * 0.9),
         );
       }
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        Rect.fromLTWH(
-          (left / fine).roundToDouble() * fine,
-          (top / fine).roundToDouble() * fine,
-          image.width * fine,
-          image.height * fine,
-        ),
-        _sprite,
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        ..scale(facing * fine, fine)
+        ..rotate(tilt);
+      stadium.paintWizard(
+        canvas,
+        chaser.index,
+        (t * (diving ? 18 : 9)).floor() + chaser.index,
       );
+      canvas.restore();
       if (!aiming) continue;
-      // The aim: a glow at the wand's tip and a dotted line to the ball,
-      // filling in as the dive comes closer.
       final into = ((t - chaser.since) / core.chaseAim).clamp(0.0, 1.0);
-      final tipX = cx + chaser.facing * (53 - 28) * fine;
-      final tipY = cy + (8 - 18) * fine;
-      final pulse = 0.5 + 0.5 * math.sin(t * 18);
-      dot(
-        tipX - 3 * fine,
-        tipY - 3 * fine,
-        7 * fine,
-        const Color(0xFFFF6A4A).withValues(alpha: 0.25 + 0.25 * pulse),
-      );
-      dot(
-        tipX - fine,
-        tipY - fine,
-        3 * fine,
-        const Color(0xFFFFF4C0).withValues(alpha: 0.9),
-      );
-      final bx = _screenX(chaser.target.x);
-      final by = _screenY(chaser.target.y);
-      final ballR = (_screenX(GameConfig.ballRadius) - _screenX(0)).abs();
-      void mark(double x, double y, double size, Color color) {
-        final sx = (x / fine).floorToDouble() * fine;
-        final sy = (y / fine).floorToDouble() * fine;
-        dot(sx - fine, sy - fine, size + 2 * fine, const Color(0xCC2A0E12));
-        dot(sx, sy, size, color);
-      }
-
-      // The spot it aims at: a ring of light round the ball that closes in
-      // as the dive comes nearer, with four ticks like a sight.
       final red = Color.lerp(
         const Color(0xFFFFB04A),
         const Color(0xFFFF3A3A),
         into,
       )!;
-      final ring = ballR + (26 - 14 * into) * fine;
+      final ring = GameConfig.ballRadius * _unit + (34 - 26 * into) * fine;
       for (var i = 0; i < 16; i++) {
-        final a = i / 16 * math.pi * 2 + t * 2.5;
+        final a = i / 16 * math.pi * 2 + t * 3;
         mark(
-          bx + math.cos(a) * ring,
-          by + math.sin(a) * ring,
-          2 * fine,
-          red.withValues(alpha: 0.75 + 0.25 * pulse),
+          ball.dx + math.cos(a) * ring,
+          ball.dy + math.sin(a) * ring,
+          3 * fine,
+          red,
         );
       }
-      for (var i = 0; i < 4; i++) {
-        final a = i * math.pi / 2;
-        for (var j = 0; j < 3; j++) {
-          final r = ring + (4 + j * 2) * fine;
-          mark(bx + math.cos(a) * r, by + math.sin(a) * r, 2 * fine, red);
-        }
-      }
-      // A dotted line from the wand towards it, filling in.
-      const dots = 16;
-      final dx = bx - tipX;
-      final dy = by - tipY;
-      final reach = math.sqrt(dx * dx + dy * dy);
-      final stop = reach <= ring ? 0.0 : 1 - ring / reach;
-      for (var i = 1; i < dots; i++) {
-        final k = i / dots * stop;
-        if (i / dots > into + 0.08) break;
-        mark(
-          tipX + dx * k,
-          tipY + dy * k,
-          2 * fine,
-          red.withValues(alpha: 0.6 + 0.4 * pulse),
-        );
-      }
-      // A blinking "!" over its hat.
-      if (pulse > 0.25) {
-        final ex = cx - fine;
-        final ey = top - 12 * fine;
+      if ((t * 12).floor().isEven) {
+        final ex = at.dx - 2 * fine;
+        final ey = at.dy - 60 * fine;
         for (var j = 0; j < 4; j++) {
-          mark(ex, ey + j * 2 * fine, 2 * fine, const Color(0xFFFF4A3A));
+          mark(ex, ey + j * 4 * fine, 4 * fine, const Color(0xFFFF4A3A));
         }
-        mark(ex, ey + 10 * fine, 2 * fine, const Color(0xFFFF4A3A));
+        mark(ex, ey + 20 * fine, 4 * fine, const Color(0xFFFF4A3A));
       }
     }
     if (core.catcher == null) return;
     // The catch: stars burst from the ball.
     final age = t - core.caughtTime;
     if (age > 1.2) return;
-    final bx = _screenX(core.ball.position.x);
-    final by = _screenY(core.ball.position.y);
     for (var i = 0; i < 14; i++) {
       final a = i / 14 * math.pi * 2;
-      final r = (6 + age * 60) * fine;
+      final r = (30 + age * 90) * fine;
       dot(
-        bx + math.cos(a) * r,
-        by + math.sin(a) * r,
-        fine * (i.isEven ? 3 : 2),
+        ball.dx + math.cos(a) * r,
+        ball.dy + math.sin(a) * r,
+        fine * (i.isEven ? 6 : 4),
         (i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF))
             .withValues(alpha: (1 - age / 1.2).clamp(0.0, 1.0)),
       );
     }
-  }
-
-  /// [image] turned to face the other way.
-  static PixelImage _mirrored(PixelImage image) {
-    final out = PixelImage(image.width, image.height);
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        out.put(image.width - 1 - x, y, image.at(x, y));
-      }
-    }
-    return out;
   }
 
   /// The ride covers everything, the ball included: it closes on the portal

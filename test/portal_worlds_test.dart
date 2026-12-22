@@ -91,10 +91,18 @@ void main() {
   });
 
   /// Climbs to the end of the current world's road; in the Wizard Stadium,
-  /// holds out against the wizards until the portal opens.
+  /// waits for the portal with the wizards held off at the far side.
   void climbToEnd(GameSession core) {
     if (core.world.chases) {
-      holdOut(core);
+      while (!core.chaseWon) {
+        for (final chaser in core.chasers) {
+          chaser
+            ..position = const Vec2(0.5, 9)
+            ..mode = ChaserMode.resting
+            ..since = core.simulationTime;
+        }
+        core.update(0.05);
+      }
       return;
     }
     var hops = 0;
@@ -141,11 +149,12 @@ void main() {
       order.add(game.world);
       // A new road starts above the island the ball came out on; in the
       // stadium the chase begins instead of a count of islands.
-      expect(game.nextIsland, isNotNull);
       if (game.world.chases) {
+        expect(game.nextIsland, isNull);
         expect(game.islandsLeft, isNull);
         expect(game.chaseLeft, closeTo(GameConfig.chaseTime, 0.5));
       } else {
+        expect(game.nextIsland, isNotNull);
         expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
       }
     }

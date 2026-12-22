@@ -272,118 +272,122 @@ class GameMenu extends StatelessWidget {
     ),
   );
 
-  Widget _pause(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          _iconButton(
-            key: 'open-settings',
-            icon: Icons.settings_rounded,
-            label: _t('Настройки', 'Settings'),
-            onTap: () => onPage(MenuPage.settings),
-          ),
-          // This round's score and the best one, together.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _t('СЧЁТ  $score', 'SCORE  $score'),
-                  key: const Key('pause-score'),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: _ink, fontSize: 22),
-                ),
-                Text(
-                  _t(
-                    'РЕКОРД  ${math.max(score, profile.bestScore)}',
-                    'BEST  ${math.max(score, profile.bestScore)}',
-                  ),
-                  key: const Key('pause-best'),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: _muted, fontSize: 15),
-                ),
-              ],
+  Widget _pause(BuildContext context) {
+    // A phone on its side has little height: closer together, all fits.
+    final low = MediaQuery.sizeOf(context).height < 480;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _iconButton(
+              key: 'open-settings',
+              icon: Icons.settings_rounded,
+              label: _t('Настройки', 'Settings'),
+              onTap: () => onPage(MenuPage.settings),
             ),
-          ),
-        ],
-      ),
-      const Spacer(),
-      Text(
-        _t('ПАУЗА', 'PAUSED'),
-        textAlign: TextAlign.center,
-        style: _look.titleFont == null
-            ? TextStyle(
-                color: _muted,
-                fontSize: 46,
-                fontWeight: FontWeight.w900,
-              )
-            : _titleStyle(46).copyWith(
-                shadows: [
-                  Shadow(color: _look.background, offset: const Offset(3, 3)),
+            // This round's score and the best one, together.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _t('СЧЁТ  $score', 'SCORE  $score'),
+                    key: const Key('pause-score'),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: _ink, fontSize: 22),
+                  ),
+                  Text(
+                    _t(
+                      'РЕКОРД  ${math.max(score, profile.bestScore)}',
+                      'BEST  ${math.max(score, profile.bestScore)}',
+                    ),
+                    key: const Key('pause-best'),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: _muted, fontSize: 15),
+                  ),
                 ],
               ),
-      ),
-      const Spacer(),
-      const SizedBox(height: 28),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // One clear way back into the game, the biggest and lowest
-            // button but one; then the two ways out; then the extras.
-            _PillButton(
-              controlKey: 'resume-game',
-              label: _t('ПРОДОЛЖИТЬ', 'RESUME'),
-              icon: Icons.play_arrow_rounded,
-              color: _blue,
-              onTap: onResume,
-              large: true,
-            ),
-            const SizedBox(height: 16),
-            _pairOrColumn(context, [
-              if (onRestart != null)
-                _pill(
-                  key: 'restart-game',
-                  label: _t('ЗАНОВО', 'RESTART'),
-                  icon: Icons.replay_rounded,
-                  color: _look.secondary,
-                  onTap: onRestart,
-                ),
-              _pill(
-                key: 'go-home',
-                label: _t('В МЕНЮ', 'MENU'),
-                icon: Icons.home_rounded,
-                color: _look.secondary,
-                onTap: onHome,
-              ),
-            ]),
-            const SizedBox(height: 18),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                _textAction(
-                  key: 'open-balls',
-                  label: _t('МОЙ МЯЧ', 'MY BALL'),
-                  icon: Icons.sports_basketball_rounded,
-                  onTap: () => onPage(MenuPage.balls),
-                ),
-                _textAction(
-                  key: 'open-records',
-                  label: _t('РЕКОРДЫ', 'HIGH SCORES'),
-                  icon: Icons.leaderboard_rounded,
-                  onTap: () => onPage(MenuPage.records),
-                ),
-              ],
             ),
           ],
         ),
-      ),
-    ],
-  );
+        const Spacer(),
+        Text(
+          _t('ПАУЗА', 'PAUSED'),
+          textAlign: TextAlign.center,
+          style: _look.titleFont == null
+              ? TextStyle(
+                  color: _muted,
+                  fontSize: low ? 32 : 46,
+                  fontWeight: FontWeight.w900,
+                )
+              : _titleStyle(low ? 32 : 46).copyWith(
+                  shadows: [
+                    Shadow(color: _look.background, offset: const Offset(3, 3)),
+                  ],
+                ),
+        ),
+        const Spacer(),
+        SizedBox(height: low ? 6 : 28),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // One clear way back into the game, the biggest and lowest
+              // button but one; then the two ways out; then the extras.
+              _PillButton(
+                controlKey: 'resume-game',
+                label: _t('ПРОДОЛЖИТЬ', 'RESUME'),
+                icon: Icons.play_arrow_rounded,
+                color: _blue,
+                onTap: onResume,
+                large: true,
+              ),
+              SizedBox(height: low ? 8 : 16),
+              _pairOrColumn(context, [
+                if (onRestart != null)
+                  _pill(
+                    key: 'restart-game',
+                    label: _t('ЗАНОВО', 'RESTART'),
+                    icon: Icons.replay_rounded,
+                    color: _look.secondary,
+                    onTap: onRestart,
+                  ),
+                _pill(
+                  key: 'go-home',
+                  label: _t('В МЕНЮ', 'MENU'),
+                  icon: Icons.home_rounded,
+                  color: _look.secondary,
+                  onTap: onHome,
+                ),
+              ]),
+              SizedBox(height: low ? 4 : 18),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _textAction(
+                    key: 'open-balls',
+                    label: _t('МОЙ МЯЧ', 'MY BALL'),
+                    icon: Icons.sports_basketball_rounded,
+                    onTap: () => onPage(MenuPage.balls),
+                  ),
+                  _textAction(
+                    key: 'open-records',
+                    label: _t('РЕКОРДЫ', 'HIGH SCORES'),
+                    icon: Icons.leaderboard_rounded,
+                    onTap: () => onPage(MenuPage.records),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   /// Two buttons side by side, or stacked when large text needs the room.
   Widget _pairOrColumn(BuildContext context, List<Widget> buttons) {

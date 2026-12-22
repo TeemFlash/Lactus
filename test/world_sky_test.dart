@@ -1,15 +1,19 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart' show decodeImageFromList;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hoop_flick/game/art/highland_art.dart';
+import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game/art/ice_art.dart';
-import 'package:hoop_flick/game/art/island_pixels.dart';
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/stadium_art.dart';
-import 'package:hoop_flick/game/art/stadium_scene.dart';
+import 'package:hoop_flick/game/stadium_picture.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('a banded sky runs from the first stop to the last', () {
     const stops = [0xFF000010, 0xFF000020, 0xFF000030, 0xFF000040];
     final sky = bandedSky(40, 120, stops, seam: 12);
@@ -296,116 +300,44 @@ void main() {
     expect(gold, greaterThan(30));
   });
 
-  test(
-    'the stadium: eight towers round a striped pitch, rings at both ends',
-    () {
-      const width = 540;
-      final scene = stadiumScene(width: width);
-      final image = scene.image;
-      expect(image.width, width);
-      expect(image.height, stadiumSceneHeight(width));
-      // The earth fills the bottom, sinking into the dark; the sky shows
-      // between the towers at the top.
-      for (var x = 0; x < width; x++) {
-        final c = image.at(x, image.height - 1);
-        expect(c >>> 24, isNonZero, reason: '$x');
-        expect((c >> 16 & 255) + (c >> 8 & 255) + (c & 255), lessThan(120));
-      }
-      final row = [for (var x = 0; x < width; x++) image.at(x, 30)];
-      expect(row.where((c) => c == 0).length, greaterThan(width ~/ 2));
-      // A flag on every tower, in the colours of its team.
-      expect(scene.flags.length, 8);
-      for (final (x, y, team) in scene.flags) {
-        expect(image.contains(x, y), isTrue);
-        expect(team, inInclusiveRange(0, 3));
-      }
-      // The towers' chequered cloth, the emblems sewn on it.
-      for (final team in stadiumTeams.take(4)) {
-        expect(
-          image.pixels.where((c) => c == team.cloth).length,
-          greaterThan(40),
-          reason: team.cloth.toRadixString(16),
-        );
-      }
-      int count(bool Function(int c) test, int from, int to) {
-        var n = 0;
-        for (var y = 0; y < image.height; y++) {
-          for (var x = from; x < to; x++) {
-            if (test(image.at(x, y))) n++;
-          }
-        }
-        return n;
-      }
-
-      // Three gold rings on poles at each end, and sand round their feet.
-      bool gold(int c) => c == 0xFFE8BE48 || c == 0xFFF8D870;
-      bool sand(int c) => c == 0xFFE8D29A || c == 0xFFD8BE84;
-      expect(count(gold, 0, width ~/ 3), greaterThan(60));
-      expect(count(gold, width * 2 ~/ 3, width), greaterThan(60));
-      expect(
-        count(gold, width ~/ 3, width * 2 ~/ 3),
-        lessThan(8),
-        reason: 'only the knobs on the flag poles',
-      );
-      expect(count(sand, 0, width ~/ 3), greaterThan(400));
-      expect(count(sand, width * 2 ~/ 3, width), greaterThan(400));
-      // A chalk line down the middle of the pitch.
-      expect(
-        count((c) => c == 0xFFF2F6EA, width ~/ 2 - 2, width ~/ 2 + 2),
-        greaterThan(30),
-      );
-      // Spectators who can cheer, with faces; lanterns, four torches by the
-      // two gates, and the scoreboard's display.
-      expect(scene.crowd.length, greaterThan(40));
-      for (final fan in scene.crowd) {
-        expect(image.at(fan.x + 2, fan.y + 2), fan.skin, reason: 'a face');
-      }
-      expect(scene.lamps.length, greaterThanOrEqualTo(10));
-      expect(scene.torches.length, 4);
-      final (bx, by) = scene.board;
-      expect(image.at(bx + 3, by + 2), 0xFF1E262E);
-      expect(
-        image.at(bx + stadiumBoardWidth - 1, by + stadiumBoardHeight - 1),
-        0xFF1E262E,
-      );
-    },
-  );
-
-  test('riders sweep across, fans cheer, the scoreboard counts down', () {
-    // Riders cross each way in turn.
-    expect(StadiumSky.ridersAt(0), isNull);
-    final first = StadiumSky.ridersAt(StadiumSky.ridersEvery / 2)!;
-    final second = StadiumSky.ridersAt(StadiumSky.ridersEvery * 1.5)!;
-    expect(first.across, closeTo(0.5, 0.01));
-    expect(first.right, isNot(second.right));
-    // A wave runs along the stands, then the crowd sits a while.
-    expect(StadiumSky.waveAt(StadiumSky.waveTime / 2), closeTo(0.5, 0.01));
-    expect(StadiumSky.waveAt(StadiumSky.waveTime + 1), isNull);
-    expect(StadiumSky.waveAt(StadiumSky.waveEvery + 0.1), isNotNull);
+  test('the scoreboard counts the chase down, or runs a match clock', () {
     // The time left in the chase, rounded up; the match clock without one.
-    expect(StadiumSky.clockText(30, 0), '0:30');
-    expect(StadiumSky.clockText(9.2, 0), '0:10');
-    expect(StadiumSky.clockText(0, 0), '0:00');
-    expect(StadiumSky.clockText(null, 3), '1:33');
+    expect(StadiumPicture.clockText(30, 0), '0:30');
+    expect(StadiumPicture.clockText(9.2, 0), '0:10');
+    expect(StadiumPicture.clockText(0, 0), '0:00');
+    expect(StadiumPicture.clockText(null, 3), '1:33');
   });
 
-  test('each team has an emblem of its own', () {
-    bool covers(StadiumEmblem e, double u, double v) => emblemCovers(e, u, v);
-    for (final e in StadiumEmblem.values) {
-      expect(covers(e, 0.99, 0.99), isFalse, reason: '$e leaves the corner');
+  test('the stadium picture has the proportions of the arena', () async {
+    final image = await decodeImageFromList(
+      File('assets/worlds/stadium.jpg').readAsBytesSync(),
+    );
+    expect((image.width, image.height), (1344, 756));
+    expect(
+      image.width / image.height,
+      closeTo(GameConfig.arenaWidth / GameConfig.arenaHeight, 1e-6),
+    );
+  });
+
+  test('three wizards of four frames each, cut clean out of the sky', () async {
+    final sheet = await decodeImageFromList(
+      File('assets/images/wizards.png').readAsBytesSync(),
+    );
+    expect((sheet.width, sheet.height), (79 * 4, 69 * 3));
+    final data = (await sheet.toByteData())!;
+    int alpha(int x, int y) => data.getUint8((y * sheet.width + x) * 4 + 3);
+    for (var row = 0; row < 3; row++) {
+      for (var frame = 0; frame < 4; frame++) {
+        var solid = 0;
+        for (var y = 0; y < 69; y++) {
+          for (var x = 0; x < 79; x++) {
+            if (alpha(frame * 79 + x, row * 69 + y) > 200) solid++;
+          }
+        }
+        expect(alpha(frame * 79, row * 69), 0, reason: 'a clear corner');
+        expect(solid, inInclusiveRange(900, 79 * 69 ~/ 2));
+      }
     }
-    expect(covers(StadiumEmblem.star, 0, 0), isTrue);
-    expect(covers(StadiumEmblem.star, 0, -0.9), isTrue, reason: 'a point');
-    expect(covers(StadiumEmblem.star, 0, 0.9), isFalse, reason: 'between');
-    expect(covers(StadiumEmblem.ring, 0, 0), isFalse);
-    expect(covers(StadiumEmblem.ring, 0.75, 0), isTrue);
-    expect(covers(StadiumEmblem.crescent, -0.7, 0), isTrue);
-    expect(covers(StadiumEmblem.crescent, 0.5, 0), isFalse);
-    expect(covers(StadiumEmblem.diamond, 0, 0.9), isTrue);
-    expect(covers(StadiumEmblem.diamond, 0.85, 0), isFalse);
-    expect(covers(StadiumEmblem.sun, 0, 0), isTrue);
-    // Every team flies its own emblem.
-    expect(stadiumTeams.map((t) => t.emblem).toSet().length, 5);
   });
 
   test('a tower flag flaps, forked at its free end', () {
@@ -420,178 +352,5 @@ void main() {
       expect(solid, inInclusiveRange(1, 4));
       expect(flag.at(0, 2) >>> 24, isNonZero, reason: 'tied to the pole');
     }
-  });
-
-  test('a chasing wizard: pointed hat, face, broom; it aims a wand', () {
-    final r = chaserRobes[0];
-    PixelImage frame(int f) =>
-        chaserSprite(f, robe: r.robe, hat: r.hat, scarf: r.scarf, hair: r.hair);
-    final flying = frame(0);
-    expect(flying.width, 56);
-    expect(flying.height, 36);
-    expect(
-      [for (var x = 0; x < 56; x++) flying.at(x, 0)].where((c) => c != 0),
-      isNotEmpty,
-      reason: 'the tip of the hat at the top',
-    );
-    expect(flying.pixels.where((c) => c == 0xFFF2C8A0).length, greaterThan(20));
-    expect(flying.at(4, 27) >>> 24, isNonZero, reason: 'straw at the back');
-    expect(flying.at(55, 26) >>> 24, isNonZero, reason: 'the handle');
-    expect(frame(1).pixels, isNot(flying.pixels), reason: 'the cape flutters');
-    // Aiming, the wand points ahead with a light at its tip.
-    expect(flying.at(53, 8), 0);
-    expect(frame(2).at(53, 8), 0xFFFFF4C0);
-  });
-
-  test('a rider wears a pointed hat and sits on a broom', () {
-    final rider = broomRider(
-      0,
-      robe: 0xFF6A3EA8,
-      hat: 0xFF4A2A86,
-      scarf: 0xFFEA8030,
-      hair: 0xFFE0903A,
-    );
-    // The crown of the hat is the top of the picture, the straw the back.
-    final top = [
-      for (var x = 0; x < rider.width; x++)
-        if (rider.at(x, 0) != 0) x,
-    ];
-    expect(top, isNotEmpty);
-    expect(rider.at(0, 13) >>> 24, isNonZero, reason: 'straw at the back');
-    expect(rider.at(rider.width - 1, 13) >>> 24, isNonZero, reason: 'handle');
-    expect(rider.pixels.where((c) => c == 0xFF4A2A86).length, greaterThan(8));
-    expect(
-      broomRider(1, robe: 1, hat: 2, scarf: 3, hair: 4).pixels,
-      isNot(broomRider(0, robe: 1, hat: 2, scarf: 3, hair: 4).pixels),
-      reason: 'the cape flutters',
-    );
-  });
-
-  test('a summer cloud is white on top and blue-grey underneath', () {
-    final cloud = cumulus(width: 90, height: 32, seed: 1);
-    int count(int Function(int y) rows, int color) {
-      var n = 0;
-      for (var y = rows(0); y < rows(1); y++) {
-        for (var x = 0; x < cloud.width; x++) {
-          if (cloud.at(x, y) == color) n++;
-        }
-      }
-      return n;
-    }
-
-    final half = cloud.height ~/ 2;
-    final whiteTop = count((e) => e == 0 ? 0 : half, 0xFFFFFFFF);
-    final whiteBottom = count((e) => e == 0 ? half : cloud.height, 0xFFFFFFFF);
-    expect(whiteTop, greaterThan(whiteBottom));
-    // The flat underside is the deepest shade, and the corners are sky.
-    expect(cloud.at(cloud.width ~/ 2, cloud.height - 1), 0xFF90AADA);
-    expect(cloud.at(0, 0), 0);
-    expect(cloud.at(cloud.width - 1, 0), 0);
-  });
-
-  test('green mountains: bare rock on top, forest and haze at the foot', () {
-    const colors = HighlandColors(
-      grass: [0xFF9CCB64, 0xFF7CB454, 0xFF5E984A, 0xFF487E44],
-      rock: [0xFFC8C8BE, 0xFFA2A6A2, 0xFF7E8686, 0xFF5E686C],
-      forest: [0xFF4C8A48, 0xFF33683C, 0xFF224C30],
-      haze: 0xFF8CBCD8,
-    );
-    final range = highlandRange(
-      width: 200,
-      height: 100,
-      seed: 9,
-      colors: colors,
-      low: 0.5,
-    );
-    // Every column stands on the bottom edge, in the haze.
-    for (var x = 0; x < range.width; x++) {
-      expect(range.at(x, range.height - 1), colors.haze, reason: '$x');
-    }
-    int share(Iterable<int> tones, int from, int to) {
-      var hits = 0;
-      var all = 0;
-      for (var y = from; y < to; y++) {
-        for (var x = 0; x < range.width; x++) {
-          final c = range.at(x, y);
-          if (c == 0) continue;
-          all++;
-          if (tones.contains(c)) hits++;
-        }
-      }
-      return all == 0 ? 0 : hits * 100 ~/ all;
-    }
-
-    // Rock on the summits, forest low down.
-    expect(share(colors.rock, 0, 35), greaterThan(share(colors.rock, 55, 75)));
-    expect(share(colors.forest, 55, 75), greaterThan(12));
-    expect(share(colors.forest, 0, 25), lessThan(10));
-  });
-
-  test('a wood of round trees and pines stands on a meadow', () {
-    final wood = woodland(width: 200, height: 60, seed: 4);
-    for (var x = 0; x < wood.width; x++) {
-      expect(wood.at(x, wood.height - 1) >>> 24, isNonZero, reason: '$x');
-    }
-    // Treetops break the skyline: some columns are sky high up, some not.
-    final row = [for (var x = 0; x < wood.width; x++) wood.at(x, 30)];
-    expect(row.where((c) => c == 0), isNotEmpty);
-    expect(row.where((c) => c != 0), isNotEmpty);
-    expect(
-      wood.pixels.where((c) => c == 0xFF5A3A22),
-      isNotEmpty,
-      reason: 'a trunk',
-    );
-  });
-
-  test('the castle stands on a grey cliff, a waterfall down its side', () {
-    final castle = cliffCastle();
-    final image = castle.image;
-    // Slate roofs at the top, grey rock down to the bottom.
-    expect(
-      [
-        for (var y = 0; y < 30; y++)
-          for (var x = 0; x < 112; x++) image.at(x, y),
-      ].where((c) => c == 0xFF6078AA || c == 0xFF4A6090),
-      isNotEmpty,
-    );
-    int rockIn(int y) =>
-        [for (var x = 0; x < image.width; x++) image.at(x, y)]
-            .where((c) => c != 0)
-            .length;
-    expect(rockIn(image.height - 1), greaterThan(rockIn(70)));
-    expect(image.at(0, 0), 0, reason: 'sky round the towers');
-    // The waterfall runs down the cliff and is lost in spray.
-    final fall = castle.fall;
-    var water = 0;
-    for (var y = fall.top; y < fall.bottom; y++) {
-      if (image.at(fall.x, y) == 0xFFFFFFFF) water++;
-    }
-    expect(water, greaterThan((fall.bottom - fall.top) ~/ 2));
-    expect(fall.x + fall.width, lessThanOrEqualTo(image.width));
-  });
-
-  test('mountains rise where their summits are put', () {
-    const colors = HighlandColors(
-      grass: [0xFF9CCB64, 0xFF7CB454, 0xFF5E984A, 0xFF487E44],
-      rock: [0xFFC8C8BE, 0xFFA2A6A2, 0xFF7E8686, 0xFF5E686C],
-      forest: [0xFF4C8A48, 0xFF33683C, 0xFF224C30],
-      haze: 0xFF8CBCD8,
-    );
-    final range = highlandRange(
-      width: 200,
-      height: 100,
-      seed: 1,
-      colors: colors,
-      peaks: [(x: 50, top: 95, left: 0.8, right: 0.8)],
-    );
-    int skyline(int x) {
-      for (var y = 0; y < range.height; y++) {
-        if (range.at(x, y) != 0) return y;
-      }
-      return range.height;
-    }
-
-    expect(skyline(50), lessThan(10));
-    expect(skyline(150), greaterThan(skyline(50) + 40));
   });
 }

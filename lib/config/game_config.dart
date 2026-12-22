@@ -71,36 +71,51 @@ abstract final class GameConfig {
   static const flyBob = 0.08;
   static const flyBobRate = 2.6;
 
-  /// The chase in the Wizard Stadium: [chasers] wizards on brooms try to
-  /// catch the ball, which has to hold out for [chaseTime] seconds; then
-  /// they fly off at [chaseLeave] and a portal opens. They circle the ball
-  /// [chaseOrbit] away, [chaseOrbitRate] radians a second, at up to
-  /// [chaseSpeed], turning with [chaseAccel]. [chaseFirst] seconds after
-  /// arriving, and then every [chaseEveryStart] seconds, down to
-  /// [chaseEveryEnd] by the end, one of them stops to aim for
-  /// [chaseAimStart] seconds (down to [chaseAimEnd]) at the spot where the
-  /// ball is, backing off to [chaseRunUp] from it first if it is closer;
-  /// the spot rides along with the broom the ball is on. Then it dives at
-  /// the spot at [chaseDive], on [chaseOvershoot] past it, for at most
-  /// [chaseDiveTime]. A diving wizard within [catchRadius] of the ball
-  /// catches it, and the round is over: it flies off with the ball at
-  /// [chaseCarry].
+  /// The Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
+  /// its picture, with the pitch at [arenaGround]. Up to [arenaCrop] of the
+  /// earth at the bottom is left out on a long phone. The brooms hover at
+  /// [arenaBrooms] (x and top).
+  static const arenaWidth = 160 / 9;
+  static const arenaHeight = 10.0;
+  static const arenaGround = 1.5;
+  static const arenaCrop = 0.9;
+  static const arenaPortalY = 6.9;
+  static const arenaBroomHalfWidth = 1.15;
+  static const arenaBrooms = [
+    (2.9, 4.0),
+    (5.9, 5.9),
+    (arenaWidth / 2, 3.7),
+    (arenaWidth - 5.9, 5.9),
+    (arenaWidth - 2.9, 4.0),
+  ];
+
+  /// The chase in the Wizard Stadium: [chasers] wizards on brooms fly after
+  /// the ball, which has to hold out for [chaseTime] seconds; then they fly
+  /// off at [chaseLeave] and a portal opens. They fly at [chaseSpeedStart],
+  /// up to [chaseSpeedEnd] by the end, turning with [chaseAccel]. They take
+  /// turns: the nearest goes for the ball, the others wait [chaseRing]
+  /// round it, each on its own side ([chaseTurn] radians a second round
+  /// it). Within [chaseReach], and at least [chaseGap] after the last
+  /// lunge, it picks its spot, winds up for [chaseAimStart] seconds, down
+  /// to [chaseAimEnd], and lunges at [chaseDive] for [chaseDiveTime]; then
+  /// it is spent for [chaseRest]. One that comes within [catchRadius] of the
+  /// ball before it is spent catches it and flies off with it at
+  /// [chaseCarry], and the round is over.
   static const chaseTime = 30.0;
   static const chasers = 3;
-  static const chaseOrbit = 3.0;
-  static const chaseOrbitRate = 0.55;
-  static const chaseSpeed = 3.4;
-  static const chaseAccel = 10.0;
-  static const chaseFirst = 3.0;
-  static const chaseEveryStart = 3.0;
-  static const chaseEveryEnd = 2.0;
-  static const chaseAimStart = 0.9;
-  static const chaseAimEnd = 0.6;
-  static const chaseDive = 8.0;
-  static const chaseRunUp = 2.0;
-  static const chaseOvershoot = 1.6;
-  static const chaseDiveTime = 1.2;
-  static const catchRadius = 0.75;
+  static const chaseSpeedStart = 2.6;
+  static const chaseSpeedEnd = 3.6;
+  static const chaseAccel = 9.0;
+  static const chaseTurn = 0.4;
+  static const chaseReach = 2.5;
+  static const chaseAimStart = 0.8;
+  static const chaseAimEnd = 0.55;
+  static const chaseDive = 9.0;
+  static const chaseDiveTime = 0.4;
+  static const chaseRest = 1.6;
+  static const chaseGap = 0.7;
+  static const chaseRing = 3.8;
+  static const catchRadius = 0.52;
   static const chaseLeave = 6.0;
   static const chaseCarry = 2.2;
 

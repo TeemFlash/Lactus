@@ -32,6 +32,7 @@ flutter:
     - assets/images/pixel_balls/
     - assets/images/portals/
     - assets/images/earth.png
+    - assets/images/wizards.png
     - assets/players/
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png

@@ -18,7 +18,9 @@ Each round draws a seed (`roundSeed`) unless `seed` pins one, so a fixed seed re
 
 In classic rounds (`portalsEnabled`) each world is a road of `islandsPerWorld` (12) islands. The last one (`end`) is at least 1.2 u wide, never cracked and never moves; when it is made, a portal opens `endPortalRise` above it, leading to `world.next`, and no island is made above it. The worlds go in `WorldId` order and wrap round to home. `islandsLeft` counts what is left of the road. Challenges have no portals and an endless road; `openPortal(destination:)` also serves tests and debugging.
 
-A world that `chases` (the Wizard Stadium) has no end island and no count: its road goes on, and `islandsLeft` is null. Instead `GameConfig.chasers` (3) wizards on brooms (`Chaser`, `chasers.dart`) fly in from both sides once the ride is over and chase the ball for `chaseTime` (30 s). They circle `chaseOrbit` round the ball, kept on the screen. `chaseFirst` after arriving, then every `chaseEveryStart` down to `chaseEveryEnd`, one of them aims (`ChaserMode.aiming`, `diveComing`) for `chaseAim` seconds (`chaseAimStart` down to `chaseAimEnd`) at the spot where the ball is. The spot rides along with the broom the ball stands on (`Chaser.broom`), and a wizard closer than `chaseRunUp` backs off first. Then it dives at the spot at `chaseDive`, `chaseOvershoot` past it, for at most `chaseDiveTime`. Only a diving wizard (`Chaser.catches`) catches the ball, within `catchRadius`: the round is over, `catcher` and `caughtTime` say who and when, and it flies off with the ball at `chaseCarry` while the others leave. So a ball that stays on the broom aimed at is caught, and one that jumps off in time gets away. `chaseLeft` counts down; at 0 (`chaseWon`) the wizards leave at `chaseLeave` and `openPortal()` opens the way onwards, opening again ahead if the ball climbs past it. `snapshot()` keeps the time left, and `restore()` starts the chase again with it. `chasesEnabled` (on by default) lets tests leave the wizards out.
+A `wide` world (the Wizard Stadium) is played on a phone lying on its side: `worldWidth` is `arenaWidth` (160/9 u) there and the camera holds still over the whole arena. It has no road (`nextIsland` and `islandsLeft` are null) but a pitch at `arenaGround`, a lid on the sky and five brooms (`arenaBrooms`) that the ball flies through from below and lands on from above. The ball arrives on the centre spot, and the portal onwards opens over it at `arenaPortalY`; beyond it the climb starts again from the hill. The app turns the screen and holds the game for up to a second while it turns.
+
+A world that `chases` (the Wizard Stadium too) has `GameConfig.chasers` (3) wizards on brooms (`Chaser`, `chasers.dart`) who fly in from both sides once the ride is over and chase the ball for `chaseTime` (30 s), at `chaseSpeedStart` up to `chaseSpeedEnd`. They take turns: the nearest goes for the ball, the others wait `chaseRing` round it. Within `chaseReach` of a resting ball, and at least `chaseGap` after the last lunge, it picks its spot and winds up (`ChaserMode.aiming`, `diveComing`) for `chaseAim` seconds (`chaseAimStart` down to `chaseAimEnd`), lunges at the spot at `chaseDive` for `chaseDiveTime`, and is spent for `chaseRest`. A wizard in pursuit or in its lunge (`Chaser.catches`) catches the ball within `catchRadius`: the round is over, `catcher` and `caughtTime` say who and when, and it flies off with the ball at `chaseCarry` while the others leave. So a ball that waits is caught within seconds, and one that jumps away in time is not. `chaseLeft` counts down; at 0 (`chaseWon`) the wizards leave at `chaseLeave` and `openPortal()` opens the way onwards. `snapshot()` keeps the time left, and `restore()` starts the chase again with it. `chasesEnabled` (on by default) lets tests leave the wizards out.
 
 Islands are solid. `IslandBody` (`island_bodies.dart`) is the column outline of an island's art, `solidTop` to `solidBottom` per art pixel; after each fixed step the swept path of the ball is sampled every 0.06 u against it, and a hit pushes the ball out and reflects it with `bodyRestitution` and `bodyFriction`. `predictLanding` runs the same code, so the preview bounces too. A landing from above is checked first, against the island's top where it was a step ago.
 
@@ -28,13 +30,13 @@ A cracked island (`crackedShareMin` to `crackedShareMax`, more as the climb gets
 
 Flying into a portal switches the state to warping: the ball is pulled in, and at `warpSwitch`, while the screen is covered, `world` becomes the destination, `worldVisits` counts up and the ball is put back on the island it jumped from. The score and the streak carry on. `reset()` starts every round at home.
 
-| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` | `risingLava` | `freezes` | `drifts` | `flies` | `chases` |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `home` | 1 | 1 | 1 | no | no | no | no | no | no |
-| `ice` | 2 | 1 | 1 | yes | no | yes | no | no | no |
-| `moon` | 2 | 0.4 | 1.15 | no | no | no | yes | no | no |
-| `fire` | 3 | 1 | 1 | no | yes | no | no | no | no |
-| `stadium` | 3 | 1 | 1 | no | no | no | no | yes | yes |
+| `WorldId` | `scoreMultiplier` | `gravityScale` | `reachScale` | `slides` | `risingLava` | `freezes` | `drifts` | `flies` | `chases` | `wide` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `home` | 1 | 1 | 1 | no | no | no | no | no | no | no |
+| `ice` | 2 | 1 | 1 | yes | no | yes | no | no | no | no |
+| `moon` | 2 | 0.4 | 1.15 | no | no | no | yes | no | no | no |
+| `fire` | 3 | 1 | 1 | no | yes | no | no | no | no | no |
+| `stadium` | 3 | 1 | 1 | no | no | no | no | yes | yes | yes |
 
 `gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
 

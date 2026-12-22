@@ -161,7 +161,11 @@ void main() {
   test('in the stadium the brooms hover, fly across and carry the ball', () {
     // The wizards are left out: the ball waits on its broom a long while.
     final core = roundIn(WorldId.stadium, chase: false);
-    jumpToNext(core);
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -2.6));
+    while (core.state == GameState.flying) {
+      core.update(GameConfig.fixedDt);
+    }
     final island = core.standing!;
     expect(island.end, isFalse);
     final offset = core.ball.position - Vec2(island.x, island.top);
@@ -192,8 +196,24 @@ void main() {
     expect(bobbed, greaterThan(GameConfig.flyBob * 0.8));
     // A planned throw meets each broom where it will be.
     for (var hop = 0; hop < 6; hop++) {
-      final target = core.nextIsland!;
-      jumpToNext(core);
+      Vec2? throwTo;
+      Island? target;
+      for (var x = -2.8; x <= 2.8 && target == null; x += 0.2) {
+        for (var y = -2.8; y <= -1.2 && target == null; y += 0.2) {
+          if (Vec2(x, y).length > GameConfig.maxDrag) continue;
+          final touch = core.predictLanding(Vec2(x, y))?.touch;
+          if (touch?.island == null || touch!.island == core.standing) continue;
+          if ((touch.x - touch.island!.x).abs() > 0.6) continue;
+          throwTo = Vec2(x, y);
+          target = touch.island;
+        }
+      }
+      expect(target, isNotNull, reason: 'another broom is in reach');
+      core.beginAim(const Vec2.zero());
+      core.releaseAim(throwTo!);
+      while (core.state == GameState.flying) {
+        core.update(GameConfig.fixedDt);
+      }
       expect(core.standing, same(target), reason: 'hop $hop');
     }
   });

@@ -20,13 +20,12 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(scoreMultiplier: 3, risingLava: true),
 
-  /// The Wizard Stadium: a field of a flying broom sport on a summer day. A
-  /// levitation spell holds brooms up in the air for the ball to hop on;
-  /// each hovers, bobbing, then flies across to the other side and back,
-  /// so a jump has to be timed to where it will be. Wizards on brooms
-  /// chase the ball: it has to hold out until the time is up, and then the
+  /// The Wizard Stadium: a field of a flying broom sport on a summer day,
+  /// played with the phone on its side. The whole pitch is on the screen,
+  /// brooms hover over it for the ball to hop on, and wizards on brooms fly
+  /// after the ball: it has to hold out until the time is up, and then the
   /// portal onwards opens.
-  stadium(scoreMultiplier: 3, flies: true, chases: true);
+  stadium(scoreMultiplier: 3, flies: true, chases: true, wide: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
@@ -38,6 +37,7 @@ enum WorldId {
     this.drifts = false,
     this.flies = false,
     this.chases = false,
+    this.wide = false,
   });
 
   /// Landings away from home are worth more.
@@ -68,6 +68,10 @@ enum WorldId {
   /// Whether wizards chase the ball: instead of a road that ends at a
   /// portal, the ball has to hold out until the chase is over.
   final bool chases;
+
+  /// Whether it is one wide screen, played with the phone on its side,
+  /// instead of a climb.
+  final bool wide;
 
   /// Whether the islands move at all.
   bool get moves => drifts || flies;
