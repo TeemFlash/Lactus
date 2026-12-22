@@ -71,11 +71,10 @@ abstract final class GameConfig {
   static const arenaPortalY = 6.9;
   static const arenaAirThrows = 3;
 
-  /// [redBalls] red balls hang in the air there for points; one that is
-  /// taken is back [redBallBack] seconds later. A spiked ball knocks the
+  /// The red balls painted in the air there are worth points, each again
+  /// [redBallBack] seconds after it was taken. The spiked one knocks the
   /// ball away at [spikedKnock], at most once in [spikedRest] seconds.
-  static const redBalls = 2;
-  static const redBallBack = 1.5;
+  static const redBallBack = 4.0;
   static const spikedKnock = 11.0;
   static const spikedRest = 0.6;
 
@@ -92,9 +91,12 @@ abstract final class GameConfig {
   /// ball before it is spent catches it and flies off with it at
   /// [chaseCarry], and the round is over.
   static const chaseTime = 30.0;
+
+  /// The wizards hang still as painted this long before they come alive.
+  static const chaseWake = 2.0;
   static const chasers = 5;
-  static const chaseSpeedStart = 2.6;
-  static const chaseSpeedEnd = 3.0;
+  static const chaseSpeedStart = 2.2;
+  static const chaseSpeedEnd = 2.8;
   static const chaseAccel = 9.0;
   static const chaseTurn = 0.4;
   static const chaseReach = 2.5;
@@ -103,7 +105,7 @@ abstract final class GameConfig {
   static const chaseDive = 9.0;
   static const chaseDiveTime = 0.4;
   static const chaseRest = 1.6;
-  static const chaseGap = 0.9;
+  static const chaseGap = 1.1;
   static const chaseRing = 3.8;
   static const catchRadius = 0.42;
   static const chaseLeave = 6.0;

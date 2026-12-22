@@ -452,8 +452,6 @@ class HoopFlickGame extends FlameGame {
         canvas,
         Size(size.x, size.y),
         scale: _unit * GameConfig.arenaWidth / (_stadium?.width ?? 1),
-        time: core.simulationTime,
-        clock: core.chaseLeft,
       );
       return;
     }
@@ -687,31 +685,15 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  /// The red balls and the spiked one of the stadium. A red one swells into
-  /// view; sparks fly when the spiked one hits the ball.
+  /// What the balls painted in the stadium do: sparks fly from a red one
+  /// that is taken and from the spiked one when it hits the ball. Over the
+  /// ball a light shines for each throw it has left in the air.
   void _drawArenaBalls(Canvas canvas) {
     final stadium = _stadium;
     if (stadium == null || !core.world.wide) return;
     final fine = _unit * GameConfig.arenaWidth / stadium.width;
     final t = core.simulationTime;
-    void at(Vec2 place, bool spiked, double scale, double angle) {
-      canvas
-        ..save()
-        ..translate(_screenX(place.x), _screenY(place.y))
-        ..scale(fine * scale)
-        ..rotate(angle);
-      stadium.paintBall(canvas, spiked: spiked);
-      canvas.restore();
-    }
-
-    for (final red in core.redBalls) {
-      if (!red.visible(t)) continue;
-      at(red.at(t), false, ((t - red.since) * 5).clamp(0.2, 1.0), 0);
-    }
-    final iron = spikedBallAt(t - core.worldSince);
-    at(iron, true, 1, math.sin(t * 0.9) * 0.5);
     if (core.airborne) {
-      // A light over the ball for each throw it has left in the air.
       for (var i = 0; i < core.airThrows; i++) {
         final at =
             core.ball.position +
@@ -723,24 +705,30 @@ class HoopFlickGame extends FlameGame {
         canvas.drawRect(outer.deflate(_pixel), _dot);
       }
     }
-    final since = t - core.knockedAt;
-    if (since < 0 || since > 0.4) return;
-    for (var i = 0; i < 10; i++) {
-      final a = i / 10 * math.pi * 2;
-      final r = (18 + since * 120) * fine;
-      _dot.color = const Color(0xFFFFE9A0).withValues(alpha: 1 - since / 0.4);
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(
-            _screenX(iron.x) + math.cos(a) * r,
-            _screenY(iron.y) + math.sin(a) * r,
+    void sparks(Vec2 from, double since, Color color) {
+      if (since < 0 || since > 0.4) return;
+      _dot.color = color.withValues(alpha: 1 - since / 0.4);
+      for (var i = 0; i < 10; i++) {
+        final a = i / 10 * math.pi * 2;
+        final r = (18 + since * 120) * fine;
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(
+              _screenX(from.x) + math.cos(a) * r,
+              _screenY(from.y) + math.sin(a) * r,
+            ),
+            width: 4 * fine,
+            height: 4 * fine,
           ),
-          width: 4 * fine,
-          height: 4 * fine,
-        ),
-        _dot,
-      );
+          _dot,
+        );
+      }
     }
+
+    for (final red in core.redBalls) {
+      sparks(red.position, t - red.takenAt, const Color(0xFFFF6A5A));
+    }
+    sparks(spikedBallSpot, t - core.knockedAt, const Color(0xFFFFE9A0));
   }
 
   /// The wizards of the chase on their brooms, on the grid of the stadium's
@@ -771,7 +759,10 @@ class HoopFlickGame extends FlameGame {
       final diving = chaser.mode == ChaserMode.diving;
       final resting = chaser.mode == ChaserMode.resting;
       final facing = chaser.facing.toDouble();
-      final bob = aiming || diving ? 0.0 : math.sin(t * 4 + chaser.index * 2);
+      final bob = aiming || diving
+          ? 0.0
+          : math.sin((t - chaser.since) * 4) *
+                (t - chaser.since).clamp(0.0, 1.0);
       final shake = aiming ? math.sin(t * 60) * 1.5 * fine : 0.0;
       final at = Offset(
         _screenX(chaser.position.x) + shake,

@@ -7,7 +7,8 @@ import 'package:hoop_flick/game/art/ice_art.dart';
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
-import 'package:hoop_flick/game/stadium_picture.dart';
+import 'package:hoop_flick/game_core/arena_balls.dart';
+import 'package:hoop_flick/game_core/game_session.dart' show Vec2;
 import 'package:hoop_flick/game/art/world_skies.dart';
 
 void main() {
@@ -299,14 +300,6 @@ void main() {
     expect(gold, greaterThan(30));
   });
 
-  test('the scoreboard counts the chase down, or runs a match clock', () {
-    // The time left in the chase, rounded up; the match clock without one.
-    expect(StadiumPicture.clockText(30, 0), '0:30');
-    expect(StadiumPicture.clockText(9.2, 0), '0:10');
-    expect(StadiumPicture.clockText(0, 0), '0:00');
-    expect(StadiumPicture.clockText(null, 3), '1:33');
-  });
-
   test('the stadium picture has the proportions of the arena', () async {
     final image = await decodeImageFromList(
       File('assets/worlds/stadium.jpg').readAsBytesSync(),
@@ -364,22 +357,22 @@ void main() {
     );
   });
 
-  test('the flags of four teams, and the red and the spiked ball', () async {
-    await expectSheet(
-      'stadium_flags.png',
-      columns: 4,
-      rows: 4,
-      width: 62,
-      height: 44,
-      solid: (500, 62 * 44 * 3 ~/ 4),
+  test('the gaps cover the painted wizards and nothing else', () async {
+    final gaps = await decodeImageFromList(
+      File('assets/images/stadium_gaps.png').readAsBytesSync(),
     );
-    await expectSheet(
-      'stadium_balls.png',
-      columns: 2,
-      rows: 1,
-      width: 40,
-      height: 40,
-      solid: (300, 1300),
-    );
+    final data = (await gaps.toByteData())!;
+    bool covers(Vec2 at) {
+      final x = (at.x * arenaPixels).round() - 424;
+      final y = ((GameConfig.arenaHeight - at.y) * arenaPixels).round() - 208;
+      return data.getUint8((y * gaps.width + x) * 4 + 3) > 0;
+    }
+
+    for (final wizard in wizardSpots) {
+      expect(covers(wizard.at), isTrue);
+    }
+    for (final spot in [...redBallSpots, spikedBallSpot]) {
+      expect(covers(spot), isFalse);
+    }
   });
 }

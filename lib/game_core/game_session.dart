@@ -1065,25 +1065,27 @@ class GameSession {
 
   // ── the chase ───────────────────────────────────────────────────────────
 
-  /// Wizards fly in from both sides to chase the ball for [length]
-  /// seconds, from the moment the ride through the portal is over.
+  /// The wizards of the picture come alive where they are painted and
+  /// chase the ball for [length] seconds, from the moment the ride through the portal is over.
   void _startChase(double length) {
     _stopChase();
-    final start = _state == GameState.warping
-        ? _warpStart + GameConfig.warpTime
-        : _simulationTime;
+    final start =
+        GameConfig.chaseWake +
+        (_state == GameState.warping
+            ? _warpStart + GameConfig.warpTime
+            : _simulationTime);
     _chaseStart = start;
     _lungedAt = double.negativeInfinity;
     _chaseLength = length;
     for (var i = 0; i < GameConfig.chasers; i++) {
-      final left = i.isEven;
+      final spot = wizardSpots[i % wizardSpots.length];
       chasers.add(
         Chaser(
             index: i,
             phase: i * 2 * math.pi / GameConfig.chasers,
-            position: Vec2(left ? -1.2 : worldWidth + 1.2, 7.2 - i * 1.1),
+            position: spot.at,
           )
-          ..facing = left ? 1 : -1
+          ..facing = spot.facing
           ..since = start,
       );
     }
@@ -1663,7 +1665,7 @@ class GameSession {
   }
 
   /// The stadium: a fixed screen with the pitch at the bottom and the ball
-  /// on the centre spot; red balls and a spiked one hang in the air.
+  /// on the centre spot; the balls painted in the air are live.
   void _enterArena() {
     islands.clear();
     debris.clear();
@@ -1673,10 +1675,7 @@ class GameSession {
     _airThrows = 0;
     redBalls
       ..clear()
-      ..addAll([
-        for (var i = 0; i < GameConfig.redBalls; i++)
-          RedBall(index: i, since: _simulationTime),
-      ]);
+      ..addAll([for (final spot in redBallSpots) RedBall(position: spot)]);
     _launchOrigin = const Vec2(
       GameConfig.arenaWidth / 2,
       GameConfig.arenaGround + GameConfig.ballRadius,
@@ -1688,11 +1687,9 @@ class GameSession {
   void _touchArenaBalls() {
     final now = _simulationTime;
     for (final red in redBalls) {
-      if (!red.visible(now)) continue;
-      if ((red.at(now) - ball.position).length >= arenaBallReach) continue;
-      red
-        ..taken += 1
-        ..since = now + GameConfig.redBallBack;
+      if (!red.ready(now)) continue;
+      if ((red.position - ball.position).length >= arenaBallReach) continue;
+      red.takenAt = now;
       landings += 1;
       lastAward = scoring.land(
         perfect: false,
@@ -1701,8 +1698,9 @@ class GameSession {
       );
       awardTime = now;
     }
-    if (now - knockedAt < GameConfig.spikedRest) return;
-    final away = ball.position - spikedBallAt(now - _worldSince);
+    // It hangs right by the portal, so it is harmless once that is open.
+    if (_chaseWon || now - knockedAt < GameConfig.spikedRest) return;
+    final away = ball.position - spikedBallSpot;
     final apart = away.length;
     if (apart >= arenaBallReach) return;
     knockedAt = now;

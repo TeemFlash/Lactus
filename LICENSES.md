@@ -29,7 +29,7 @@ Bundled in `assets/fonts/` with its license text beside it.
 ## Pixel Lands
 
 - `assets/worlds/home.jpg` and `assets/worlds/home_ground.webp`: the Pixel Lands sky and its hill, from a picture generated with Google Gemini by the project owner from their own prompt and supplied for use in the game. Resized to 1080×1920; the floating islands were painted out with the surrounding sky, and the hill was cut onto a separate transparent layer with the sky behind it filled in. See `docs/WORLD_ART.md`.
-- `assets/worlds/stadium.jpg`, `assets/images/wizards.png`, `assets/images/stadium_flags.png` and `assets/images/stadium_balls.png`: the Wizard Stadium, its wizards, flags and balls, from a picture the project owner supplied for use in the game. Retouched for the project: the painted interface and players were removed, and the team colours, emblems, flags and castle replaced with original ones.
+- `assets/worlds/stadium.jpg`: the Wizard Stadium, a picture the project owner supplied for use in the game, unchanged. `assets/images/wizards.png` (its wizards), `assets/images/stadium_gaps.png` and `assets/images/stadium_edges.png` (what is behind them and behind the painted interface) are made from it. The picture shows names, emblems, a castle and an interface that resemble works of others; the project holds no licence for those.
 - The floating islands are generated in code by `lib/game/art/island_pixels.dart`, imitating the style and palette of the islands in that picture. No pixels of the picture are copied into them.
 
 The block transition is drawn in code. The Rail Rush and Comic Verse worlds were removed from the build; their code-drawn art remains in the git history.

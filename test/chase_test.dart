@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
@@ -119,39 +121,32 @@ void main() {
     expect(core.state, GameState.flying);
   });
 
-  test('a red ball is worth points and turns up again elsewhere', () {
+  test('a red ball is worth points, and again a while later', () {
     final core = inStadium(chase: false);
-    expect(core.redBalls, hasLength(GameConfig.redBalls));
+    expect(core.redBalls, hasLength(2));
     final red = core.redBalls.first;
     final score = core.score;
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -2));
-    final spot = red.at(core.simulationTime);
-    core.ball.position = spot;
+    core.ball.position = red.position;
     core.update(GameConfig.fixedDt);
     final won = core.score - score;
     expect(won, greaterThan(0));
-    expect(red.visible(core.simulationTime), isFalse);
+    expect(red.ready(core.simulationTime), isFalse);
     core.update(GameConfig.fixedDt * 5);
     expect(core.score, score + won, reason: 'only once');
     core.update(GameConfig.redBallBack);
-    expect(red.visible(core.simulationTime), isTrue);
-    expect((red.at(core.simulationTime) - spot).length, greaterThan(1));
+    expect(red.ready(core.simulationTime), isTrue);
     // The grass itself is worth nothing.
     settle(core);
     expect(core.score, score + won);
-    for (final spot in RedBall.spots) {
-      expect(spot.x, inInclusiveRange(1, GameConfig.arenaWidth - 1));
-      expect(spot.y, inInclusiveRange(3, GameConfig.arenaHeight - 1));
-    }
   });
 
   test('the spiked ball knocks the ball away', () {
     final core = inStadium(chase: false);
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -2));
-    final iron = spikedBallAt(core.simulationTime - core.worldSince);
-    core.ball.position = iron - const Vec2(0.2, 0);
+    core.ball.position = spikedBallSpot - const Vec2(0.2, 0);
     core.ball.velocity = const Vec2(5, 0);
     core.update(GameConfig.fixedDt);
     expect(core.knockedAt, core.simulationTime);
@@ -159,23 +154,22 @@ void main() {
     expect(core.state, GameState.flying, reason: 'it is no catch');
   });
 
-  test('wizards fly in from both sides and close in on the ball', () {
+  test('the painted wizards come alive where they are and go for the ball', () {
     final core = inStadium();
     expect(core.chasers.length, GameConfig.chasers);
     expect(core.chaseLeft, closeTo(GameConfig.chaseTime, 0.5));
     expect(core.chaseWon, isFalse);
     expect(core.islandsLeft, isNull, reason: 'no count of islands here');
-    final middle = core.worldWidth / 2;
-    expect(core.chasers.where((c) => c.position.x < middle), isNotEmpty);
-    expect(core.chasers.where((c) => c.position.x > middle), isNotEmpty);
     double apart(Chaser c) => (c.position - core.ball.position).length;
-    final before = core.chasers.map(apart).toList();
-    expect(before.every((d) => d > 6), isTrue);
-    core.update(1.5);
     for (final (i, chaser) in core.chasers.indexed) {
-      expect(chaser.mode, ChaserMode.chasing);
-      expect(apart(chaser), lessThan(before[i] - 1.5));
+      expect((chaser.position - wizardSpots[i].at).length, lessThan(1e-9));
+      expect(chaser.facing, wizardSpots[i].facing);
+      expect(apart(chaser), greaterThan(GameConfig.chaseReach));
     }
+    final before = core.chasers.map(apart).reduce(math.min);
+    core.update(GameConfig.chaseWake);
+    core.update(0.8);
+    expect(core.chasers.map(apart).reduce(math.min), lessThan(before - 0.5));
     // The clock runs with the game and stops while it is paused.
     final left = core.chaseLeft!;
     core.update(1);
@@ -193,7 +187,7 @@ void main() {
         .where((c) => !c.dangerous)
         .reduce((a, b) => apart(a) > apart(b) ? a : b);
     final before = apart(chaser);
-    for (var i = 0; i < 60; i++) {
+    for (var i = 0; i < 150; i++) {
       core.ball.position = const Vec2(1, 8);
       core.update(GameConfig.fixedDt);
     }
