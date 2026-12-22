@@ -362,28 +362,32 @@ void main() {
       'pixel_balls/arena.png',
       columns: 16,
       rows: 3,
-      width: 26,
-      height: 22,
-      solid: (300, 420),
+      width: 34,
+      height: 28,
+      solid: (480, 680),
     );
   });
 
-  test('the gaps cover the painted wizards and nothing else', () async {
-    final gaps = await decodeImageFromList(
-      File('assets/images/stadium_gaps.png').readAsBytesSync(),
-    );
-    final data = (await gaps.toByteData())!;
-    bool covers(Vec2 at) {
-      final x = (at.x * arenaPixels).round() - 424;
-      final y = ((GameConfig.arenaHeight - at.y) * arenaPixels).round() - 208;
-      return data.getUint8((y * gaps.width + x) * 4 + 3) > 0;
-    }
+  test(
+    'the gaps cover the painted wizards and balls and nothing else',
+    () async {
+      final gaps = await decodeImageFromList(
+        File('assets/images/stadium_gaps.png').readAsBytesSync(),
+      );
+      final data = (await gaps.toByteData())!;
+      bool covers(Vec2 at) {
+        final x = (at.x * arenaPixels).round() - 424;
+        final y = ((GameConfig.arenaHeight - at.y) * arenaPixels).round() - 208;
+        return data.getUint8((y * gaps.width + x) * 4 + 3) > 0;
+      }
 
-    for (final wizard in wizardSpots) {
-      expect(covers(wizard.at), isTrue);
-    }
-    for (final spot in [...redBallSpots, spikedBallSpot]) {
-      expect(covers(spot), isFalse);
-    }
-  });
+      for (final wizard in wizardSpots) {
+        expect(covers(wizard.at), isTrue);
+      }
+      for (final ball in looseBallsAsPainted()) {
+        expect(covers(ball.position), isTrue);
+      }
+      expect(covers(arenaPoint(600, 450)), isFalse);
+    },
+  );
 }

@@ -32,6 +32,7 @@ flutter:
     - assets/images/pixel_balls/
     - assets/images/portals/
     - assets/images/earth.png
+    - assets/images/stadium_balls.png
     - assets/images/stadium_edges.png
     - assets/images/stadium_gaps.png
     - assets/images/wizards.png

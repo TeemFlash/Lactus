@@ -1,3 +1,4 @@
+import 'arena_balls.dart';
 import 'game_session.dart' show Vec2;
 
 /// What a wizard of the chase in the Wizard Stadium is doing.
@@ -37,6 +38,9 @@ class Chaser {
 
   /// The spot it picked to lunge at: where the ball was as it wound up.
   Vec2 target = const Vec2.zero();
+
+  /// The loose ball it is after while another goes for the player's.
+  LooseBall? quarry;
 
   /// Which way it faces: 1 to the right, -1 to the left.
   int facing = 1;

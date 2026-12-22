@@ -71,10 +71,21 @@ abstract final class GameConfig {
   static const arenaPortalY = 6.9;
   static const arenaAirThrows = 3;
 
-  /// The red balls painted in the air there are worth points, each again
-  /// [redBallBack] seconds after it was taken. The spiked one knocks the
-  /// ball away at [spikedKnock], at most once in [spikedRest] seconds.
-  static const redBallBack = 4.0;
+  /// The ball there is as big as the ones in the picture. Those fly about:
+  /// the red and the winged one are worth points and back [looseBallBack]
+  /// seconds after they were taken. A wizard who comes within
+  /// [looseBallCatch] of one flies about with it for [looseBallHeld]
+  /// seconds; then it has [looseBallHead] seconds before it is hunted
+  /// again. The ball touches one within [looseBallReach]. The spiked one
+  /// knocks the ball away at [spikedKnock], at most once in [spikedRest]
+  /// seconds.
+  static const arenaBallRadius = 14 / 75.6;
+  static const looseBallBack = 2.0;
+  static const looseBallCatch = 0.45;
+  static const looseBallHeld = 2.5;
+  static const looseBallHead = 2.0;
+  static const looseBallReach = 0.5;
+  static const goldBallWorth = 3;
   static const spikedKnock = 11.0;
   static const spikedRest = 0.6;
 

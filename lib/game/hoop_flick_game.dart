@@ -290,7 +290,7 @@ class HoopFlickGame extends FlameGame {
       _ballRotation += 14 * dt;
     } else if (core.rolling) {
       // Rolling, it turns as far as it travels.
-      _ballRotation += core.rollSpeed / GameConfig.ballRadius * dt;
+      _ballRotation += core.rollSpeed / core.ballRadius * dt;
     }
     // The throw starts wherever a rolling ball has got to, and grows to
     // full strength once it stops.
@@ -672,9 +672,9 @@ class HoopFlickGame extends FlameGame {
       _drawPortal(canvas, warp, age: GameConfig.portalAppearTime);
     }
     _drawDust(canvas);
+    _drawChasers(canvas);
     _drawArenaBalls(canvas);
     _drawBall(canvas);
-    _drawChasers(canvas);
     if (core.lavaTop case final lava?) {
       _lava.paint(
         canvas,
@@ -691,32 +691,21 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  /// What the balls painted in the stadium do: sparks fly from a red one
-  /// that is taken and from the spiked one when it hits the ball. Over the
-  /// ball a light shines for each throw it has left in the air.
+  /// The balls that fly about the stadium, and what tells the player's from
+  /// the red ones: an arrow over it on the grass, and in the air a light for
+  /// each throw it has left there. Sparks fly from a ball that is taken and
+  /// from the spiked one when it hits.
   void _drawArenaBalls(Canvas canvas) {
     final stadium = _stadium;
     if (stadium == null || !core.world.wide) return;
-    final fine = _unit * GameConfig.arenaWidth / stadium.width;
+    final fine = _unit / arenaPixels;
     final t = core.simulationTime;
-    if (core.airborne) {
-      for (var i = 0; i < core.airThrows; i++) {
-        final at =
-            core.ball.position +
-            Vec2((i - (core.airThrows - 1) / 2) * 0.2, 0.55);
-        _dot.color = const Color(0xFF12301F);
-        final outer = _artSquare(at, 5);
-        canvas.drawRect(outer, _dot);
-        _dot.color = const Color(0xFFFFD84A);
-        canvas.drawRect(outer.deflate(_pixel), _dot);
-      }
-    }
     void sparks(Vec2 from, double since, Color color) {
       if (since < 0 || since > 0.4) return;
       _dot.color = color.withValues(alpha: 1 - since / 0.4);
       for (var i = 0; i < 10; i++) {
         final a = i / 10 * math.pi * 2;
-        final r = (18 + since * 120) * fine;
+        final r = (14 + since * 120) * fine;
         canvas.drawRect(
           Rect.fromCenter(
             center: Offset(
@@ -731,10 +720,86 @@ class HoopFlickGame extends FlameGame {
       }
     }
 
-    for (final red in core.redBalls) {
-      sparks(red.position, t - red.takenAt, const Color(0xFFFF6A5A));
+    for (final (i, loose) in core.looseBalls.indexed) {
+      sparks(loose.takenFrom, t - loose.takenAt, switch (loose.kind) {
+        LooseBallKind.gold => const Color(0xFFFFE066),
+        _ => const Color(0xFFFF6A5A),
+      });
+      if (!loose.present(t)) continue;
+      canvas
+        ..save()
+        ..translate(_screenX(loose.position.x), _screenY(loose.position.y))
+        ..scale(fine);
+      switch (loose.kind) {
+        case LooseBallKind.gold:
+          stadium.paintGoldBall(canvas, (t * 22).floor());
+        case LooseBallKind.iron:
+          canvas.rotate((loose.position.x * 1.6).remainder(2 * math.pi));
+          stadium.paintIronBall(canvas);
+        case LooseBallKind.red:
+          if (_arenaBall case final sheet?) {
+            // It turns as it goes along.
+            final turn =
+                ((loose.position.x * 2.4 + i) / (2 * math.pi) * _ballTurns)
+                    .round() %
+                _ballTurns;
+            canvas.drawImageRect(
+              sheet,
+              Rect.fromLTWH(
+                turn * _arenaCellWidth * 1.0,
+                0,
+                _arenaCellWidth * 1.0,
+                _arenaCellHeight * 1.0,
+              ),
+              const Rect.fromLTWH(
+                -_arenaCellWidth / 2,
+                -_arenaCellHeight / 2,
+                _arenaCellWidth * 1.0,
+                _arenaCellHeight * 1.0,
+              ),
+              _pixelArt,
+            );
+          }
+      }
+      canvas.restore();
+      if (loose.kind == LooseBallKind.iron) {
+        sparks(loose.position, t - core.knockedAt, const Color(0xFFFFE9A0));
+      }
     }
-    sparks(spikedBallSpot, t - core.knockedAt, const Color(0xFFFFE9A0));
+    if (core.state == GameState.gameOver || core.state == GameState.warping) {
+      return;
+    }
+    final x = _screenX(core.ball.position.x);
+    final top = _screenY(core.ball.position.y + core.ballRadius);
+    void light(double dx, double dy, double width, Color color) {
+      _dot.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(x + dx * fine, top + dy * fine, width * fine, 2 * fine),
+        _dot,
+      );
+    }
+
+    const dark = Color(0xFF12301F);
+    const gold = Color(0xFFFFD84A);
+    if (core.airborne) {
+      for (var i = 0; i < core.airThrows; i++) {
+        final dx = (i - core.airThrows / 2) * 10 + 1;
+        for (var row = 0; row < 4; row++) {
+          light(dx, -14.0 + row * 2, 8, dark);
+        }
+        for (var row = 1; row < 3; row++) {
+          light(dx + 2, -14.0 + row * 2, 4, gold);
+        }
+      }
+      return;
+    }
+    final bob = (math.sin(t * 6) * 2).roundToDouble();
+    for (var row = 0; row < 6; row++) {
+      light(-8.0 + row, -20 + bob + row * 2, 16.0 - row * 2, dark);
+    }
+    for (var row = 0; row < 4; row++) {
+      light(-5.0 + row, -18.5 + bob + row * 2, 10.0 - row * 2, gold);
+    }
   }
 
   /// The wizards of the chase on their brooms, on the grid of the stadium's
@@ -812,7 +877,7 @@ class HoopFlickGame extends FlameGame {
         const Color(0xFFFF3A3A),
         into,
       )!;
-      final ring = GameConfig.ballRadius * _unit + (34 - 26 * into) * fine;
+      final ring = core.ballRadius * _unit + (34 - 26 * into) * fine;
       for (var i = 0; i < 16; i++) {
         final a = i / 16 * math.pi * 2 + t * 3;
         mark(
@@ -890,7 +955,7 @@ class HoopFlickGame extends FlameGame {
   void _drawDust(Canvas canvas) {
     final age = core.simulationTime - core.landTime;
     if (age < 0 || age > 0.35) return;
-    final base = core.launchOrigin - const Vec2(0, GameConfig.ballRadius);
+    final base = core.launchOrigin - Vec2(0, core.ballRadius);
     final colors = switch (core.world) {
       WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
@@ -914,7 +979,7 @@ class HoopFlickGame extends FlameGame {
 
   /// Square pixels, light on the sky and dark on the hill alike.
   void _drawAimDot(Canvas canvas, Vec2 at, double fade) {
-    final size = math.max(3, (2 + 5 * fade).round());
+    final size = math.max(3, (2 + (core.world.wide ? 3 : 5) * fade).round());
     final alpha = math.min(1.0, GameConfig.previewOpacity * fade + 0.3);
     _dot.color = const Color(0xFF12301F).withValues(alpha: alpha);
     final outer = _artSquare(at, size);
@@ -981,6 +1046,9 @@ class HoopFlickGame extends FlameGame {
   static const _ballCellHeight = 22;
   static const _ballTurns = 16;
   static const _squashHeights = [22, 19, 16];
+  static const _arenaCellWidth = 34;
+  static const _arenaCellHeight = 28;
+  static const _arenaSquashHeights = [28, 24, 20];
   static const _wingWidth = 66;
   static const _wingHeight = 34;
   static const _wingBallY = 18;
@@ -994,7 +1062,8 @@ class HoopFlickGame extends FlameGame {
     final arena = core.world.wide;
     final sheet = arena ? _arenaBall : _ballSheets[style.id];
     if (sheet == null) return;
-    final pixel = _pixel;
+    // In the stadium it is drawn on the finer grid of the picture.
+    final pixel = arena ? _unit / arenaPixels : _pixel;
     // The ball stays where it is while the player aims: the dots show the
     // throw.
     final position = core.ball.position;
@@ -1013,8 +1082,11 @@ class HoopFlickGame extends FlameGame {
         ((_ballRotation / (2 * math.pi) * _ballTurns).round() % _ballTurns +
             _ballTurns) %
         _ballTurns;
-    final width = _ballCellWidth * pixel * shrink;
-    final height = _ballCellHeight * pixel * shrink;
+    final (cellWidth, cellHeight, heights) = arena
+        ? (_arenaCellWidth, _arenaCellHeight, _arenaSquashHeights)
+        : (_ballCellWidth, _ballCellHeight, _squashHeights);
+    final width = cellWidth * pixel * shrink;
+    final height = cellHeight * pixel * shrink;
     final x = _screenX(position.x);
     // On an island, the ball sits on the grass line exactly as the island
     // was drawn, dipping with it, and drops below it as it rolls over the
@@ -1024,9 +1096,9 @@ class HoopFlickGame extends FlameGame {
     final island = grounded ? core.standing : null;
     final surface = _surfaces[island?.id];
     final bottom = surface != null
-        ? (surface - (position.y - GameConfig.ballRadius - island!.top) * _unit)
+        ? (surface - (position.y - core.ballRadius - island!.top) * _unit)
               .roundToDouble()
-        : (_screenY(position.y) + GameConfig.ballRadius * _unit * shrink)
+        : (_screenY(position.y) + core.ballRadius * _unit * shrink)
               .roundToDouble();
     final rect = Rect.fromLTWH(
       (x - width / 2).roundToDouble(),
@@ -1034,7 +1106,7 @@ class HoopFlickGame extends FlameGame {
       width,
       height,
     );
-    final centerY = bottom - _squashHeights[row] / 2 * pixel * shrink;
+    final centerY = bottom - heights[row] / 2 * pixel * shrink;
     if (_wingSheets[style.id] case final wings? when !arena) {
       final rate = core.state == GameState.flying ? 14 : 6;
       final flap = (core.simulationTime * rate).floor() % _wingFlaps;
@@ -1059,10 +1131,10 @@ class HoopFlickGame extends FlameGame {
     canvas.drawImageRect(
       sheet,
       Rect.fromLTWH(
-        turn * _ballCellWidth * 1.0,
-        row * _ballCellHeight * 1.0,
-        _ballCellWidth * 1.0,
-        _ballCellHeight * 1.0,
+        turn * cellWidth * 1.0,
+        row * cellHeight * 1.0,
+        cellWidth * 1.0,
+        cellHeight * 1.0,
       ),
       rect,
       frost == 0

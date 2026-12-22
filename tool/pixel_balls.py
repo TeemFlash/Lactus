@@ -42,6 +42,9 @@ FRAMES = 16
 CELL_W, CELL_H = 26, 22
 # Ellipse sizes for the squash rows: resting, half and full squash.
 SQUASH = [(22, 22), (24, 19), (26, 16)]
+# The arena ball has the size of the balls in the stadium's picture.
+ARENA_CELL = (34, 28)
+ARENA_SQUASH = [(28, 28), (31, 24), (34, 20)]
 SS = 5  # supersamples per pixel and axis
 ICON_SCALE = 8
 
@@ -57,7 +60,8 @@ class Skin:
                  drawn=(0.42, 0.7), turned=False, glow=False, metal=None,
                  seam_glow=False, flat_color=False, stars=0,
                  shine=(1.0, 0.93, 0.7), pattern=None, wings=False,
-                 leather=False, icon=True):
+                 leather=False, icon=True,
+                 cell=(CELL_W, CELL_H), squash=SQUASH):
         self.source = source  # master path, or None for the golden ball
         self.colors = colors  # palette size of the surface
         self.seam = seam  # seam colour
@@ -74,6 +78,8 @@ class Skin:
         self.wings = wings
         self.leather = leather  # a round panel with three seams
         self.icon = icon  # whether the menu shows it
+        self.cell = cell  # width and height of a cell
+        self.squash = squash  # ellipse sizes of the three rows
 
 
 # Colours a polished ball mirrors: sky, horizon and ground.
@@ -111,7 +117,8 @@ SKINS = {
     'golden': Skin(None, 6, turned=True, metal=GOLD,
                    seam=(0.45, 0.24, 0.04), wings=True),
     'arena': Skin(None, 7, seam=(0.3, 0.03, 0.06), leather=True, icon=False,
-                  shine=(1.0, 0.72, 0.66)),
+                  shine=(1.0, 0.72, 0.66), cell=ARENA_CELL,
+                  squash=ARENA_SQUASH),
 }
 
 
@@ -287,10 +294,11 @@ class Cell:
 
 def shade_cell(master: np.ndarray, skin: Skin, angle: float, ew: int, eh: int) -> Cell:
     size = master.shape[0]
-    cx = CELL_W / 2
-    cy = CELL_H - eh / 2
+    cell_w, cell_h = skin.cell
+    cx = cell_w / 2
+    cy = cell_h - eh / 2
     rx, ry = ew / 2, eh / 2
-    ys, xs = np.mgrid[0:CELL_H, 0:CELL_W].astype(np.float64)
+    ys, xs = np.mgrid[0:cell_h, 0:cell_w].astype(np.float64)
     offs = (np.arange(SS) + 0.5) / SS
     sx = xs[..., None, None] + offs[None, None, None, :]
     sy = ys[..., None, None] + offs[None, None, :, None]
@@ -450,17 +458,18 @@ def finish(cell: Cell, index: np.ndarray, palette: np.ndarray, skin: Skin,
     edge = solid & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
     cx, cy, rx, ry, angle = cell.geometry
     lit_seam, dark_seam = seam_tones
+    cell_w, cell_h = skin.cell
     for line in seam_lines(skin):
         turned = _rotate(line, angle)
         points = np.stack([cx + turned[:, 0] * rx, cy + turned[:, 1] * ry], 1)
         for x, y in pixel_line(points):
-            if 0 <= x < CELL_W and 0 <= y < CELL_H and solid[y, x] and not edge[y, x]:
+            if 0 <= x < cell_w and 0 <= y < cell_h and solid[y, x] and not edge[y, x]:
                 rgb[y, x] = lit_seam if cell.diffuse[y, x] >= 0.42 or skin.seam_glow else dark_seam
     if skin.stars:
         turned = _rotate(star_points(skin), angle)
         for x, y in turned:
             px, py = int(cx + x * rx), int(cy + y * ry)
-            if 0 <= px < CELL_W and 0 <= py < CELL_H and solid[py, px] and not edge[py, px]:
+            if 0 <= px < cell_w and 0 <= py < cell_h and solid[py, px] and not edge[py, px]:
                 rgb[py, px] = (0.95, 0.95, 1.0) if cell.diffuse[py, px] > 0.1 else (0.62, 0.7, 0.95)
     # The specular halo, tinted like the light; the white core comes last.
     metal = skin.metal is not None
@@ -612,7 +621,7 @@ def build(name: str) -> None:
     else:
         master = load_master(skin)
     shaded = []
-    for ew, eh in SQUASH:
+    for ew, eh in skin.squash:
         for frame in range(FRAMES):
             shaded.append(shade_cell(master, skin, frame * 2 * math.pi / FRAMES, ew, eh))
     # One palette for the surface of every cell keeps the frames steady.
@@ -630,9 +639,10 @@ def build(name: str) -> None:
         cells.append(finish(c, index, palette, skin, tones))
     cells = snap(cells, skin.colors + 7)
     cells = [shine_core(c, rgba, skin) for c, rgba in zip(shaded, cells)]
-    sheet = Image.new('RGBA', (CELL_W * FRAMES, CELL_H * len(SQUASH)))
+    cell_w, cell_h = skin.cell
+    sheet = Image.new('RGBA', (cell_w * FRAMES, cell_h * len(skin.squash)))
     for i, cell in enumerate(cells):
-        sheet.paste(to_image(cell), ((i % FRAMES) * CELL_W, (i // FRAMES) * CELL_H))
+        sheet.paste(to_image(cell), ((i % FRAMES) * cell_w, (i // FRAMES) * cell_h))
     sheet.save(os.path.join(OUT, f'{name}.png'), optimize=True)
 
     if not skin.icon:

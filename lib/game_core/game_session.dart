@@ -191,6 +191,10 @@ class GameSession {
   double? _lavaTop;
   double _lavaSince = 0;
 
+  /// The ball's radius: smaller in the Wizard Stadium.
+  double get ballRadius =>
+      _world.wide ? GameConfig.arenaBallRadius : GameConfig.ballRadius;
+
   /// Whether the ball is in the air: flying, or thrown again in mid-air.
   bool get airborne =>
       _state == GameState.flying || (_state == GameState.aiming && _midAir);
@@ -202,7 +206,12 @@ class GameSession {
   int _airThrows = 0;
 
   /// The red balls of the Wizard Stadium.
-  final redBalls = <RedBall>[];
+  final looseBalls = <LooseBall>[];
+
+  /// When they start to fly about, and their own luck: the islands' must
+  /// not depend on it.
+  double _ballsLoose = 0;
+  math.Random _ballRandom = math.Random(0);
 
   /// When the spiked ball last knocked the ball away.
   double knockedAt = double.negativeInfinity;
@@ -390,8 +399,7 @@ class GameSession {
   /// Height of the surface the ball rests on.
   double get standingTop =>
       standing?.top ??
-      groundRest(_floor, _launchOrigin.x, GameConfig.ballRadius) -
-          GameConfig.ballRadius;
+      groundRest(_floor, _launchOrigin.x, ballRadius) - ballRadius;
 
   void resize(double worldHeight) {
     if (!worldHeight.isFinite ||
@@ -493,7 +501,7 @@ class GameSession {
           tick += 1;
           advance(tick);
           if (_flightTick(preview) case final touch?) {
-            preview.position = Vec2(touch.x, touch.top + GameConfig.ballRadius);
+            preview.position = Vec2(touch.x, touch.top + ballRadius);
             landed = true;
           }
         }
@@ -547,6 +555,7 @@ class GameSession {
           (_state == GameState.idle || _state == GameState.aiming)) {
         _roll();
       }
+      if (looseBalls.isNotEmpty) _flyLooseBalls();
       if (_chaseStart != null) _chase();
     }
   }
@@ -565,8 +574,7 @@ class GameSession {
       return;
     }
     if (_state == GameState.flying &&
-        ball.position.y + GameConfig.ballRadius <
-            cameraBottom - GameConfig.deathMargin &&
+        ball.position.y + ballRadius < cameraBottom - GameConfig.deathMargin &&
         ball.velocity.y < 0) {
       _state = GameState.gameOver;
     }
@@ -599,7 +607,7 @@ class GameSession {
   /// underside, the sides and the corners, pixel for pixel as they are
   /// drawn. The flat top is where it lands instead.
   bool _hitIslands(Ball target) {
-    const r = GameConfig.ballRadius;
+    final r = ballRadius;
     const unit = IslandBody.unit;
     var hit = false;
     for (final island in islands) {
@@ -679,10 +687,10 @@ class GameSession {
   bool _advance(Ball target, double dt) {
     target.velocity = target.velocity - Vec2(0, gravity * dt);
     target.position = target.position + target.velocity * dt;
-    const left = GameConfig.ballRadius;
-    final right = worldWidth - GameConfig.ballRadius;
+    final left = ballRadius;
+    final right = worldWidth - ballRadius;
     // The stadium's sky has a lid, so the ball never leaves the screen.
-    final lid = _arenaTop - GameConfig.ballRadius;
+    final lid = _arenaTop - ballRadius;
     if (_world.wide && target.position.y > lid && target.velocity.y > 0) {
       target.position = Vec2(target.position.x, lid);
       target.velocity = Vec2(target.velocity.x, -target.velocity.y * 0.3);
@@ -700,7 +708,7 @@ class GameSession {
   /// The highest surface the ball's bottom crossed on the way down.
   Touchdown? _touchdown(Vec2 previous, Ball target) {
     if (target.velocity.y >= 0) return null;
-    const r = GameConfig.ballRadius;
+    final r = ballRadius;
     final from = previous.y - r;
     final to = target.position.y - r;
     double crossX(double height) {
@@ -739,7 +747,7 @@ class GameSession {
   void _land(Touchdown touch) {
     final island = touch.island;
     final incoming = ball.velocity;
-    const r = GameConfig.ballRadius;
+    final r = ballRadius;
     final x = touch.x.clamp(r, worldWidth - r);
     final fromTop = standingTop;
     standing = island;
@@ -806,7 +814,7 @@ class GameSession {
   /// On the hill, ground higher than [ceiling] is left out: it is a wall
   /// beside the ball, not ground under it.
   double _rest(double x, {double ceiling = double.infinity}) {
-    const r = GameConfig.ballRadius;
+    final r = ballRadius;
     final island = standing;
     if (island == null) return groundRest(_floor, x, r, ceiling: ceiling);
     final out = (x - island.x).abs() - island.halfWidth;
@@ -864,7 +872,7 @@ class GameSession {
   /// or the cliff.
   void _roll() {
     const dt = GameConfig.fixedDt;
-    const r = GameConfig.ballRadius;
+    final r = ballRadius;
     final x0 = ball.position.x;
     final y0 = ball.position.y;
     final slope = _restSlope(x0);
@@ -881,7 +889,7 @@ class GameSession {
     final vx = speed / norm;
     final vy = speed * slope / norm;
     var x = x0 + vx * dt;
-    const left = r;
+    final left = r;
     final right = worldWidth - r;
     if (x < left || x > right) {
       final edge = x < left ? left : right;
@@ -945,7 +953,7 @@ class GameSession {
         island.crumbleTime = GameConfig.lavaCrumbleTime;
       }
     }
-    if (ball.position.y - GameConfig.ballRadius > lava) return;
+    if (ball.position.y - ballRadius > lava) return;
     _aimStart = null;
     _drag = const Vec2.zero();
     _dragLength = 0;
@@ -1069,11 +1077,7 @@ class GameSession {
   /// chase the ball for [length] seconds, from the moment the ride through the portal is over.
   void _startChase(double length) {
     _stopChase();
-    final start =
-        GameConfig.chaseWake +
-        (_state == GameState.warping
-            ? _warpStart + GameConfig.warpTime
-            : _simulationTime);
+    final start = _arenaWakes;
     _chaseStart = start;
     _lungedAt = double.negativeInfinity;
     _chaseLength = length;
@@ -1090,6 +1094,13 @@ class GameSession {
       );
     }
   }
+
+  /// When the wizards and the balls come alive: a moment after the ride.
+  double get _arenaWakes =>
+      GameConfig.chaseWake +
+      (_state == GameState.warping
+          ? _warpStart + GameConfig.warpTime
+          : _simulationTime);
 
   void _stopChase() {
     chasers.clear();
@@ -1130,7 +1141,17 @@ class GameSession {
       switch (chaser.mode) {
         case ChaserMode.chasing:
           final leads = identical(chaser, leader);
-          _pursue(chaser, now, leads: leads);
+          final quarry = leads ? null : _quarryOf(chaser, now);
+          chaser.quarry = quarry;
+          _pursue(chaser, now, leads: leads, quarry: quarry);
+          if (quarry != null &&
+              (quarry.position - chaser.position).length <
+                  GameConfig.looseBallCatch) {
+            quarry
+              ..holder = chaser
+              ..heldSince = now;
+            chaser.quarry = null;
+          }
           // Only at a ball it can take aim at: one in the air is chased,
           // and caught by touching it.
           if (leads &&
@@ -1235,22 +1256,52 @@ class GameSession {
     return leader;
   }
 
+  /// The loose ball a wizard hunts while another goes for the player's: the
+  /// one it is after already, or the nearest that nobody else is after. Null
+  /// when there is none, or while it has one in its hands.
+  LooseBall? _quarryOf(Chaser chaser, double now) {
+    if (looseBalls.any((loose) => identical(loose.holder, chaser))) return null;
+    final old = chaser.quarry;
+    if (old != null && old.hunted(now)) return old;
+    LooseBall? best;
+    var nearest = double.infinity;
+    for (final loose in looseBalls) {
+      if (!loose.hunted(now)) continue;
+      if (chasers.any((other) => identical(other.quarry, loose))) continue;
+      final apart = (loose.position - chaser.position).length;
+      if (apart >= nearest) continue;
+      nearest = apart;
+      best = loose;
+    }
+    return best;
+  }
+
   /// Steers a wizard after the ball, a little ahead of it while it flies.
-  /// The one that [leads] goes straight for it; the others close in round
-  /// it, each on its own side, and wait there for their turn.
-  void _pursue(Chaser chaser, double now, {required bool leads}) {
+  /// The one that [leads] goes straight for it; the others go after their
+  /// [quarry], or close in round the ball, each on its own side, and wait
+  /// there for their turn.
+  void _pursue(
+    Chaser chaser,
+    double now, {
+    required bool leads,
+    LooseBall? quarry,
+  }) {
     final apart = (ball.position - chaser.position).length;
     final lead = airborne ? math.min(0.35, apart * 0.05) : 0;
     final angle = chaser.phase + now * GameConfig.chaseTurn;
     final spread = leads ? math.min(1.0, apart * 0.3) : GameConfig.chaseRing;
-    final place = Vec2(
-      (ball.position.x + ball.velocity.x * lead + math.cos(angle) * spread)
-          .clamp(0.5, worldWidth - 0.5),
-      (ball.position.y + math.sin(angle) * spread + 0.3).clamp(
-        GameConfig.arenaGround + 0.6,
-        math.max(GameConfig.arenaGround + 0.6, _arenaTop - 0.6),
-      ),
-    );
+    final place = quarry != null
+        ? quarry.position + quarry.velocity * 0.15
+        : Vec2(
+            (ball.position.x +
+                    ball.velocity.x * lead +
+                    math.cos(angle) * spread)
+                .clamp(0.5, worldWidth - 0.5),
+            (ball.position.y + math.sin(angle) * spread + 0.3).clamp(
+              GameConfig.arenaGround + 0.6,
+              math.max(GameConfig.arenaGround + 0.6, _arenaTop - 0.6),
+            ),
+          );
     final to = place - chaser.position;
     final d = to.length;
     final top =
@@ -1287,7 +1338,7 @@ class GameSession {
       }
       chaser.position = chaser.position + chaser.velocity * dt;
     }
-    ball.position = catcher.position + const Vec2(0, -GameConfig.ballRadius);
+    ball.position = catcher.position + Vec2(0, -ballRadius);
   }
 
   void _dropAim() {
@@ -1322,7 +1373,7 @@ class GameSession {
     standing = null;
     _launchOrigin = Vec2(
       GameConfig.startX,
-      groundRest(ground, GameConfig.startX, GameConfig.ballRadius),
+      groundRest(ground, GameConfig.startX, ballRadius),
     );
     ball.position = _launchOrigin;
     ball.velocity = const Vec2.zero();
@@ -1388,7 +1439,7 @@ class GameSession {
       GameConfig.islandShiftMin,
       halfWidth * bulge +
           (previous?.halfWidth ?? 0) +
-          GameConfig.ballRadius +
+          ballRadius +
           0.3 +
           2 * drift,
     );
@@ -1458,7 +1509,7 @@ class GameSession {
     _state = GameState.idle;
     _dropAim();
     _airThrows = 0;
-    redBalls.clear();
+    looseBalls.clear();
     knockedAt = double.negativeInfinity;
     _accumulator = 0;
     wallBounces = 0;
@@ -1495,7 +1546,7 @@ class GameSession {
   List<(double, double)> _clearPortalSpans() {
     final nextX = nextIsland?.x ?? GameConfig.worldWidth / 2;
     final fromX = _launchOrigin.x;
-    const clear = GameConfig.portalRadius + GameConfig.ballRadius;
+    final clear = GameConfig.portalRadius + ballRadius;
     return [
       (
         math.max(
@@ -1550,7 +1601,7 @@ class GameSession {
     final (minX, maxX) = spans[random.nextInt(spans.length)];
     final y =
         standingTop +
-        GameConfig.ballRadius +
+        ballRadius +
         rise * (0.6 + random.nextDouble() * 0.45) +
         0.6;
     return _portal = Portal(
@@ -1639,7 +1690,7 @@ class GameSession {
     }
     if (_warpFrom.wide) {
       // Out of the stadium the climb starts again from the foot of the hill.
-      redBalls.clear();
+      looseBalls.clear();
       _cameraFrom = 0;
       _cameraTo = 0;
       cameraBottom = 0;
@@ -1649,7 +1700,7 @@ class GameSession {
       _lastMade = null;
       _launchOrigin = Vec2(
         GameConfig.startX,
-        groundRest(ground, GameConfig.startX, GameConfig.ballRadius),
+        groundRest(ground, GameConfig.startX, ballRadius),
       );
       _spawnIslands();
       return;
@@ -1673,40 +1724,57 @@ class GameSession {
     standing = null;
     cameraBottom = 0;
     _airThrows = 0;
-    redBalls
+    looseBalls
       ..clear()
-      ..addAll([for (final spot in redBallSpots) RedBall(position: spot)]);
+      ..addAll(looseBallsAsPainted());
+    _ballsLoose = _arenaWakes;
+    _ballRandom = math.Random(hash(roundSeed + worldVisits));
     _launchOrigin = const Vec2(
       GameConfig.arenaWidth / 2,
-      GameConfig.arenaGround + GameConfig.ballRadius,
+      GameConfig.arenaGround + GameConfig.arenaBallRadius,
     );
   }
 
-  /// Red balls the ball flies through are worth a landing's points; the
+  /// The balls of the arena fly about once it comes alive.
+  void _flyLooseBalls() {
+    final now = _simulationTime;
+    if (now < _ballsLoose) return;
+    for (final loose in looseBalls) {
+      loose.fly(now, GameConfig.fixedDt, _ballRandom, chasers);
+    }
+  }
+
+  /// A red or the winged ball the player's flies into is worth points; the
   /// spiked one knocks it away.
   void _touchArenaBalls() {
     final now = _simulationTime;
-    for (final red in redBalls) {
-      if (!red.ready(now)) continue;
-      if ((red.position - ball.position).length >= arenaBallReach) continue;
-      red.takenAt = now;
-      landings += 1;
-      lastAward = scoring.land(
-        perfect: false,
-        wallBounces: 0,
-        multiplier: _world.scoreMultiplier,
-      );
-      awardTime = now;
+    for (final loose in looseBalls) {
+      if (!loose.free(now)) continue;
+      final away = ball.position - loose.position;
+      final apart = away.length;
+      if (apart >= GameConfig.looseBallReach) continue;
+      if (loose.kind.prey) {
+        loose
+          ..takenAt = now
+          ..takenFrom = loose.position;
+        landings += 1;
+        lastAward = scoring.land(
+          perfect: false,
+          wallBounces: 0,
+          multiplier:
+              _world.scoreMultiplier *
+              (loose.kind == LooseBallKind.gold ? GameConfig.goldBallWorth : 1),
+        );
+        awardTime = now;
+        continue;
+      }
+      // Harmless once the way out is open.
+      if (_chaseWon || now - knockedAt < GameConfig.spikedRest) continue;
+      knockedAt = now;
+      ball.velocity = apart < 1e-6
+          ? const Vec2(0, GameConfig.spikedKnock)
+          : away * (GameConfig.spikedKnock / apart);
     }
-    // It hangs right by the portal, so it is harmless once that is open.
-    if (_chaseWon || now - knockedAt < GameConfig.spikedRest) return;
-    final away = ball.position - spikedBallSpot;
-    final apart = away.length;
-    if (apart >= arenaBallReach) return;
-    knockedAt = now;
-    ball.velocity = apart < 1e-6
-        ? const Vec2(0, GameConfig.spikedKnock)
-        : away * (GameConfig.spikedKnock / apart);
   }
 
   /// The lid on the arena's sky: the top of the picture.
@@ -1833,12 +1901,12 @@ class GameSession {
       final y = (save['ballY']! as num).toDouble();
       _launchOrigin = Vec2(x, standing == null ? y : standing!.top + 0.4);
       if (standing == null) {
-        _launchOrigin = Vec2(x, groundRest(ground, x, GameConfig.ballRadius));
+        _launchOrigin = Vec2(x, groundRest(ground, x, ballRadius));
       } else {
         final rest = _rest(x);
         _launchOrigin = Vec2(
           x,
-          rest.isFinite ? rest : standing!.top + GameConfig.ballRadius,
+          rest.isFinite ? rest : standing!.top + ballRadius,
         );
       }
       ball.position = _launchOrigin;

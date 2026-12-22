@@ -56,7 +56,7 @@ void main() {
     expect(core.ball.position.x, closeTo(GameConfig.arenaWidth / 2, 1e-6));
     expect(
       core.ball.position.y,
-      closeTo(GameConfig.arenaGround + GameConfig.ballRadius, 1e-6),
+      closeTo(GameConfig.arenaGround + GameConfig.arenaBallRadius, 1e-6),
     );
     expect(core.standing, isNull);
     expect(core.islands, isEmpty, reason: 'nothing to stand on but grass');
@@ -121,37 +121,114 @@ void main() {
     expect(core.state, GameState.flying);
   });
 
-  test('a red ball is worth points, and again a while later', () {
+  LooseBall loose(GameSession core, LooseBallKind kind) =>
+      core.looseBalls.firstWhere((ball) => ball.kind == kind);
+
+  test('the ball is as big as the painted ones, and full size elsewhere', () {
     final core = inStadium(chase: false);
-    expect(core.redBalls, hasLength(2));
-    final red = core.redBalls.first;
-    final score = core.score;
+    expect(core.ballRadius * arenaPixels, closeTo(14, 0.01));
     core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -2));
-    core.ball.position = red.position;
-    core.update(GameConfig.fixedDt);
-    final won = core.score - score;
-    expect(won, greaterThan(0));
-    expect(red.ready(core.simulationTime), isFalse);
-    core.update(GameConfig.fixedDt * 5);
-    expect(core.score, score + won, reason: 'only once');
-    core.update(GameConfig.redBallBack);
-    expect(red.ready(core.simulationTime), isTrue);
-    // The grass itself is worth nothing.
+    core.releaseAim(const Vec2(0, -1));
     settle(core);
-    expect(core.score, score + won);
+    expect(
+      core.ball.position.y,
+      closeTo(GameConfig.arenaGround + core.ballRadius, 1e-6),
+    );
+    core.reset();
+    expect(core.ballRadius, GameConfig.ballRadius);
+  });
+
+  test('a red ball is worth points, the winged one more, and they return', () {
+    final won = <int>[];
+    for (final kind in [LooseBallKind.red, LooseBallKind.gold]) {
+      final core = inStadium(chase: false);
+      final prize = loose(core, kind);
+      final score = core.score;
+      core.beginAim(const Vec2.zero());
+      core.releaseAim(const Vec2(0, -2));
+      core.ball.position = prize.position;
+      core.update(GameConfig.fixedDt);
+      won.add(core.score - score);
+      expect(prize.present(core.simulationTime), isFalse);
+      core.update(GameConfig.fixedDt * 2);
+      expect(core.score, greaterThanOrEqualTo(score + won.last));
+      core.update(GameConfig.looseBallBack);
+      expect(prize.present(core.simulationTime), isTrue);
+    }
+    expect(won.first, greaterThan(0));
+    expect(won.last, greaterThan(won.first));
   });
 
   test('the spiked ball knocks the ball away', () {
     final core = inStadium(chase: false);
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -2));
-    core.ball.position = spikedBallSpot - const Vec2(0.2, 0);
+    final iron = loose(core, LooseBallKind.iron);
+    // Clear of the others, which are painted close by.
+    iron.position = const Vec2(3, 7);
+    core.ball.position = iron.position - const Vec2(0.2, 0);
     core.ball.velocity = const Vec2(5, 0);
     core.update(GameConfig.fixedDt);
     expect(core.knockedAt, core.simulationTime);
     expect(core.ball.velocity.x, lessThan(-5));
     expect(core.state, GameState.flying, reason: 'it is no catch');
+  });
+
+  test('the balls hang as painted, then dart about inside the arena', () {
+    final core = inStadium(chase: false);
+    final painted = [for (final ball in looseBallsAsPainted()) ball.position];
+    for (final (i, ball) in core.looseBalls.indexed) {
+      expect((ball.position - painted[i]).length, lessThan(1e-9));
+    }
+    core.update(GameConfig.chaseWake);
+    final turns = List.filled(core.looseBalls.length, 0);
+    final last = [for (final ball in core.looseBalls) ball.velocity];
+    for (var i = 0; i < 300; i++) {
+      core.update(0.05);
+      for (final (k, ball) in core.looseBalls.indexed) {
+        expect(ball.position.x, inInclusiveRange(0.5, core.worldWidth - 0.5));
+        expect(
+          ball.position.y,
+          inInclusiveRange(GameConfig.arenaGround + 0.5, 9.5),
+        );
+        if (ball.velocity.x * last[k].x < 0) turns[k]++;
+        last[k] = ball.velocity;
+      }
+    }
+    expect(turns.every((n) => n > 5), isTrue, reason: 'they turn back often');
+  });
+
+  test('wizards hunt the other balls too, fly off with one and lose it', () {
+    final core = inStadium();
+    final held = <LooseBall>{};
+    final freed = <LooseBall>{};
+    var hunters = 0;
+    // The ball is kept out of reach, so that the chase goes on.
+    for (var i = 0; i < 400; i++) {
+      core.update(0.05);
+      if (core.state == GameState.gameOver) break;
+      final after = core.chasers.map((c) => c.quarry).nonNulls.toList();
+      expect(after.toSet(), hasLength(after.length), reason: 'one ball each');
+      hunters = math.max(hunters, after.length);
+      for (final ball in core.looseBalls) {
+        if (ball.holder case final wizard?) {
+          expect(ball.kind.prey, isTrue, reason: 'nobody wants the iron one');
+          expect((ball.position - wizard.position).length, lessThan(0.5));
+          held.add(ball);
+        } else if (held.contains(ball)) {
+          freed.add(ball);
+        }
+      }
+      if (core.state == GameState.idle) {
+        if (bestEscape(core) case final drag?) {
+          core.beginAim(const Vec2.zero());
+          core.releaseAim(drag);
+        }
+      }
+    }
+    expect(hunters, greaterThan(1));
+    expect(held, isNotEmpty);
+    expect(freed, isNotEmpty);
   });
 
   test('the painted wizards come alive where they are and go for the ball', () {

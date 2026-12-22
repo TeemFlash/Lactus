@@ -2,10 +2,16 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 /// The Wizard Stadium: the owner's picture, just as it is, with its five
-/// wizards come alive. They are cut from the picture, and what they covered
+/// wizards and its balls come alive. They are cut from the picture, and what they covered
 /// is laid over their painted selves.
 class StadiumPicture {
-  StadiumPicture(this._image, this._gaps, this._edges, this._wizards);
+  StadiumPicture(
+    this._image,
+    this._gaps,
+    this._edges,
+    this._wizards,
+    this._balls,
+  );
 
   static Future<StadiumPicture> load(
     Future<Image> Function(String asset) decode,
@@ -15,19 +21,29 @@ class StadiumPicture {
       decode('assets/images/stadium_gaps.png'),
       decode('assets/images/stadium_edges.png'),
       decode('assets/images/wizards.png'),
+      decode('assets/images/stadium_balls.png'),
     ]);
-    return StadiumPicture(images[0], images[1], images[2], images[3]);
+    return StadiumPicture(
+      images[0],
+      images[1],
+      images[2],
+      images[3],
+      images[4],
+    );
   }
 
   final Image _image;
 
-  /// What is behind the painted wizards, to lay over them where they were.
+  /// What is behind the painted wizards and balls, to lay over them where they were.
   final Image _gaps;
 
   /// The sky behind the painted interface, left half and right half: the
   /// mirrored stands past the sides must not repeat its text and bars.
   final Image _edges;
   final Image _wizards;
+
+  /// Four frames of the winged ball, then the spiked one.
+  final Image _balls;
 
   /// The sky along the picture's top edge, which goes on above it.
   static const _sky = Color(0xFF4345F2);
@@ -39,6 +55,9 @@ class StadiumPicture {
   static const _wizardHeight = 69.0;
   static const _wizardFrames = 4;
   static const _wizardCount = 5;
+  static const _ballWidth = 56.0;
+  static const _ballHeight = 40.0;
+  static const _wingFrames = 4;
 
   final _paint = Paint()..filterQuality = FilterQuality.none;
 
@@ -139,9 +158,25 @@ class StadiumPicture {
     _paint,
   );
 
+  /// The winged ball about the origin; [frame] beats its wings.
+  void paintGoldBall(Canvas canvas, int frame) =>
+      _paintBall(canvas, frame % _wingFrames, 24);
+
+  /// The spiked iron ball about the origin.
+  void paintIronBall(Canvas canvas) => _paintBall(canvas, _wingFrames, 20);
+
+  void _paintBall(Canvas canvas, int cell, double middle) =>
+      canvas.drawImageRect(
+        _balls,
+        Rect.fromLTWH(cell * _ballWidth, 0, _ballWidth, _ballHeight),
+        Rect.fromLTWH(-_ballWidth / 2, -middle, _ballWidth, _ballHeight),
+        _paint,
+      );
+
   void dispose() {
     _image.dispose();
     _wizards.dispose();
+    _balls.dispose();
     _gaps.dispose();
     _edges.dispose();
   }
