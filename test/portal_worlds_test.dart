@@ -90,8 +90,13 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  /// Climbs to the end of the current world's road.
+  /// Climbs to the end of the current world's road; in the Wizard Stadium,
+  /// holds out against the wizards until the portal opens.
   void climbToEnd(GameSession core) {
+    if (core.world.chases) {
+      holdOut(core);
+      return;
+    }
     var hops = 0;
     while (core.nextIsland != null) {
       expect(hops++, lessThan(GameConfig.islandsPerWorld + 4));
@@ -134,9 +139,15 @@ void main() {
       game.update(GameConfig.warpTime + 0.1);
       expect(game.state, GameState.idle);
       order.add(game.world);
-      // A new road starts above the island the ball came out on.
+      // A new road starts above the island the ball came out on; in the
+      // stadium the chase begins instead of a count of islands.
       expect(game.nextIsland, isNotNull);
-      expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
+      if (game.world.chases) {
+        expect(game.islandsLeft, isNull);
+        expect(game.chaseLeft, closeTo(GameConfig.chaseTime, 0.5));
+      } else {
+        expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
+      }
     }
     expect(order, [...WorldId.values.skip(1), WorldId.home]);
     expect(game.worldVisits, WorldId.values.length);

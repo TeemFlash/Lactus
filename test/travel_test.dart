@@ -6,10 +6,11 @@ import 'island_helpers.dart';
 
 void main() {
   /// A classic round, climbed to [world] by riding the end portals.
-  GameSession roundIn(WorldId world, {int seed = 17}) {
+  GameSession roundIn(WorldId world, {int seed = 17, bool chase = true}) {
     final core = GameSession(seed: seed)
       ..resize(20)
-      ..portalsEnabled = true;
+      ..portalsEnabled = true
+      ..chasesEnabled = chase;
     core.reset();
     while (core.world != world) {
       while (core.nextIsland != null) {
@@ -158,7 +159,8 @@ void main() {
   });
 
   test('in the stadium the brooms hover, fly across and carry the ball', () {
-    final core = roundIn(WorldId.stadium);
+    // The wizards are left out: the ball waits on its broom a long while.
+    final core = roundIn(WorldId.stadium, chase: false);
     jumpToNext(core);
     final island = core.standing!;
     expect(island.end, isFalse);

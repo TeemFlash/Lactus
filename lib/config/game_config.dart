@@ -71,6 +71,39 @@ abstract final class GameConfig {
   static const flyBob = 0.08;
   static const flyBobRate = 2.6;
 
+  /// The chase in the Wizard Stadium: [chasers] wizards on brooms try to
+  /// catch the ball, which has to hold out for [chaseTime] seconds; then
+  /// they fly off at [chaseLeave] and a portal opens. They circle the ball
+  /// [chaseOrbit] away, [chaseOrbitRate] radians a second, at up to
+  /// [chaseSpeed], turning with [chaseAccel]. [chaseFirst] seconds after
+  /// arriving, and then every [chaseEveryStart] seconds, down to
+  /// [chaseEveryEnd] by the end, one of them stops to aim for
+  /// [chaseAimStart] seconds (down to [chaseAimEnd]) at the spot where the
+  /// ball is, backing off to [chaseRunUp] from it first if it is closer;
+  /// the spot rides along with the broom the ball is on. Then it dives at
+  /// the spot at [chaseDive], on [chaseOvershoot] past it, for at most
+  /// [chaseDiveTime]. A diving wizard within [catchRadius] of the ball
+  /// catches it, and the round is over: it flies off with the ball at
+  /// [chaseCarry].
+  static const chaseTime = 30.0;
+  static const chasers = 3;
+  static const chaseOrbit = 3.0;
+  static const chaseOrbitRate = 0.55;
+  static const chaseSpeed = 3.4;
+  static const chaseAccel = 10.0;
+  static const chaseFirst = 3.0;
+  static const chaseEveryStart = 3.0;
+  static const chaseEveryEnd = 2.0;
+  static const chaseAimStart = 0.9;
+  static const chaseAimEnd = 0.6;
+  static const chaseDive = 8.0;
+  static const chaseRunUp = 2.0;
+  static const chaseOvershoot = 1.6;
+  static const chaseDiveTime = 1.2;
+  static const catchRadius = 0.75;
+  static const chaseLeave = 6.0;
+  static const chaseCarry = 2.2;
+
   // The camera keeps the island the ball stands on low on the screen.
   static const cameraAnchor = 0.24;
   static const cameraTime = 0.45;

@@ -21,10 +21,12 @@ enum WorldId {
   fire(scoreMultiplier: 3, risingLava: true),
 
   /// The Wizard Stadium: a field of a flying broom sport on a summer day. A
-  /// wizard's levitation spell holds brooms up in the air for the ball to
-  /// hop on; each hovers, bobbing, then flies across to the other side and
-  /// back, so a jump has to be timed to where it will be.
-  stadium(scoreMultiplier: 3, flies: true);
+  /// levitation spell holds brooms up in the air for the ball to hop on;
+  /// each hovers, bobbing, then flies across to the other side and back,
+  /// so a jump has to be timed to where it will be. Wizards on brooms
+  /// chase the ball: it has to hold out until the time is up, and then the
+  /// portal onwards opens.
+  stadium(scoreMultiplier: 3, flies: true, chases: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
@@ -35,6 +37,7 @@ enum WorldId {
     this.freezes = false,
     this.drifts = false,
     this.flies = false,
+    this.chases = false,
   });
 
   /// Landings away from home are worth more.
@@ -61,6 +64,10 @@ enum WorldId {
 
   /// Whether the islands are brooms that hover and fly from side to side.
   final bool flies;
+
+  /// Whether wizards chase the ball: instead of a road that ends at a
+  /// portal, the ball has to hold out until the chase is over.
+  final bool chases;
 
   /// Whether the islands move at all.
   bool get moves => drifts || flies;

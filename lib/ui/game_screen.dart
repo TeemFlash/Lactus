@@ -379,8 +379,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Points ×3 · the lava is rising',
     ),
     WorldId.stadium => _t(
-      'Очки ×3 · мётлы летают на чарах',
-      'Points ×3 · brooms fly on a spell',
+      'Очки ×3 · волшебники ловят мяч',
+      'Points ×3 · dodge the wizards',
     ),
   };
 
@@ -429,6 +429,54 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               fontSize: 13,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The time the ball still has to hold out against the wizards of the
+  /// Wizard Stadium, counting down; orange for the last ten seconds.
+  Widget _chaseBadge() {
+    final core = _game.core;
+    final left = core.chaseLeft;
+    if (left == null || core.chaseWon || core.state == GameState.gameOver) {
+      return const SizedBox.shrink();
+    }
+    final seconds = left.ceil();
+    final urgent = seconds <= 10;
+    final clock =
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: DecoratedBox(
+        key: const Key('chase-badge'),
+        decoration: ShapeDecoration(
+          color: (urgent ? const Color(0xFF8A2A1A) : _worldInk(core.world))
+              .withValues(alpha: 0.88),
+          shape: PixelBorder(
+            unit: 2,
+            side: BorderSide(
+              color: urgent ? const Color(0xFFFFB870) : const Color(0xFF7CFFE0),
+              width: 2,
+            ),
+            light: const Color(0x26FFFFFF),
+            shade: const Color(0x40000000),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Text(
+            '${_t('ПРОДЕРЖИСЬ', 'HOLD OUT')}  $clock',
+            key: const Key('chase-clock'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ),
@@ -497,6 +545,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Лава поднимается, прыгай выше!',
       'The lava is rising: jump higher!',
     ),
+    GameState.idle || GameState.aiming when _game.diveWarning => _t(
+      'Волшебник целится, прыгай!',
+      'A wizard is aiming: jump!',
+    ),
     GameState.idle || GameState.aiming when _game.crumbleWarning => _t(
       'Остров рассыпается, прыгай!',
       'The island is crumbling: jump!',
@@ -505,6 +557,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Мяч замерзает, прыгай скорее!',
       'The ball is freezing: jump soon!',
     ),
+    GameState.idle || GameState.aiming
+        when _game.core.chaseWon && _game.core.portal != null =>
+      _t('Ты выстоял! Прыгни в портал', 'You held out! Jump into the portal'),
+    GameState.idle
+        when (_game.core.chaseLeft ?? 0) > GameConfig.chaseTime - 4 =>
+      _t(
+        'Волшебники ловят мяч! Продержись '
+            '${GameConfig.chaseTime.round()} секунд',
+        'Wizards are after the ball! Hold out for '
+            '${GameConfig.chaseTime.round()} seconds',
+      ),
     // At the end of the road the only way on is the portal.
     GameState.idle
         when _game.core.portal != null && _game.core.nextIsland == null =>
@@ -516,6 +579,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
       'Drag and release to jump onto an island',
+    ),
+    GameState.gameOver when _game.core.catcher != null => _t(
+      'Мяч поймали! Потяни, чтобы начать заново',
+      'The ball was caught! Drag to play again',
     ),
     GameState.gameOver => _t(
       'Потяни, чтобы начать заново',
@@ -645,6 +712,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               ),
                             ),
                             _worldBadge(),
+                            _chaseBadge(),
                             if (_challengeLabel case final label?)
                               Text(
                                 label,
@@ -661,7 +729,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                       child: ClipRect(child: _debugOverlay()),
                                     )
                                   : _game.core.state == GameState.gameOver &&
-                                        _challenge == null
+                                        _challenge == null &&
+                                        !_game.carryingOff
                                   ? Center(
                                       child: SingleChildScrollView(
                                         child: _gameOverCard(),
@@ -742,6 +811,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               rules: _worldRules(_game.core.world),
                               ink: _worldInk(_game.core.world),
                               accent: _worldAccent(_game.core.world),
+                              // Clear of the chase clock under the score.
+                              lower: _game.core.world.chases,
                             ),
                     ),
                   ),
@@ -815,6 +886,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 letterSpacing: 1,
               ),
             ),
+            if (_game.core.catcher != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  _t('Тебя поймал волшебник', 'A wizard caught you'),
+                  key: const Key('game-over-caught'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFB4E8D8),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             Text(
               '$score',
@@ -890,12 +975,16 @@ class _WorldBanner extends StatelessWidget {
     required this.rules,
     required this.ink,
     required this.accent,
+    this.lower = false,
   });
 
   final String title;
   final String? rules;
   final Color ink;
   final Color accent;
+
+  /// Whether it sits lower down, to leave room for a second badge.
+  final bool lower;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -911,7 +1000,7 @@ class _WorldBanner extends StatelessWidget {
       return Opacity(
         opacity: opacity.clamp(0.0, 1.0),
         child: Align(
-          alignment: const Alignment(0, -0.3),
+          alignment: Alignment(0, lower ? -0.12 : -0.3),
           child: Transform.scale(scale: 0.6 + 0.4 * pop, child: child),
         ),
       );

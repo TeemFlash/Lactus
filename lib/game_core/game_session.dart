@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import '../config/game_config.dart';
+import 'chasers.dart';
 import 'island_bodies.dart';
 import 'shot_score.dart';
 import 'portals.dart';
 import 'terrain.dart';
 import 'worlds.dart';
 
+export 'chasers.dart';
 export 'island_bodies.dart';
 export 'portals.dart';
 export 'terrain.dart';
@@ -134,6 +136,10 @@ class GameSession {
   /// The walkable line of the starting hill.
   List<Vec2> ground = pixelLandsGround;
 
+  /// Whether wizards chase the ball in a world that has a chase; tests of
+  /// other things there may turn it off.
+  bool chasesEnabled = true;
+
   /// Classic rounds travel from world to world: each road ends at a portal.
   /// Challenges stay at home on an endless road.
   bool portalsEnabled = false;
@@ -168,6 +174,21 @@ class GameSession {
   /// The lava surface in the Ember Lands, and when the ball got there.
   double? _lavaTop;
   double _lavaSince = 0;
+
+  /// The wizards chasing the ball in the Wizard Stadium.
+  final chasers = <Chaser>[];
+
+  /// When the chase began and how long it lasts; null when there is none.
+  double? _chaseStart;
+  double _chaseLength = GameConfig.chaseTime;
+  bool _chaseWon = false;
+  double _nextDive = 0;
+  int _dives = 0;
+
+  /// The wizard who caught the ball and ended the round, and when; null
+  /// otherwise.
+  Chaser? catcher;
+  double caughtTime = double.negativeInfinity;
 
   final Ball ball = Ball(position: const Vec2.zero());
   final scoring = ShotScore();
@@ -257,9 +278,38 @@ class GameSession {
 
   /// Islands left in this world's road before the portal; null on an
   /// endless road.
-  int? get islandsLeft => portalsEnabled
+  int? get islandsLeft => portalsEnabled && !_world.chases
       ? GameConfig.islandsPerWorld - (standing?.road ?? 0)
       : null;
+
+  /// Seconds the ball still has to hold out in the chase of the Wizard
+  /// Stadium: 0 once it is won, null when there is no chase.
+  double? get chaseLeft {
+    final start = _chaseStart;
+    if (start == null) return null;
+    if (_chaseWon) return 0;
+    return (start + _chaseLength - _simulationTime).clamp(0.0, _chaseLength);
+  }
+
+  /// Whether the ball held out until the chase was over.
+  bool get chaseWon => _chaseWon;
+
+  /// Whether a wizard is aiming at the ball or diving at it now.
+  bool get diveComing => chasers.any((chaser) => chaser.dangerous);
+
+  /// How long a wizard aims before it dives, now: shorter towards the end
+  /// of the chase.
+  double get chaseAim =>
+      GameConfig.chaseAimStart +
+      (GameConfig.chaseAimEnd - GameConfig.chaseAimStart) * chaseProgress;
+
+  /// How far through the chase it is, 0 to 1: the dives come quicker and
+  /// the aims get shorter towards the end.
+  double get chaseProgress {
+    final left = chaseLeft;
+    if (left == null) return 0;
+    return (1 - left / GameConfig.chaseTime).clamp(0.0, 1.0);
+  }
 
   /// Height of the rising lava in the Ember Lands; null in other worlds.
   double? get lavaTop => _lavaTop;
@@ -444,6 +494,7 @@ class GameSession {
           (_state == GameState.idle || _state == GameState.aiming)) {
         _roll();
       }
+      if (_chaseStart != null) _chase();
     }
   }
 
@@ -975,6 +1026,278 @@ class GameSession {
     );
   }
 
+  // ── the chase ───────────────────────────────────────────────────────────
+
+  /// Wizards fly in from both sides to chase the ball for [length]
+  /// seconds, from the moment the ride through the portal is over.
+  void _startChase(double length) {
+    _stopChase();
+    final start = _state == GameState.warping
+        ? _warpStart + GameConfig.warpTime
+        : _simulationTime;
+    _chaseStart = start;
+    _chaseLength = length;
+    _nextDive = start + GameConfig.chaseFirst;
+    final turn = (hash(roundSeed + worldVisits * 31) & 255) / 255 * math.pi;
+    for (var i = 0; i < GameConfig.chasers; i++) {
+      final left = i.isEven;
+      chasers.add(
+        Chaser(
+            index: i,
+            phase: turn + i * 2 * math.pi / GameConfig.chasers,
+            position: Vec2(
+              left ? -1.2 : GameConfig.worldWidth + 1.2,
+              _launchOrigin.y + 2.5 + i * 1.2,
+            ),
+          )
+          ..facing = left ? 1 : -1
+          ..since = start,
+      );
+    }
+  }
+
+  void _stopChase() {
+    chasers.clear();
+    _chaseStart = null;
+    _chaseWon = false;
+    _dives = 0;
+    catcher = null;
+  }
+
+  /// The ball held out: the wizards fly away and a portal onwards opens.
+  void _winChase() {
+    _chaseWon = true;
+    for (final chaser in chasers) {
+      chaser
+        ..mode = ChaserMode.leaving
+        ..since = _simulationTime;
+    }
+    if (portalsEnabled) openPortal();
+  }
+
+  /// One tick of the chase: the wizards circle, aim and dive; one that
+  /// touches the ball while diving catches it. Once the time is
+  /// up they leave, and the portal stays near the ball as it climbs on.
+  void _chase() {
+    if (_state == GameState.warping) return;
+    if (_state == GameState.gameOver) {
+      _carryOff();
+      return;
+    }
+    final now = _simulationTime;
+    final start = _chaseStart!;
+    if (now < start) return;
+    if (!_chaseWon && now >= start + _chaseLength) _winChase();
+    const dt = GameConfig.fixedDt;
+    final progress = chaseProgress;
+    final aim = chaseAim;
+    for (final chaser in chasers) {
+      final broom = chaser.broom;
+      if (broom != null && chaser.dangerous) {
+        if (islands.contains(broom)) {
+          chaser.target = Vec2(broom.x, broom.top) + chaser.onBroom;
+        } else {
+          chaser.broom = null;
+        }
+      }
+      switch (chaser.mode) {
+        case ChaserMode.circling:
+          _circle(chaser, now);
+        case ChaserMode.aiming:
+          // It hovers, its wand on the spot, backing off first when it is
+          // too close for a run-up; then it dives at the spot.
+          final away = chaser.position - chaser.target;
+          final apart = away.length;
+          if (apart < GameConfig.chaseRunUp) {
+            final out = apart < 1e-6
+                ? Vec2(
+                    chaser.position.x < GameConfig.worldWidth / 2 ? 1 : -1,
+                    0,
+                  )
+                : away * (1 / apart);
+            chaser.velocity = out * GameConfig.chaseSpeed;
+          } else {
+            chaser.velocity = chaser.velocity * 0.9;
+          }
+          chaser.facing = chaser.target.x >= chaser.position.x ? 1 : -1;
+          if (now - chaser.since >= aim) {
+            chaser
+              ..mode = ChaserMode.diving
+              ..since = now
+              ..diveFrom = chaser.position;
+          }
+        case ChaserMode.diving:
+          // Straight at the spot, following it as the broom carries it,
+          // and on past it.
+          if (chaser.pastAt == null) {
+            final to = chaser.target - chaser.position;
+            final left = to.length;
+            if (left > GameConfig.chaseDive * dt) {
+              chaser.velocity = to * (GameConfig.chaseDive / left);
+            } else {
+              chaser.pastAt = now;
+              if (chaser.velocity.length < GameConfig.chaseDive / 2) {
+                chaser.velocity =
+                    Vec2(chaser.facing.toDouble(), 0) * GameConfig.chaseDive;
+              }
+            }
+          }
+          final past = chaser.pastAt;
+          if ((past != null &&
+                  now - past >=
+                      GameConfig.chaseOvershoot / GameConfig.chaseDive) ||
+              now - chaser.since >= GameConfig.chaseDiveTime) {
+            chaser
+              ..mode = ChaserMode.circling
+              ..since = now
+              ..broom = null
+              ..pastAt = null;
+          }
+        case ChaserMode.leaving:
+          final out = chaser.position.x < GameConfig.worldWidth / 2 ? -1 : 1;
+          chaser.velocity = Vec2(
+            out * GameConfig.chaseLeave,
+            GameConfig.chaseLeave * 0.4,
+          );
+      }
+      chaser.position = chaser.position + chaser.velocity * dt;
+      if (chaser.mode == ChaserMode.aiming) {
+        // Backing off, it stays on the screen.
+        chaser.position = Vec2(
+          chaser.position.x.clamp(0.5, GameConfig.worldWidth - 0.5),
+          chaser.position.y.clamp(
+            cameraBottom + 1,
+            math.max(cameraBottom + 1, cameraBottom + _worldHeight - 1.2),
+          ),
+        );
+      }
+      if (chaser.mode != ChaserMode.aiming && chaser.velocity.x.abs() > 0.3) {
+        chaser.facing = chaser.velocity.x > 0 ? 1 : -1;
+      }
+    }
+    // Circling wizards keep out of each other's way.
+    for (final a in chasers) {
+      for (final b in chasers) {
+        if (identical(a, b) || a.mode != ChaserMode.circling) continue;
+        final away = a.position - b.position;
+        final d = away.length;
+        if (d < 1e-6 || d > 1.4) continue;
+        a.position = a.position + away * ((1.4 - d) * 2.5 * dt / d);
+      }
+    }
+    chasers.removeWhere(
+      (chaser) =>
+          chaser.mode == ChaserMode.leaving &&
+          (chaser.position.x < -2 ||
+              chaser.position.x > GameConfig.worldWidth + 2),
+    );
+    if (_chaseWon) {
+      // The portal never falls behind: once the ball has climbed past it,
+      // it opens again ahead.
+      final portal = _portal;
+      if (portalsEnabled &&
+          (portal == null ||
+              portal.y < cameraBottom - GameConfig.portalRadius)) {
+        openPortal();
+      }
+      return;
+    }
+    if (now >= _nextDive && !diveComing && chasers.isNotEmpty) {
+      final chaser = chasers[_dives % chasers.length];
+      _dives += 1;
+      if (chaser.mode == ChaserMode.circling) {
+        final resting = _state == GameState.idle || _state == GameState.aiming;
+        final broom = resting ? standing : null;
+        chaser
+          ..mode = ChaserMode.aiming
+          ..since = now
+          ..target = ball.position
+          ..broom = broom
+          ..onBroom = broom == null
+              ? const Vec2.zero()
+              : ball.position - Vec2(broom.x, broom.top)
+          ..pastAt = null;
+      }
+      _nextDive =
+          now +
+          GameConfig.chaseEveryStart +
+          (GameConfig.chaseEveryEnd - GameConfig.chaseEveryStart) * progress;
+    }
+    for (final chaser in chasers) {
+      if (!chaser.catches) continue;
+      if ((chaser.position - ball.position).length < GameConfig.catchRadius) {
+        _caughtBy(chaser);
+        return;
+      }
+    }
+  }
+
+  /// Steers a circling wizard towards its place on a circle round the ball,
+  /// kept on the screen.
+  void _circle(Chaser chaser, double now) {
+    final angle =
+        chaser.phase + (now - _chaseStart!) * GameConfig.chaseOrbitRate;
+    final low = cameraBottom + 1.4;
+    final high = math.max(low, cameraBottom + _worldHeight - 1.8);
+    final place = Vec2(
+      (ball.position.x + math.cos(angle) * GameConfig.chaseOrbit).clamp(
+        0.7,
+        GameConfig.worldWidth - 0.7,
+      ),
+      (ball.position.y + math.sin(angle) * GameConfig.chaseOrbit * 0.8).clamp(
+        low,
+        high,
+      ),
+    );
+    final to = place - chaser.position;
+    final d = to.length;
+    final speed = math.min(GameConfig.chaseSpeed, d * 2.2);
+    final want = d < 1e-6 ? const Vec2.zero() : to * (speed / d);
+    var steer = want - chaser.velocity;
+    final most = GameConfig.chaseAccel * GameConfig.fixedDt;
+    if (steer.length > most) steer = steer * (most / steer.length);
+    chaser.velocity = chaser.velocity + steer;
+  }
+
+  /// After a catch the wizard flies off with the ball under its broom,
+  /// and the others leave.
+  void _carryOff() {
+    final catcher = this.catcher;
+    if (catcher == null) return;
+    const dt = GameConfig.fixedDt;
+    for (final chaser in chasers) {
+      if (identical(chaser, catcher)) {
+        chaser.velocity = Vec2(
+          chaser.facing * GameConfig.chaseCarry,
+          GameConfig.chaseCarry * 0.7,
+        );
+      } else {
+        final out = chaser.position.x < GameConfig.worldWidth / 2 ? -1 : 1;
+        chaser
+          ..mode = ChaserMode.leaving
+          ..facing = out
+          ..velocity = Vec2(
+            out * GameConfig.chaseLeave,
+            GameConfig.chaseLeave * 0.4,
+          );
+      }
+      chaser.position = chaser.position + chaser.velocity * dt;
+    }
+    ball.position = catcher.position + const Vec2(0, -GameConfig.ballRadius);
+  }
+
+  void _caughtBy(Chaser chaser) {
+    catcher = chaser;
+    caughtTime = _simulationTime;
+    chaser.velocity = const Vec2.zero();
+    _aimStart = null;
+    _drag = const Vec2.zero();
+    _dragLength = 0;
+    _rollSpeed = 0;
+    ball.velocity = const Vec2.zero();
+    _state = GameState.gameOver;
+  }
+
   // ── islands ─────────────────────────────────────────────────────────────
 
   void _startRound() {
@@ -1021,7 +1344,11 @@ class GameSession {
 
   Island _nextIsland(Island? previous) {
     _worldIslands += 1;
-    final end = portalsEnabled && _worldIslands >= GameConfig.islandsPerWorld;
+    // A chase has no end to its road: its portal opens when it is won.
+    final end =
+        portalsEnabled &&
+        !_world.chases &&
+        _worldIslands >= GameConfig.islandsPerWorld;
     final hard = (_islandCount / GameConfig.difficultyIslands).clamp(0.0, 1.0);
     double lerp(double a, double b) => a + (b - a) * hard;
     final halfWidth =
@@ -1146,6 +1473,7 @@ class GameSession {
     worldVisits = 0;
     _rollSpeed = 0;
     _lavaTop = null;
+    _stopChase();
     _lastMade = null;
     _startRound();
   }
@@ -1282,6 +1610,11 @@ class GameSession {
     _restSince = _simulationTime;
     _lavaTop = _world.risingLava ? cameraBottom - GameConfig.lavaLag : null;
     _lavaSince = _simulationTime;
+    if (_world.chases && chasesEnabled) {
+      _startChase(GameConfig.chaseTime);
+    } else {
+      _stopChase();
+    }
     // The islands left ahead of the ball belong to the old road.
     final from = standing;
     from?.road = 0;
@@ -1323,6 +1656,7 @@ class GameSession {
       'ballY': rest.y,
       'camera': _cameraTo,
       'lava': _lavaTop == null ? null : _lavaTop! - _cameraTo,
+      'chase': chaseLeft,
       'portalEnd': _portalIsland?.id,
       'portalTo': _portal?.destination.name,
       'last': _lastMade?.id,
@@ -1421,6 +1755,13 @@ class GameSession {
           : null;
       _lavaSince = _simulationTime;
       _state = GameState.idle;
+      if (_world.chases && chasesEnabled) {
+        // The wizards come back for what was left of the chase.
+        final left =
+            (save['chase'] as num?)?.toDouble() ?? GameConfig.chaseTime;
+        _startChase(left.clamp(0.0, GameConfig.chaseTime));
+        if (left <= 0) _winChase();
+      }
       _startRollingIfLoose();
       _spawnIslands();
       return true;

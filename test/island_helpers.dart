@@ -101,3 +101,29 @@ Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
   settle(core);
   return target;
 }
+
+/// Holds out against the wizards of the Wizard Stadium for [seconds], or
+/// until the chase is won: waits on its broom and jumps on to the next one
+/// whenever a wizard takes aim at it or its broom starts to crumble.
+/// Returns the jumps it took.
+int holdOut(GameSession core, {double seconds = double.infinity}) {
+  final until = core.simulationTime + seconds;
+  var jumps = 0;
+  while (!core.chaseWon && core.simulationTime < until) {
+    if (core.state == GameState.gameOver) {
+      throw StateError('The ball was caught after $jumps jumps');
+    }
+    final aimed = core.chasers.any(
+      (chaser) =>
+          chaser.mode == ChaserMode.aiming &&
+          (chaser.target - core.ball.position).length < 2,
+    );
+    if (aimed || core.standing?.crumbleStart != null) {
+      jumpToNext(core);
+      jumps++;
+    } else {
+      core.update(0.05);
+    }
+  }
+  return jumps;
+}

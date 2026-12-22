@@ -151,7 +151,9 @@ class HighlandColors {
 /// streaks [streaks] rows long; grass covers the slopes below; and a pine
 /// forest climbs from the foot, its edge ragged with the tips of single
 /// trees. The foot fades into [HighlandColors.haze]. A [detail] under 1
-/// smooths the relief, for ranges far away.
+/// smooths the relief, for ranges far away. [peaks] places the summits:
+/// across and how high up from the bottom, in pixels, and how steep each
+/// side falls; without them they are picked from [seed].
 PixelImage highlandRange({
   required int width,
   required int height,
@@ -164,19 +166,22 @@ PixelImage highlandRange({
   double haze = 0.3,
   double streaks = 8,
   double detail = 1,
+  List<({double x, double top, double left, double right})>? peaks,
 }) {
   final image = PixelImage(width, height);
   final random = math.Random(seed);
-  final peaks = <({double x, double top, double left, double right})>[];
-  var x = -random.nextDouble() * 24;
-  while (x < width + 40) {
-    peaks.add((
-      x: x,
-      top: (low + random.nextDouble() * (high - low)) * height,
-      left: 0.5 + random.nextDouble() * 0.45,
-      right: 0.55 + random.nextDouble() * 0.5,
-    ));
-    x += 26 + random.nextDouble() * 38;
+  if (peaks == null) {
+    peaks = [];
+    var x = -random.nextDouble() * 24;
+    while (x < width + 40) {
+      peaks.add((
+        x: x,
+        top: (low + random.nextDouble() * (high - low)) * height,
+        left: 0.5 + random.nextDouble() * 0.45,
+        right: 0.55 + random.nextDouble() * 0.5,
+      ));
+      x += 26 + random.nextDouble() * 38;
+    }
   }
   final jag = List<double>.filled(width, 0);
   var walk = 0.0;
@@ -380,12 +385,14 @@ const _barkDark = 0xFF3A2414;
 /// round clumps of leaves, lit like the clouds from the upper left, with
 /// the leaves breaking up their light; the pines are stacks of drooping
 /// tiers. The back row is smaller and paler in the haze, and a meadow
-/// runs under them along the bottom.
+/// runs under them along the bottom. [scale] makes every tree bigger, for
+/// a finer grid.
 PixelImage woodland({
   required int width,
   required int height,
   required int seed,
   int haze = 0xFF9CCBF7,
+  double scale = 1,
 }) {
   final image = PixelImage(width, height);
   final random = math.Random(seed);
@@ -466,16 +473,18 @@ PixelImage woodland({
     var x = -6.0 + row * 5;
     while (x < width + 8) {
       final cx = x.round();
-      final scale = row == 0 ? 0.75 : 1.0;
+      final size = (row == 0 ? 0.75 : 1.0) * scale;
       if (random.nextDouble() < 0.58) {
-        final r = (5 + random.nextDouble() * 5) * scale;
-        final base = bank - (row == 0 ? 6 : 0) - random.nextInt(3);
+        final r = (5 + random.nextDouble() * 5) * size;
+        final base =
+            bank - (row == 0 ? (6 * scale).round() : 0) - random.nextInt(3);
         round(cx, base, r, fade);
         x += r * (1.2 + random.nextDouble() * 0.6);
       } else {
-        final tall = ((height * (0.35 + random.nextDouble() * 0.3)) * scale)
+        final tall = ((height * (0.35 + random.nextDouble() * 0.3)) * size)
             .round();
-        final base = bank - (row == 0 ? 6 : 0) - random.nextInt(3);
+        final base =
+            bank - (row == 0 ? (6 * scale).round() : 0) - random.nextInt(3);
         pine(cx, base, tall, fade);
         x += tall * 0.3 * (1.1 + random.nextDouble() * 0.5);
       }
@@ -493,282 +502,240 @@ PixelImage woodland({
   return image;
 }
 
-/// The citadel of the wizards on its floating rock, and where its
-/// waterfall runs, for the shimmer drawn over it.
-class FloatingCitadel {
-  FloatingCitadel(this.image, this.fall);
+/// The castle on its cliff, and where its waterfall runs, for the shimmer
+/// drawn over it.
+class CliffCastle {
+  CliffCastle(this.image, this.fall);
 
   final PixelImage image;
 
   /// The waterfall: its left column, its width, and the rows it runs down
-  /// from the lip of the rock until it is lost in spray.
+  /// from the top of the cliff until it is lost in spray.
   final ({int x, int width, int top, int bottom}) fall;
 }
 
-const _stone = [0xFFF6F0E4, 0xFFE0D6C4, 0xFFC2B4A0, 0xFF9C8E7C, 0xFF6E6254];
-const _copper = [0xFF7ED6C0, 0xFF4FB4A0, 0xFF358C80, 0xFF22625C, 0xFF16423E];
-const _rock = [0xFFC2A684, 0xFFA08466, 0xFF7E6650, 0xFF5E4C3E, 0xFF42362E];
+const _stone = [0xFFEDE2C6, 0xFFD8C8A4, 0xFFBCA984, 0xFF968464, 0xFF6A5C44];
+const _slate = [0xFF7C94C2, 0xFF6078AA, 0xFF4A6090, 0xFF364A74, 0xFF26344F];
+const _cliff = [0xFFC4C6C0, 0xFFA4A8A4, 0xFF868C8A, 0xFF686F70, 0xFF4A5054];
 const _turf = [0xFFA6DA6A, 0xFF7EC052, 0xFF5AA044, 0xFF3E7E3A];
 const _gold = 0xFFF0C850;
-const _goldDark = 0xFFB07A22;
-const _glass = 0xFF34406A;
-const _glassLight = 0xFF8FB4E8;
+const _window = 0xFF2E3450;
+const _windowLit = 0xFFFFD878;
 
-/// The citadel of the wizards: an observatory with a copper dome on a
-/// round keep, towers with pointed copper roofs and walls with battlements,
-/// built on a rock that floats in the sky. Grass covers the top of the
-/// rock, roots hang from under it and a waterfall pours over its edge and
-/// is lost in spray on the way down.
-FloatingCitadel floatingCitadel({int seed = 3}) {
-  const width = 76;
-  const height = 100;
+/// A castle of the wizards on a grey cliff above the woods: a tall round
+/// tower with a pointed slate roof on the left, a square keep with
+/// battlements, corner turrets and a gate in the middle, a second round
+/// tower and a little turret on the right, joined by walls with
+/// battlements; banners hang from the keep. Moss grows on the ledges of
+/// the cliff and a waterfall pours down its right side into spray. 112 by
+/// 112 pixels; an original design.
+CliffCastle cliffCastle({int seed = 3}) {
+  const width = 112;
+  const height = 112;
   final image = PixelImage(width, height);
   final random = math.Random(seed);
   void put(int x, int y, int c) => image.put(x, y, c);
-  const lip = 54;
+  const ground = 62;
 
-  // A round tower from column [left], [w] wide, its body from [top] down
-  // to the grass: lit on the left like a drum, with courses of stone and
-  // narrow windows.
-  void drum(int left, int w, int top) {
-    for (var y = top; y < lip + 1; y++) {
-      for (var i = 0; i < w; i++) {
-        final u = (i + 0.5) / w * 2 - 1;
-        final light = 0.55 - u * 0.6 + (bayer(left + i, y) - 0.5) * 0.16;
-        var k = light > 0.85
-            ? 0
-            : (light > 0.6 ? 1 : (light > 0.3 ? 2 : (light > 0.05 ? 3 : 4)));
-        // Courses of stone, the joints staggered.
-        final course = (y - top) ~/ 3;
-        if ((y - top) % 3 == 2 && k < 4) k += 1;
-        if ((i + course * 2) % 5 == 0 && (y - top) % 3 == 1 && k < 4) k += 1;
-        put(left + i, y, _stone[k.clamp(0, 4)]);
+  int stone(double light, int px, int py, int top) {
+    var k = light > 0.85
+        ? 0
+        : (light > 0.6 ? 1 : (light > 0.32 ? 2 : (light > 0.08 ? 3 : 4)));
+    // Courses of stone, the joints staggered.
+    final course = (py - top) ~/ 3;
+    if ((py - top) % 3 == 2 && k < 4) k += 1;
+    if ((px + course * 3) % 6 == 0 && (py - top) % 3 == 1 && k < 4) k += 1;
+    return _stone[k];
+  }
+
+  // A round tower centred on [cx], [r] wide to each side, from [top] down
+  // to the ground: lit on the left like a drum.
+  void drum(int cx, int r, int top) {
+    for (var py = top; py <= ground; py++) {
+      for (var px = cx - r; px <= cx + r; px++) {
+        final u = (px + 0.5 - cx) / (r + 0.5);
+        final light = 0.6 - u * 0.62 + (bayer(px, py) - 0.5) * 0.14;
+        put(px, py, stone(light, px, py, top));
       }
     }
   }
 
-  // A pointed roof over a drum: a cone from [tip] down to [eave], lit on
-  // the left, in rows of copper tiles, with a gold knob on top.
-  void cone(int cx, int half, int tip, int eave) {
-    for (var y = tip; y <= eave; y++) {
-      final k = (y - tip) / math.max(1, eave - tip);
-      final h = (k * half).round();
-      for (var dx = -h; dx <= h; dx++) {
-        final u = dx / math.max(1, h);
-        final light = 0.55 - u * 0.65 + (bayer(cx + dx, y) - 0.5) * 0.2;
-        var t = light > 0.8 ? 0 : (light > 0.5 ? 1 : (light > 0.2 ? 2 : 3));
-        if ((y - tip) % 3 == 2 && t < 4) t += 1;
-        if (dx.abs() == h) t = 4;
-        put(cx + dx, y, _copper[t]);
+  // A square block from [left] to [right], [top] down to the ground: its
+  // front lit evenly, a lit left edge and a shaded right one.
+  void block(int left, int right, int top) {
+    for (var py = top; py <= ground; py++) {
+      for (var px = left; px <= right; px++) {
+        final light = px == left
+            ? 0.9
+            : (px >= right - 1 ? 0.2 : 0.62 + (bayer(px, py) - 0.5) * 0.1);
+        put(px, py, stone(light, px, py, top));
       }
+    }
+  }
+
+  // Battlements along [top] from [left] to [right]: merlons two wide.
+  void crenels(int left, int right, int top) {
+    for (var px = left; px <= right; px++) {
+      final merlon = (px - left) % 4 < 2;
+      if (merlon) {
+        put(px, top - 2, px == left ? _stone[0] : _stone[1]);
+        put(px, top - 1, _stone[2]);
+      }
+      put(px, top, _stone[3]);
+    }
+  }
+
+  // A pointed roof: a cone from [tip] down to [base], [half] wide at the
+  // base, lit on the left, in rows of slate, with a gold knob.
+  void cone(int cx, int half, int tip, int base) {
+    for (var py = tip; py <= base; py++) {
+      final t = (py - tip) / math.max(1, base - tip);
+      final w = (half * t + 0.4).round();
+      for (var px = cx - w; px <= cx + w; px++) {
+        final u = w == 0 ? 0.0 : (px - cx) / w;
+        var k = u < -0.45 ? 0 : (u < 0.1 ? 1 : (u < 0.6 ? 2 : 3));
+        if ((py - tip) % 3 == 2) k = math.min(4, k + 1);
+        put(px, py, _slate[k]);
+      }
+    }
+    for (var px = cx - half - 1; px <= cx + half + 1; px++) {
+      put(px, base + 1, _slate[4]);
     }
     put(cx, tip - 1, _gold);
-    put(cx, tip - 2, _goldDark);
+    put(cx, tip - 2, _gold);
   }
 
-  void window(int x, int y, int tall) {
-    for (var k = 0; k < tall; k++) {
-      put(x, y + k, _glass);
-    }
-    put(x, y, _glassLight);
+  // A narrow arched window, lit inside now and then.
+  void window(int px, int py) {
+    final lit = random.nextDouble() < 0.35;
+    final c = lit ? _windowLit : _window;
+    put(px, py, c);
+    put(px, py + 1, c);
+    put(px, py + 2, c);
+    put(px + 1, py + 1, lit ? _windowLit : _window);
+    put(px + 1, py + 2, c);
+    put(px, py + 3, _stone[4]);
+    put(px + 1, py + 3, _stone[4]);
   }
 
-  // Walls with battlements, from [left] to [right] at [top].
-  void wall(int left, int right, int top) {
-    for (var y = top; y < lip + 1; y++) {
-      for (var x = left; x <= right; x++) {
-        var k = x - left < 2 ? 1 : 2;
-        if ((y - top) % 3 == 2) k = 3;
-        if ((x + ((y - top) ~/ 3) * 2) % 4 == 0 && (y - top) % 3 == 1) k = 3;
-        put(x, y, _stone[k]);
-      }
-    }
-    for (var x = left; x <= right; x++) {
-      if ((x - left) % 3 == 0) {
-        put(x, top - 1, _stone[1]);
-        put(x, top - 2, _stone[1]);
-        put(x + 1, top - 1, _stone[2]);
-        put(x + 1, top - 2, _stone[2]);
-      }
-    }
-  }
-
-  // Behind: the walls.
-  wall(20, 33, 40);
-  wall(44, 58, 43);
-  // The left tower with a tall roof and a pennant.
-  drum(13, 10, 28);
-  cone(17, 7, 12, 28);
-  for (var y = 5; y < 11; y++) {
-    put(17, y, 0xFF8A7A6A);
-  }
-  for (var k = 0; k < 5; k++) {
-    put(18 + k, 5 + k ~/ 3, 0xFF2E9C8C);
-    put(18 + k, 6 + k ~/ 3, k < 4 ? 0xFF2E9C8C : 0xFF1F6E66);
-  }
-  window(16, 33, 3);
-  window(18, 42, 3);
-  // The keep with its gallery and the copper dome of the observatory.
-  drum(30, 16, 26);
-  for (var x = 28; x < 48; x++) {
-    put(x, 25, x < 34 ? _stone[0] : _stone[2]);
-    put(x, 26, _stone[3]);
-    if ((x - 28) % 2 == 0) {
-      put(x, 24, x < 34 ? _stone[1] : _stone[3]);
+  // The cliff: grey rock falling away from the top, in tall faces lit
+  // from the left, cracked, with moss on its ledges.
+  int cliffLeft(int py) => (22 - (py - ground) * 0.42).round();
+  int cliffRight(int py) => (100 + (py - ground) * 0.22).round();
+  for (var py = ground - 2; py < height; py++) {
+    for (var px = cliffLeft(py); px <= cliffRight(py); px++) {
+      final face = smoothNoise(px / 5, py / 22, period: 4096, seed: seed);
+      final grain = smoothNoise(px / 2, py / 3, period: 4096, seed: seed + 1);
+      final u =
+          (px - cliffLeft(py)) / math.max(1, cliffRight(py) - cliffLeft(py));
+      var light = 0.75 - u * 0.5 + (face - 0.5) * 0.7 + (grain - 0.5) * 0.25;
+      if (px - cliffLeft(py) < 2) light -= 0.35;
+      light += (bayer(px, py) - 0.5) * 0.12;
+      final k = light > 0.8
+          ? 0
+          : (light > 0.55 ? 1 : (light > 0.32 ? 2 : (light > 0.1 ? 3 : 4)));
+      var c = _cliff[k];
+      // Ledges where moss grows.
+      final ledge = smoothNoise(px / 9, py / 1.6, period: 4096, seed: seed + 2);
+      if (ledge > 0.78 && grain > 0.4) c = _turf[ledge > 0.86 ? 2 : 3];
+      if (hash01(px, py, seed + 3) < 0.03) c = _cliff[4];
+      put(px, py, c);
     }
   }
-  const domeX = 37.5;
-  const domeY = 24.0;
-  const domeR = 8.5;
-  for (var y = (domeY - domeR).floor(); y <= domeY; y++) {
-    for (var x = (domeX - domeR).floor(); x <= (domeX + domeR).ceil(); x++) {
-      final dx = (x + 0.5 - domeX) / domeR;
-      final dy = (y + 0.5 - domeY) / domeR;
-      final d2 = dx * dx + dy * dy;
-      if (d2 > 1) continue;
-      final dz = math.sqrt(1 - d2);
-      final light = dx * _lx + dy * _ly + dz * _lz + (bayer(x, y) - 0.5) * 0.15;
-      var t = light > 0.75 ? 0 : (light > 0.45 ? 1 : (light > 0.15 ? 2 : 3));
-      if (d2 > 0.86) t = 4;
-      // The ribs of the dome.
-      if ((x - 37).abs() % 3 == 0 && t < 4 && dz > 0.35) t += 1;
-      put(x, y, _copper[t]);
-    }
-  }
-  // The slit of the telescope, and the telescope peeping out.
-  for (var y = 17; y < 23; y++) {
-    put(39, y, _glass);
-  }
-  put(40, 16, 0xFF8A7A6A);
-  put(41, 15, 0xFF8A7A6A);
-  put(42, 14, _gold);
-  // A gold spire with a star.
-  for (var y = 10; y < 16; y++) {
-    put(37, y, y < 13 ? _gold : _goldDark);
-  }
-  put(37, 8, 0xFFFFF4C0);
-  put(36, 9, _gold);
-  put(38, 9, _gold);
-  put(37, 7, _gold);
-  put(37, 9, 0xFFFFF4C0);
-  window(33, 31, 4);
-  window(41, 31, 4);
-  window(37, 40, 4);
-  // A teal banner with a gold star under the gallery.
-  for (var y = 27; y < 36; y++) {
-    for (var x = 35; x < 40; x++) {
-      if (y == 35 && x != 37) continue;
-      if (y == 34 && (x == 35 || x == 39)) continue;
-      put(x, y, x == 35 ? 0xFF3AB4A2 : (x == 39 ? 0xFF1F6E66 : 0xFF2E9C8C));
-    }
-  }
-  put(37, 29, _gold);
-  put(36, 30, _gold);
-  put(37, 30, 0xFFFFF4C0);
-  put(38, 30, _gold);
-  put(37, 31, _gold);
-  // The gate of the keep.
-  for (var y = 47; y < lip + 1; y++) {
-    for (var x = 35; x < 40; x++) {
-      if (y == 47 && (x == 35 || x == 39)) continue;
-      put(x, y, y == 47 || x == 35 ? 0xFF4A3424 : 0xFF2A1C14);
-    }
-  }
-  // The right tower, shorter, and a little turret at the end.
-  drum(52, 8, 32);
-  cone(55, 5, 20, 32);
-  window(55, 37, 3);
-  drum(61, 6, 42);
-  cone(63, 4, 34, 42);
-
-  // The rock: grass on top, overhanging in tufts, and the rock under it
-  // narrowing to a point, in strata lit from the left.
-  final depth = List<int>.filled(width, 0);
-  for (var x = 4; x < 72; x++) {
-    final u = (x - 37.5) / 34;
-    final shape = math.pow(1 - u.abs(), 1.3).toDouble();
-    depth[x] =
-        (shape * 36 * (0.8 + 0.4 * hash01(x ~/ 3, seed, 4)) +
-                hash01(x, seed, 5) * 2)
-            .round();
-  }
-  for (var x = 4; x < 72; x++) {
-    for (var y = lip + 1; y < lip + 1 + depth[x]; y++) {
-      final u = (x - 37.5) / 34;
-      final light = 0.5 - u * 0.55 - (y - lip) / 60 + (bayer(x, y) - 0.5) * 0.2;
-      var k = light > 0.6 ? 0 : (light > 0.35 ? 1 : (light > 0.1 ? 2 : 3));
-      // Strata: darker bands across the rock.
-      final band = smoothNoise(
-        x / 14,
-        (y - lip) / 2.2,
-        period: 4096,
-        seed: seed,
+  // Grass along the top of the cliff.
+  for (var px = cliffLeft(ground) - 1; px <= cliffRight(ground) + 1; px++) {
+    final tuft = (hash01(px, 1, seed) * 3).floor();
+    for (var py = ground - 2 - tuft; py <= ground + 1; py++) {
+      put(
+        px,
+        py,
+        py <= ground - 1 - tuft ? _turf[0] : _turf[1 + (py + px) % 2],
       );
-      if (band > 0.72 && k < 4) k += 1;
-      if (y == lip + depth[x] - 1) k = 4;
-      put(x, y, _rock[k]);
     }
   }
-  for (var x = 3; x < 73; x++) {
-    final u = (x - 37.5) / 35;
-    if (u.abs() > 1) continue;
-    put(x, lip, _turf[x < 30 ? 0 : 1]);
-    put(x, lip + 1, _turf[2]);
-    put(x, lip + 2, _turf[3]);
-    if (hash01(x, seed, 7) < 0.35) put(x, lip + 3, _turf[3]);
-    if (hash01(x, seed, 8) < 0.2) put(x, lip - 1, _turf[1]);
+
+  // The walls, the keep and the towers, back to front.
+  block(30, 47, 42);
+  crenels(30, 47, 42);
+  block(64, 80, 44);
+  crenels(64, 80, 44);
+  block(88, 98, 48);
+  crenels(88, 98, 48);
+  // The keep: battlements, two turrets on its corners and a gate.
+  block(44, 66, 20);
+  crenels(44, 66, 20);
+  for (final cx in const [45, 65]) {
+    drum(cx, 3, 14);
+    cone(cx, 4, 6, 13);
   }
-  // Bushes along the top.
-  for (final bx in [7, 11, 26, 49, 69]) {
-    for (var dy = -2; dy <= 0; dy++) {
-      for (var dx = -2; dx <= 2; dx++) {
-        if (dx * dx + dy * dy * 2 > 5) continue;
-        put(
-          bx + dx,
-          lip - 1 + dy,
-          _turf[dx < 0 && dy < 0 ? 0 : (dx > 0 ? 2 : 1)],
-        );
-      }
+  for (var py = 50; py <= ground; py++) {
+    final arch = py - 50;
+    final w = arch >= 4 ? 4 : (math.sqrt(16 - (4 - arch) * (4 - arch))).round();
+    for (var px = 55 - w; px <= 55 + w; px++) {
+      put(px, py, (px + py).isEven ? 0xFF2A2420 : 0xFF4A4038);
     }
   }
-  // Roots hanging from under the rock.
-  for (var i = 0; i < 9; i++) {
-    final x = 10 + random.nextInt(56);
-    final start = lip + depth[x];
-    final long = 3 + random.nextInt(8);
-    var rx = x;
-    for (var k = 0; k < long; k++) {
-      if (k % 3 == 2) rx += random.nextBool() ? 1 : -1;
-      put(rx, start + k, k == long - 1 ? 0xFF6A4A2E : 0xFF4A3424);
+  for (final (px, py) in const [
+    (49, 26),
+    (55, 26),
+    (61, 26),
+    (49, 36),
+    (61, 36),
+  ]) {
+    window(px, py);
+  }
+  // A flag on the keep, in the stadium's teal.
+  for (var py = 5; py < 18; py++) {
+    put(55, py, 0xFF8A7A6A);
+  }
+  for (var i = 0; i < 7; i++) {
+    put(56 + i, 6 + i ~/ 3, 0xFF22907E);
+    put(56 + i, 7 + i ~/ 3, i < 5 ? 0xFF22907E : 0xFF1A6A5E);
+    put(56 + i, 8 + i ~/ 3, 0xFFF0C850);
+  }
+  // Banners hanging down the keep.
+  for (final (px, cloth) in const [(47, 0xFF6E48BE), (62, 0xFF22907E)]) {
+    for (var py = 23; py < 34; py++) {
+      put(px, py, cloth);
+      put(px + 1, py, py < 32 ? cloth : 0);
+      if (py == 27) put(px, py, _gold);
     }
   }
-  // The waterfall: from a spring at the lip, down past the rock, breaking
-  // into spray.
-  const fallX = 60;
-  const fallWidth = 4;
-  const fallTop = lip + 1;
-  const fallBottom = height - 1;
-  for (var y = fallTop; y <= fallBottom; y++) {
-    final spray = (y - (lip + 22)) / (fallBottom - lip - 22);
-    for (var i = 0; i < fallWidth; i++) {
-      final x = fallX + i;
-      if (spray > 0 && bayer(x, y) < spray * 1.1) continue;
-      final streak = hash01(x, y ~/ 3, seed + 9);
-      final c = i == 0
-          ? 0xFFFFFFFF
-          : (streak < 0.3
-                ? 0xFFFFFFFF
-                : (i == fallWidth - 1 ? 0xFF9CCAEE : 0xFFCDE6FA));
-      put(x, y, c);
+  // The tall round tower on the left and its roof.
+  drum(24, 7, 12);
+  cone(24, 9, 0, 12);
+  for (final (px, py) in const [(22, 18), (25, 30), (22, 42)]) {
+    window(px, py);
+  }
+  // The second round tower and the little turret on the right.
+  drum(84, 6, 26);
+  cone(84, 8, 12, 25);
+  window(83, 32);
+  window(83, 44);
+  drum(100, 3, 38);
+  cone(100, 4, 29, 37);
+
+  // The waterfall: from a spring under the right tower down the side of
+  // the cliff, breaking into spray at the bottom.
+  const fallX = 92;
+  const fallTop = ground + 1;
+  const fallBottom = height - 6;
+  for (var py = fallTop; py < height; py++) {
+    for (var i = 0; i < 4; i++) {
+      final spray = py > fallBottom;
+      if (spray && hash01(i, py, seed + 4) < 0.45) continue;
+      final c = i == 0 || (py + i) % 5 == 0 ? 0xFFFFFFFF : 0xFFBEE0F4;
+      put(
+        fallX + i + (spray ? (hash01(i, py, seed) * 3).floor() - 1 : 0),
+        py,
+        c,
+      );
     }
   }
-  // The spring where the water leaves the rock.
-  put(fallX - 1, lip, 0xFFCDE6FA);
-  put(fallX + fallWidth, lip + 1, 0xFF9CCAEE);
-  return FloatingCitadel(image, (
+  return CliffCastle(image, (
     x: fallX,
-    width: fallWidth,
+    width: 4,
     top: fallTop,
-    bottom: lip + 30,
+    bottom: fallBottom,
   ));
 }
