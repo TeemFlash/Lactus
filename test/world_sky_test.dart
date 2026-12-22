@@ -7,7 +7,6 @@ import 'package:hoop_flick/game/art/ice_art.dart';
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
-import 'package:hoop_flick/game/art/stadium_art.dart';
 import 'package:hoop_flick/game/stadium_picture.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
 
@@ -319,38 +318,68 @@ void main() {
     );
   });
 
-  test('three wizards of four frames each, cut clean out of the sky', () async {
+  /// Checks a sheet of [columns] by [rows] cells of [width] by [height]
+  /// pixels: each holds a figure of [solid] opaque pixels, clear of its
+  /// corners.
+  Future<void> expectSheet(
+    String name, {
+    required int columns,
+    required int rows,
+    required int width,
+    required int height,
+    required (int, int) solid,
+  }) async {
     final sheet = await decodeImageFromList(
-      File('assets/images/wizards.png').readAsBytesSync(),
+      File('assets/images/$name').readAsBytesSync(),
     );
-    expect((sheet.width, sheet.height), (79 * 4, 69 * 3));
+    expect((sheet.width, sheet.height), (width * columns, height * rows));
     final data = (await sheet.toByteData())!;
     int alpha(int x, int y) => data.getUint8((y * sheet.width + x) * 4 + 3);
-    for (var row = 0; row < 3; row++) {
-      for (var frame = 0; frame < 4; frame++) {
-        var solid = 0;
-        for (var y = 0; y < 69; y++) {
-          for (var x = 0; x < 79; x++) {
-            if (alpha(frame * 79 + x, row * 69 + y) > 200) solid++;
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        final left = column * width;
+        final top = row * height;
+        var opaque = 0;
+        for (var y = 0; y < height; y++) {
+          for (var x = 0; x < width; x++) {
+            if (alpha(left + x, top + y) > 200) opaque++;
           }
         }
-        expect(alpha(frame * 79, row * 69), 0, reason: 'a clear corner');
-        expect(solid, inInclusiveRange(900, 79 * 69 ~/ 2));
+        final where = '$name $column, $row';
+        expect(alpha(left + width - 1, top), 0, reason: where);
+        expect(alpha(left, top + height - 1), 0, reason: where);
+        expect(opaque, inInclusiveRange(solid.$1, solid.$2), reason: where);
       }
     }
+  }
+
+  test('five wizards of four frames each, cut clean out of the sky', () {
+    return expectSheet(
+      'wizards.png',
+      columns: 4,
+      rows: GameConfig.chasers,
+      width: 85,
+      height: 69,
+      solid: (900, 85 * 69 ~/ 2),
+    );
   });
 
-  test('a tower flag flaps, forked at its free end', () {
-    final frames = [for (var f = 0; f < 3; f++) towerFlag(f, 0xFF6E48BE, 1)];
-    expect(frames[0].pixels, isNot(frames[1].pixels));
-    for (final flag in frames) {
-      final column = [
-        for (var y = 0; y < flag.height; y++) flag.at(flag.width - 1, y),
-      ];
-      // The swallowtail: two tips with a gap between them.
-      final solid = column.where((c) => c != 0).length;
-      expect(solid, inInclusiveRange(1, 4));
-      expect(flag.at(0, 2) >>> 24, isNonZero, reason: 'tied to the pole');
-    }
+  test('the flags of four teams, and the red and the spiked ball', () async {
+    await expectSheet(
+      'stadium_flags.png',
+      columns: 4,
+      rows: 4,
+      width: 62,
+      height: 44,
+      solid: (500, 62 * 44 * 3 ~/ 4),
+    );
+    await expectSheet(
+      'stadium_balls.png',
+      columns: 2,
+      rows: 1,
+      width: 40,
+      height: 40,
+      solid: (300, 1300),
+    );
   });
 }

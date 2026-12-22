@@ -372,7 +372,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Vec2 _worldPosition(PointerEvent event, Size viewport) {
-    final unitsPerPixel = _game.core.worldWidth / viewport.width;
+    // Only the way a finger moves matters, so any origin will do.
+    final unitsPerPixel = 1 / _game.unit;
     return Vec2(
       event.localPosition.dx * unitsPerPixel,
       (viewport.height - event.localPosition.dy) * unitsPerPixel +
@@ -618,6 +619,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     GameState.aiming when _game.core.rolling => _t(
       'Мяч катится: прыжок слабее',
       'The ball is rolling: a weaker jump',
+    ),
+    GameState.idle when _game.core.world.wide => _t(
+      'Бросай мяч, а в воздухе бросай ещё',
+      'Throw the ball, then again in mid-air',
     ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',

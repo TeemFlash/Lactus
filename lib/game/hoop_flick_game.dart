@@ -105,7 +105,7 @@ class HoopFlickGame extends FlameGame {
   final _pixelArt = Paint()..filterQuality = FilterQuality.none;
 
   double get worldHeight =>
-      hasLayout && size.x > 0 ? core.worldWidth * size.y / size.x : 0;
+      hasLayout && size.x > 0 && size.y > 0 ? size.y / unit : 0;
 
   @override
   Future<void> onLoad() async {
@@ -278,7 +278,7 @@ class HoopFlickGame extends FlameGame {
     }
     _turnLeft = 0;
     core.update(dt);
-    if (core.state == GameState.flying) {
+    if (core.airborne) {
       _ballRotation += core.ball.velocity.x * GameConfig.ballSpin * dt;
     } else if (core.state == GameState.warping &&
         core.warpProgress < GameConfig.warpSwitch) {
@@ -369,7 +369,19 @@ class HoopFlickGame extends FlameGame {
 
   // ── rendering ───────────────────────────────────────────────────────────
 
-  double get _unit => size.x / core.worldWidth;
+  /// Screen pixels per world unit. The stadium is shown whole: on a phone
+  /// longer than its picture the height sets the scale.
+  double get unit {
+    final across = size.x / core.worldWidth;
+    return core.world.wide
+        ? math.min(across, size.y / GameConfig.arenaHeight)
+        : across;
+  }
+
+  double get _unit => unit;
+
+  /// Screen pixels left of the world: the stadium stands in the middle.
+  double get _left => (size.x - core.worldWidth * _unit) / 2;
 
   /// Screen pixels per art pixel.
   double get _pixel => _unit / GameConfig.islandPixelsPerUnit;
@@ -415,7 +427,7 @@ class HoopFlickGame extends FlameGame {
       core.lavaTop! > core.cameraBottom &&
       core.state != GameState.gameOver;
 
-  double _screenX(double x) => x * _unit;
+  double _screenX(double x) => _left + x * _unit;
   double _screenY(double y) => size.y - (y - core.cameraBottom) * _unit;
 
   @override
@@ -439,7 +451,7 @@ class HoopFlickGame extends FlameGame {
       _stadium?.paint(
         canvas,
         Size(size.x, size.y),
-        bottom: core.cameraBottom * _unit,
+        scale: _unit * GameConfig.arenaWidth / (_stadium?.width ?? 1),
         time: core.simulationTime,
         clock: core.chaseLeft,
       );
@@ -583,7 +595,6 @@ class HoopFlickGame extends FlameGame {
         image.height * pixel,
       );
       if (rect.bottom < 0 || rect.top > size.y) continue;
-      if (core.world.flies) _levitation(canvas, island, rect, sprite);
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -597,72 +608,6 @@ class HoopFlickGame extends FlameGame {
       sprite.dispose();
       return true;
     });
-  }
-
-  /// The spell that holds a broom up: a soft teal glow under its handle and
-  /// sparkles drifting down from it, brighter when the spell swells.
-  void _levitation(
-    Canvas canvas,
-    Island island,
-    Rect rect,
-    IslandSprite sprite,
-  ) {
-    final pixel = _pixel;
-    final t = core.simulationTime;
-    // Now and then the spell swells, brightening every broom at once.
-    final swell = math.sin(t * math.pi * 2 / 8);
-    final boost = swell > 0.7 ? (swell - 0.7) / 0.3 : 0.0;
-    final columns = (rect.width / pixel).round();
-    final under = sprite.surfaceY + 6;
-    final pulse = 0.5 + 0.5 * math.sin(t * 3 + island.seed);
-    void square(int x, int y, int w, int h, Color color) {
-      _dot.color = color;
-      canvas.drawRect(
-        Rect.fromLTWH(
-          rect.left + x * pixel,
-          rect.top + y * pixel,
-          w * pixel,
-          h * pixel,
-        ),
-        _dot,
-      );
-    }
-
-    // The glow: a bright shimmer right under the handle, then fainter
-    // bands, narrower further down.
-    const bands = [(0.08, 1, 0.6), (0.14, 2, 0.3), (0.22, 2, 0.14)];
-    var y = under;
-    for (final (share, rows, strength) in bands) {
-      final inset = (columns * share).round();
-      final alpha = strength * (0.7 + 0.3 * pulse) + boost * strength * 0.8;
-      square(
-        inset,
-        y,
-        columns - inset * 2,
-        rows,
-        const Color(0xFF7CFFE0).withValues(alpha: alpha.clamp(0.0, 1.0)),
-      );
-      y += rows;
-    }
-    // Sparkles drift down from the broom and fade; some twinkle as crosses.
-    final count = 8 + (boost * 6).round();
-    for (var i = 0; i < count; i++) {
-      final speed = 7 + hash01(island.seed, i, 51) * 6;
-      final fall = (t * speed + hash01(island.seed, i, 52) * 18) % 18;
-      final x =
-          (columns * (0.1 + 0.8 * hash01(island.seed, i, 53))).round() +
-          (math.sin(t * 2 + i) * 1.5).round();
-      final alpha = (1 - fall / 18).clamp(0.0, 1.0);
-      final color = i.isEven
-          ? const Color(0xFFFFE9A0)
-          : const Color(0xFF9CFFE8);
-      final sy = under + fall.round();
-      if (i % 3 == 0 && fall < 9) {
-        square(x - 1, sy, 3, 1, color.withValues(alpha: alpha * 0.45));
-        square(x, sy - 1, 1, 3, color.withValues(alpha: alpha * 0.45));
-      }
-      square(x, sy, 1, 1, color.withValues(alpha: alpha));
-    }
   }
 
   /// An island that crumbled: its pixels fall apart in small blocks that
@@ -723,6 +668,7 @@ class HoopFlickGame extends FlameGame {
       _drawPortal(canvas, warp, age: GameConfig.portalAppearTime);
     }
     _drawDust(canvas);
+    _drawArenaBalls(canvas);
     _drawBall(canvas);
     _drawChasers(canvas);
     if (core.lavaTop case final lava?) {
@@ -741,6 +687,62 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
+  /// The red balls and the spiked one of the stadium. A red one swells into
+  /// view; sparks fly when the spiked one hits the ball.
+  void _drawArenaBalls(Canvas canvas) {
+    final stadium = _stadium;
+    if (stadium == null || !core.world.wide) return;
+    final fine = _unit * GameConfig.arenaWidth / stadium.width;
+    final t = core.simulationTime;
+    void at(Vec2 place, bool spiked, double scale, double angle) {
+      canvas
+        ..save()
+        ..translate(_screenX(place.x), _screenY(place.y))
+        ..scale(fine * scale)
+        ..rotate(angle);
+      stadium.paintBall(canvas, spiked: spiked);
+      canvas.restore();
+    }
+
+    for (final red in core.redBalls) {
+      if (!red.visible(t)) continue;
+      at(red.at(t), false, ((t - red.since) * 5).clamp(0.2, 1.0), 0);
+    }
+    final iron = spikedBallAt(t - core.worldSince);
+    at(iron, true, 1, math.sin(t * 0.9) * 0.5);
+    if (core.airborne) {
+      // A light over the ball for each throw it has left in the air.
+      for (var i = 0; i < core.airThrows; i++) {
+        final at =
+            core.ball.position +
+            Vec2((i - (core.airThrows - 1) / 2) * 0.2, 0.55);
+        _dot.color = const Color(0xFF12301F);
+        final outer = _artSquare(at, 5);
+        canvas.drawRect(outer, _dot);
+        _dot.color = const Color(0xFFFFD84A);
+        canvas.drawRect(outer.deflate(_pixel), _dot);
+      }
+    }
+    final since = t - core.knockedAt;
+    if (since < 0 || since > 0.4) return;
+    for (var i = 0; i < 10; i++) {
+      final a = i / 10 * math.pi * 2;
+      final r = (18 + since * 120) * fine;
+      _dot.color = const Color(0xFFFFE9A0).withValues(alpha: 1 - since / 0.4);
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(
+            _screenX(iron.x) + math.cos(a) * r,
+            _screenY(iron.y) + math.sin(a) * r,
+          ),
+          width: 4 * fine,
+          height: 4 * fine,
+        ),
+        _dot,
+      );
+    }
+  }
+
   /// The wizards of the chase on their brooms, on the grid of the stadium's
   /// picture. Sparkles trail from the straw; one that winds up to lunge has
   /// a "!" over its hat while a ring of light closes in on the ball, and a
@@ -748,7 +750,7 @@ class HoopFlickGame extends FlameGame {
   void _drawChasers(Canvas canvas) {
     final stadium = _stadium;
     if (stadium == null || core.chasers.isEmpty) return;
-    final fine = size.x / stadium.width;
+    final fine = _unit * GameConfig.arenaWidth / stadium.width;
     final t = core.simulationTime;
     void dot(double x, double y, double size, Color color) {
       _dot.color = color;
@@ -897,7 +899,7 @@ class HoopFlickGame extends FlameGame {
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
       WorldId.fire => const [Color(0xFFFFA02E), Color(0xFF6A5A58)],
-      WorldId.stadium => const [Color(0xFFFFE9A0), Color(0xFF9CFFE8)],
+      WorldId.stadium => const [Color(0xFF4FA848), Color(0xFF946D50)],
     };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {

@@ -1,23 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'art/island_sprites.dart' show rasterizePixels;
-import 'art/stadium_art.dart';
-
-/// The Wizard Stadium: the owner's picture, retouched by
-/// `tool/stadium_picture.py` (the painted figures and interface taken out,
-/// our own team colours, emblems and castle put in), with what moves drawn
-/// live on its pixel grid: the flags on the towers, the clock on the
-/// scoreboard, and the wizards, cut from the same picture.
+/// The Wizard Stadium: the owner's picture, retouched (the painted figures
+/// and interface taken out, our own team colours, emblems and castle put
+/// in), with what moves drawn live on its pixel grid: the flags on the
+/// towers, the clock on the scoreboard, the wizards and the balls, all cut
+/// from the same picture.
 class StadiumPicture {
-  StadiumPicture(this._image, this._wizards)
-    : _flags = [
-        for (final flag in stadiumFlags)
-          [
-            for (var frame = 0; frame < 3; frame++)
-              rasterizePixels(towerFlag(frame, flag.cloth, flag.stripe)),
-          ],
-      ];
+  StadiumPicture(this._image, this._wizards, this._flags, this._balls);
 
   static Future<StadiumPicture> load(
     Future<Image> Function(String asset) decode,
@@ -25,35 +15,43 @@ class StadiumPicture {
     final images = await Future.wait([
       decode('assets/worlds/stadium.jpg'),
       decode('assets/images/wizards.png'),
+      decode('assets/images/stadium_flags.png'),
+      decode('assets/images/stadium_balls.png'),
     ]);
-    return StadiumPicture(images[0], images[1]);
+    return StadiumPicture(images[0], images[1], images[2], images[3]);
   }
 
   final Image _image;
   final Image _wizards;
-  final List<List<Image>> _flags;
+  final Image _flags;
+  final Image _balls;
 
   /// The sky along the picture's top edge, which goes on above it.
   static const _sky = Color(0xFF4345F2);
 
-  /// Where the flags are tied to the poles, in the picture, and whose.
+  /// The top left corner of each tower's flag in the picture, and its row
+  /// in the sheet.
   static const _poles = [
-    (47, 60, 0),
-    (196, 115, 1),
-    (380, 146, 2),
-    (580, 157, 3),
-    (772, 157, 0),
-    (971, 146, 2),
-    (1154, 115, 1),
-    (1305, 58, 3),
+    (47, 56, 0),
+    (196, 109, 1),
+    (380, 140, 2),
+    (580, 151, 3),
+    (772, 152, 0),
+    (971, 142, 3),
+    (1154, 109, 1),
+    (1305, 55, 3),
   ];
 
   /// The scoreboard's display.
   static const _board = Rect.fromLTWH(877, 439, 25, 19);
 
-  static const _wizardWidth = 79.0;
+  static const _wizardWidth = 85.0;
   static const _wizardHeight = 69.0;
   static const _wizardFrames = 4;
+  static const _wizardCount = 5;
+  static const _flagWidth = 62.0;
+  static const _flagHeight = 44.0;
+  static const _ballSize = 40.0;
 
   final _paint = Paint()..filterQuality = FilterQuality.none;
 
@@ -64,35 +62,85 @@ class StadiumPicture {
 
   int get width => _image.width;
 
-  /// Fills [size] with the stadium, as wide as the screen; its bottom edge
-  /// lies [bottom] below the screen's.
+  /// Fills [size] with the stadium at [scale] screen pixels to one of the
+  /// picture's, on the bottom edge and in the middle. On a longer screen the
+  /// stands go on past both sides, mirrored and in shadow; on a taller one
+  /// the sky goes on above.
   void paint(
     Canvas canvas,
     Size size, {
-    required double bottom,
+    required double scale,
     required double time,
     double? clock,
   }) {
-    final scale = size.width / _image.width;
-    final top = size.height + bottom - _image.height * scale;
+    final top = size.height - _image.height * scale;
+    final left = (size.width - _image.width * scale) / 2;
     if (top > 0) {
       _dot.color = _sky;
       canvas.drawRect(Rect.fromLTWH(0, 0, size.width, top + 1), _dot);
     }
+    void stands() {
+      canvas.drawImage(_image, Offset.zero, _soft);
+      for (final (x, y, row) in _poles) {
+        final frame = ((time * 7).floor() + x) % 4;
+        canvas.drawImageRect(
+          _flags,
+          Rect.fromLTWH(
+            frame * _flagWidth,
+            row * _flagHeight,
+            _flagWidth,
+            _flagHeight,
+          ),
+          Rect.fromLTWH(x * 1.0, y * 1.0, _flagWidth, _flagHeight),
+          _paint,
+        );
+      }
+    }
+
+    if (left > 0.5) {
+      final width = _image.width.toDouble();
+      for (final edge in [0.0, width]) {
+        canvas
+          ..save()
+          ..clipRect(
+            edge == 0
+                ? Rect.fromLTWH(0, 0, left + 1, size.height)
+                : Rect.fromLTRB(
+                    size.width - left - 1,
+                    0,
+                    size.width,
+                    size.height,
+                  ),
+          )
+          ..translate(left, top)
+          ..scale(scale)
+          ..translate(edge * 2, 0)
+          ..scale(-1, 1);
+        stands();
+        canvas.restore();
+      }
+      // The shadow deepens towards the ends of the screen.
+      const shadow = [Color(0xB0101830), Color(0x00101830)];
+      for (final (from, to) in [(0.0, left), (size.width, size.width - left)]) {
+        final strip = Rect.fromLTRB(
+          math.min(from, to),
+          0,
+          math.max(from, to),
+          size.height,
+        );
+        canvas.drawRect(
+          strip,
+          Paint()
+            ..shader = Gradient.linear(Offset(from, 0), Offset(to, 0), shadow),
+        );
+      }
+    }
     canvas
       ..save()
-      ..translate(0, top)
-      ..scale(scale)
-      ..drawImage(_image, Offset.zero, _soft);
-    for (final (x, y, team) in _poles) {
-      final flag = _flags[team][((time * 7).floor() + x) % 3];
-      canvas.drawImageRect(
-        flag,
-        Rect.fromLTWH(0, 0, flag.width * 1.0, flag.height * 1.0),
-        Rect.fromLTWH(x * 1.0, y * 1.0, flag.width * 2.2, flag.height * 2.2),
-        _paint,
-      );
-    }
+      ..clipRect(Rect.fromLTRB(left, 0, size.width - left, size.height))
+      ..translate(left, top)
+      ..scale(scale);
+    stands();
     _drawClock(canvas, time, clock);
     canvas.restore();
   }
@@ -103,7 +151,7 @@ class StadiumPicture {
     _wizards,
     Rect.fromLTWH(
       frame % _wizardFrames * _wizardWidth,
-      index % 3 * _wizardHeight,
+      index % _wizardCount * _wizardHeight,
       _wizardWidth,
       _wizardHeight,
     ),
@@ -113,6 +161,14 @@ class StadiumPicture {
       _wizardWidth,
       _wizardHeight,
     ),
+    _paint,
+  );
+
+  /// A red ball about the origin, or the spiked iron one.
+  void paintBall(Canvas canvas, {required bool spiked}) => canvas.drawImageRect(
+    _balls,
+    Rect.fromLTWH(spiked ? _ballSize : 0, 0, _ballSize, _ballSize),
+    const Rect.fromLTWH(-_ballSize / 2, -_ballSize / 2, _ballSize, _ballSize),
     _paint,
   );
 
@@ -171,10 +227,7 @@ class StadiumPicture {
   void dispose() {
     _image.dispose();
     _wizards.dispose();
-    for (final frames in _flags) {
-      for (final image in frames) {
-        image.dispose();
-      }
-    }
+    _flags.dispose();
+    _balls.dispose();
   }
 }

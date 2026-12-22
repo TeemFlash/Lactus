@@ -32,6 +32,8 @@ flutter:
     - assets/images/pixel_balls/
     - assets/images/portals/
     - assets/images/earth.png
+    - assets/images/stadium_balls.png
+    - assets/images/stadium_flags.png
     - assets/images/wizards.png
     - assets/players/
     - assets/branding/lactus-logo.png

@@ -180,36 +180,8 @@ const fireIslands = IslandPalette(
   flowers: [(0xFFFFC04A, 0xFFFFF2B0), (0xFFFF6A3A, 0xFFFFD0A0)],
 );
 
-/// A broom held up by a spell: a wooden handle with brass bindings and a
-/// bundle of straw.
-const broomIslands = IslandPalette(
-  grassOutline: 0xFF2A160C,
-  grass: [
-    0xFFEDC28A,
-    0xFFCC9660,
-    0xFFAA7646,
-    0xFF8C5C36,
-    0xFF6E4429,
-    0xFF52311E,
-  ],
-  soil: [
-    0xFFFFE8A8,
-    0xFFF2CC72,
-    0xFFDCAE52,
-    0xFFC08E3C,
-    0xFF9C6E2C,
-    0xFF7A5222,
-    0xFF5A3A18,
-  ],
-  soilOutline: 0xFF2E1A0A,
-  rock: [0xFFFFF0B0, 0xFFE8B84A, 0xFFB07A22, 0xFF6E4A14],
-  rockOutline: 0xFF2A1A08,
-  root: [0xFFE8FFF8, 0xFF8FE3D0, 0xFF3AA89A],
-  flowers: [(0xFFFFE8A8, 0xFFFFFFFF), (0xFF8FE3D0, 0xFFE8FFF8)],
-);
-
 /// The look of an island in each world.
-enum IslandStyle { pixelLands, ice, moon, fire, broom }
+enum IslandStyle { pixelLands, ice, moon, fire }
 
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
@@ -275,7 +247,6 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.ice => iceIslands,
   IslandStyle.moon => moonIslands,
   IslandStyle.fire => fireIslands,
-  IslandStyle.broom => broomIslands,
 };
 
 class _IslandBuilder {
@@ -334,8 +305,6 @@ class _IslandBuilder {
   IslandPixels build() {
     if (style == IslandStyle.moon) {
       _meteoriteShape();
-    } else if (style == IslandStyle.broom) {
-      _broomShape();
     } else {
       _shape();
     }
@@ -377,8 +346,6 @@ class _IslandBuilder {
         _lavaDrips();
         if (random.nextDouble() < 0.45) _rock();
         _fireTop();
-      case IslandStyle.broom:
-        _paintBroom();
     }
     if (cracked) _cracks();
     return IslandPixels(
@@ -444,165 +411,6 @@ class _IslandBuilder {
   }
 
   int _range(int min, int max) => min + random.nextInt(max - min + 1);
-
-  // ── brooms ──────────────────────────────────────────────────────────────
-
-  /// Which end the straw is at: 1 the right, -1 the left.
-  late final int _bristleSide = random.nextBool() ? 1 : -1;
-
-  /// Columns of the top, from the handle's tip, where the straw begins.
-  late final int _bristleStart = (w * (0.6 + random.nextDouble() * 0.06))
-      .round();
-
-  /// Column [x] of the top counted from the tip of the handle.
-  int _fromTip(int x) => _bristleSide == 1 ? x : w - 1 - x;
-
-  /// Image column of the column [along] counted from the tip.
-  int _broomX(int along) => x0 + (_bristleSide == 1 ? along : w - 1 - along);
-
-  /// A broom seen from the side, lying level: a round wooden handle along
-  /// the top that thickens towards the straw, and a bundle of straw that
-  /// fans out below and past the end of the top, twig tips ragged.
-  void _broomShape() {
-    final iw = image.width;
-    for (var x = 0; x < w; x++) {
-      final along = _fromTip(x);
-      // The handle: six rows thick, five near its rounded tip.
-      final thick = along < w * 0.25 ? 5 : 6;
-      final round = along == 0 ? 1 : 0;
-      for (var y = round; y < thick - round; y++) {
-        kind[(y0 + y) * iw + x0 + x] = y < 2 ? 1 : 2;
-      }
-      capTop[x] = round;
-      capBottom[x] = 2;
-      bodyBottom[x] = thick - round;
-    }
-    // The straw: from the binding it fans out downwards to the end, and
-    // its twigs run on a few pixels past the end of the top.
-    final length = w - _bristleStart;
-    final past = side - 1;
-    for (var k = 0; k < length + past; k++) {
-      final along = _bristleStart + k;
-      final share = k / (length + past);
-      // The bundle swells fast past the binding, then fans out slowly.
-      final depth = (7 + 10 * math.sqrt(share) + math.sin(k * 1.7) * 1.2)
-          .round();
-      final top = share < 0.8 ? 0 : ((share - 0.8) * 10).round();
-      final x = _broomX(along);
-      if (x < 0 || x >= iw) continue;
-      // Ragged twig ends at the far end.
-      final ragged = share > 0.85 ? (hash01(k, 3, 81) * 4).floor() : 0;
-      for (var y = top; y < depth - ragged; y++) {
-        kind[(y0 + y) * iw + x] = y < 2 && along < w ? 1 : 2;
-      }
-      if (along < w) {
-        final cx = x - x0;
-        bodyBottom[cx] = math.max(bodyBottom[cx], depth - ragged);
-      }
-    }
-  }
-
-  void _paintBroom() {
-    final iw = image.width;
-    final g = p.grass;
-    final straw = p.soil;
-    bool air(int x, int y) => _kind(x, y) == 0;
-    final length = w - _bristleStart;
-    // Straw first: twigs fan out from the binding, each its own shade, lit
-    // along the top and dark underneath.
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < iw; x++) {
-        if (_kind(x, y) == 0) continue;
-        final along = _bristleSide == 1 ? x - x0 : w - 1 - (x - x0);
-        if (along < _bristleStart) continue;
-        final k = along - _bristleStart;
-        final row = y - y0;
-        // Which twig: twigs leave the binding and fan out, so a twig is a
-        // line of constant slope from there.
-        final slope = row / (k + 4.0);
-        final twig = (slope * 14).floor();
-        final tone = hash01(twig, 0, 77);
-        var c = straw[(1 + tone * 3.6).floor().clamp(1, 4)];
-        // The top twigs catch the light; the underside is in shade.
-        if (row <= 1) c = straw[0];
-        if (twig == 0) c = straw[1];
-        final under = _airBelow(x, y);
-        if (under <= 2) c = straw[5];
-        // A few dark gaps between twigs.
-        if (hash01(twig, (k / 3).floor(), 78) < 0.12) c = straw[6];
-        image.put(x, y, c);
-      }
-    }
-    // The handle over it: rounded wood with a long grain and a knot.
-    for (var x = 0; x < w; x++) {
-      final along = _fromTip(x);
-      if (along >= _bristleStart + 2) continue;
-      final px = x0 + x;
-      for (var row = 0; row < bodyBottom[x] && row < 6; row++) {
-        final y = y0 + row;
-        if (_kind(px, y) == 0) continue;
-        var c = switch (row) {
-          1 => g[0],
-          2 => g[1],
-          3 => g[2],
-          _ => g[3],
-        };
-        // Grain runs along the handle in long streaks.
-        if (row >= 2 && hash01(along ~/ 5, row, 79) < 0.3) c = g[4];
-        image.put(px, y, c);
-      }
-    }
-    final knot = _range(3, math.max(4, _bristleStart - 6));
-    image.put(_broomX(knot), y0 + 3, g[5]);
-    image.put(_broomX(knot + 1), y0 + 3, g[4]);
-    image.put(_broomX(knot), y0 + 2, g[4]);
-    // A dark outline round all of it.
-    final outline = <(int, int)>[];
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < iw; x++) {
-        if (air(x, y)) continue;
-        if (air(x - 1, y) || air(x + 1, y) || air(x, y - 1) || air(x, y + 1)) {
-          outline.add((x, y));
-        }
-      }
-    }
-    for (final (x, y) in outline) {
-      final along = _bristleSide == 1 ? x - x0 : w - 1 - (x - x0);
-      image.put(x, y, along < _bristleStart ? p.grassOutline : p.soilOutline);
-    }
-    // Twig tips poke out past the outline at the end of the bundle.
-    for (var row = 2; row < 15; row += 2) {
-      final end = _bristleStart + length + side - 2;
-      final x = _broomX(math.min(end - (hash01(row, 1, 80) * 3).floor(), end));
-      image.under(x + _bristleSide, y0 + row, straw[3]);
-    }
-    // Brass bindings where the straw is tied on, and a cord round it.
-    for (final at in [_bristleStart - 2, _bristleStart + 1]) {
-      for (var dx = 0; dx < 2; dx++) {
-        final x = _broomX(at + dx);
-        final depth = at + dx < _bristleStart ? 6 : 8;
-        for (var row = 0; row < depth; row++) {
-          final y = y0 + row;
-          if (_kind(x, y) == 0) continue;
-          final edge = row == 0 || row == depth - 1;
-          image.put(
-            x,
-            y,
-            edge ? p.rockOutline : (row == 1 ? p.rock[0] : p.rock[dx + 1]),
-          );
-        }
-      }
-    }
-    final cord = _bristleStart + (length * 0.45).round();
-    for (var row = 1; row < 12; row++) {
-      final x = _broomX(cord + (row ~/ 4));
-      if (_kind(x, y0 + row) == 0) continue;
-      image.put(x, y0 + row, row.isEven ? p.rock[2] : p.rock[3]);
-    }
-    // The tip of the handle is carved round, with a shine.
-    final tip = _broomX(0);
-    image.put(tip, y0 + 2, g[1]);
-  }
 
   // ── silhouette ──────────────────────────────────────────────────────────
 

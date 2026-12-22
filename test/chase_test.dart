@@ -57,31 +57,106 @@ void main() {
       closeTo(GameConfig.arenaGround + GameConfig.ballRadius, 1e-6),
     );
     expect(core.standing, isNull);
-    expect(core.islands, hasLength(GameConfig.arenaBrooms.length));
+    expect(core.islands, isEmpty, reason: 'nothing to stand on but grass');
     // The camera holds still over the whole arena.
     final camera = core.cameraBottom;
     core.update(2);
     expect(core.cameraBottom, camera);
-    for (final island in core.islands) {
-      expect(island.x, inInclusiveRange(0, core.worldWidth));
-      expect(
-        island.top,
-        inInclusiveRange(camera, camera + core.worldHeight),
-        reason: 'every broom is on the screen',
-      );
+  });
+
+  test('in mid-air the ball can be thrown again, so many times', () {
+    final core = inStadium(chase: false);
+    void fling(Vec2 drag) {
+      expect(core.beginAim(const Vec2.zero()), isTrue);
+      expect(core.releaseAim(drag), isTrue);
+    }
+
+    expect(core.airThrows, 0);
+    fling(const Vec2(1, -2));
+    for (var left = GameConfig.arenaAirThrows; left > 0; left--) {
+      expect(core.airThrows, left);
+      core.update(0.3);
+      // It flies on while the next throw is aimed.
+      expect(core.beginAim(const Vec2.zero()), isTrue);
+      final before = core.ball.position;
+      core.moveAim(const Vec2(-1, -2));
+      expect(core.previewTrajectory(), isNotEmpty);
+      core.update(0.1);
+      final from = core.ball.position;
+      expect((from - before).length, greaterThan(0.1));
+      expect(core.releaseAim(const Vec2(-1, -2)), isTrue);
+      expect(core.ball.position, from, reason: 'thrown from where it is');
+      expect(core.ball.velocity.x, greaterThan(0));
+      expect(core.ball.velocity.y, greaterThan(0));
+    }
+    expect(core.airThrows, 0);
+    core.update(0.1);
+    expect(core.beginAim(const Vec2.zero()), isFalse);
+    settle(core);
+    expect(core.state, GameState.idle);
+    expect(core.ball.position.y, closeTo(GameConfig.arenaGround + 0.24, 0.3));
+    fling(const Vec2(0, -2));
+    expect(core.airThrows, GameConfig.arenaAirThrows, reason: 'all back');
+  });
+
+  test('an aim begun in mid-air goes on from the grass', () {
+    final core = inStadium(chase: false);
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -1));
+    core.update(0.1);
+    expect(core.beginAim(const Vec2.zero()), isTrue);
+    core.moveAim(const Vec2(0, -2));
+    while (core.airborne) {
+      core.update(GameConfig.fixedDt);
+    }
+    expect(core.state, GameState.aiming);
+    expect(core.releaseAim(const Vec2(0, -2)), isTrue);
+    expect(core.airThrows, GameConfig.arenaAirThrows);
+    // And one that is given up in mid-air lets it fly on.
+    core.update(0.1);
+    core.beginAim(const Vec2.zero());
+    core.cancelAim();
+    expect(core.state, GameState.flying);
+  });
+
+  test('a red ball is worth points and turns up again elsewhere', () {
+    final core = inStadium(chase: false);
+    expect(core.redBalls, hasLength(GameConfig.redBalls));
+    final red = core.redBalls.first;
+    final score = core.score;
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -2));
+    final spot = red.at(core.simulationTime);
+    core.ball.position = spot;
+    core.update(GameConfig.fixedDt);
+    final won = core.score - score;
+    expect(won, greaterThan(0));
+    expect(red.visible(core.simulationTime), isFalse);
+    core.update(GameConfig.fixedDt * 5);
+    expect(core.score, score + won, reason: 'only once');
+    core.update(GameConfig.redBallBack);
+    expect(red.visible(core.simulationTime), isTrue);
+    expect((red.at(core.simulationTime) - spot).length, greaterThan(1));
+    // The grass itself is worth nothing.
+    settle(core);
+    expect(core.score, score + won);
+    for (final spot in RedBall.spots) {
+      expect(spot.x, inInclusiveRange(1, GameConfig.arenaWidth - 1));
+      expect(spot.y, inInclusiveRange(3, GameConfig.arenaHeight - 1));
     }
   });
 
-  test('the ball flies up through a broom and lands on it from above', () {
+  test('the spiked ball knocks the ball away', () {
     final core = inStadium(chase: false);
-    final broom = core.islands[2];
     core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -2.6));
-    while (core.state == GameState.flying) {
-      core.update(GameConfig.fixedDt);
-    }
-    expect(core.standing, broom);
-    expect(core.state, GameState.idle);
+    core.releaseAim(const Vec2(0, -2));
+    final iron = spikedBallAt(core.simulationTime - core.worldSince);
+    core.ball.position = iron - const Vec2(0.2, 0);
+    core.ball.velocity = const Vec2(5, 0);
+    core.update(GameConfig.fixedDt);
+    expect(core.knockedAt, core.simulationTime);
+    expect(core.ball.velocity.x, lessThan(-5));
+    expect(core.state, GameState.flying, reason: 'it is no catch');
   });
 
   test('wizards fly in from both sides and close in on the ball', () {
@@ -113,16 +188,16 @@ void main() {
     // The ball is suddenly at the far end of the arena.
     core.ball.position = const Vec2(1, 8);
     core.ball.velocity = const Vec2.zero();
-    final chaser = core.chasers.firstWhere((c) => !c.dangerous);
-    final before = (chaser.position - core.ball.position).length;
+    double apart(Chaser c) => (c.position - core.ball.position).length;
+    final chaser = core.chasers
+        .where((c) => !c.dangerous)
+        .reduce((a, b) => apart(a) > apart(b) ? a : b);
+    final before = apart(chaser);
     for (var i = 0; i < 60; i++) {
       core.ball.position = const Vec2(1, 8);
       core.update(GameConfig.fixedDt);
     }
-    expect(
-      (chaser.position - core.ball.position).length,
-      lessThan(before - 0.5),
-    );
+    expect(apart(chaser), lessThan(before - 0.5));
   });
 
   test('one near the ball winds up, then lunges at the spot it picked', () {
@@ -215,8 +290,12 @@ void main() {
     // on it holds out now and then, and always well beyond a ball that
     // waits.
     GameSession? won;
-    for (var seed = 0; seed < 20 && won == null; seed++) {
+    for (var seed = 0; seed < 60 && won == null; seed++) {
       final core = inStadium(seed: seed);
+      // The chase itself has no luck in it: a little later and from another
+      // spot makes another one.
+      core.update(seed * 0.037);
+      core.ball.position += Vec2((seed % 7 - 3) * 0.3, 0);
       if (holdOut(core) case final jumps?) {
         expect(jumps, greaterThan(5));
         won = core;

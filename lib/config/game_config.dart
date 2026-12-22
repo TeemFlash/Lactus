@@ -61,33 +61,23 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
-  /// How far a broom of the Wizard Stadium flies to either side of where it
-  /// was made, how long it hovers at each end and how long a flight across
-  /// takes; while it hovers it bobs [flyBob] up and down, [flyBobRate]
-  /// radians a second.
-  static const flyX = 0.8;
-  static const flyHold = 2.0;
-  static const flyMove = 1.0;
-  static const flyBob = 0.08;
-  static const flyBobRate = 2.6;
-
   /// The Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
-  /// its picture, with the pitch at [arenaGround]. Up to [arenaCrop] of the
-  /// earth at the bottom is left out on a long phone. The brooms hover at
-  /// [arenaBrooms] (x and top).
+  /// its picture, with the pitch at [arenaGround]. There is nothing to stand
+  /// on but the grass; the ball can be thrown again in mid-air
+  /// [arenaAirThrows] times before it comes down.
   static const arenaWidth = 160 / 9;
   static const arenaHeight = 10.0;
   static const arenaGround = 1.5;
-  static const arenaCrop = 0.9;
   static const arenaPortalY = 6.9;
-  static const arenaBroomHalfWidth = 1.15;
-  static const arenaBrooms = [
-    (2.9, 4.0),
-    (5.9, 5.9),
-    (arenaWidth / 2, 3.7),
-    (arenaWidth - 5.9, 5.9),
-    (arenaWidth - 2.9, 4.0),
-  ];
+  static const arenaAirThrows = 3;
+
+  /// [redBalls] red balls hang in the air there for points; one that is
+  /// taken is back [redBallBack] seconds later. A spiked ball knocks the
+  /// ball away at [spikedKnock], at most once in [spikedRest] seconds.
+  static const redBalls = 2;
+  static const redBallBack = 1.5;
+  static const spikedKnock = 11.0;
+  static const spikedRest = 0.6;
 
   /// The chase in the Wizard Stadium: [chasers] wizards on brooms fly after
   /// the ball, which has to hold out for [chaseTime] seconds; then they fly
@@ -102,9 +92,9 @@ abstract final class GameConfig {
   /// ball before it is spent catches it and flies off with it at
   /// [chaseCarry], and the round is over.
   static const chaseTime = 30.0;
-  static const chasers = 3;
+  static const chasers = 5;
   static const chaseSpeedStart = 2.6;
-  static const chaseSpeedEnd = 3.6;
+  static const chaseSpeedEnd = 3.0;
   static const chaseAccel = 9.0;
   static const chaseTurn = 0.4;
   static const chaseReach = 2.5;
@@ -113,9 +103,9 @@ abstract final class GameConfig {
   static const chaseDive = 9.0;
   static const chaseDiveTime = 0.4;
   static const chaseRest = 1.6;
-  static const chaseGap = 0.7;
+  static const chaseGap = 0.9;
   static const chaseRing = 3.8;
-  static const catchRadius = 0.52;
+  static const catchRadius = 0.42;
   static const chaseLeave = 6.0;
   static const chaseCarry = 2.2;
 

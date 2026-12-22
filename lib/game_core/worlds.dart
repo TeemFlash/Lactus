@@ -22,10 +22,10 @@ enum WorldId {
 
   /// The Wizard Stadium: a field of a flying broom sport on a summer day,
   /// played with the phone on its side. The whole pitch is on the screen,
-  /// brooms hover over it for the ball to hop on, and wizards on brooms fly
-  /// after the ball: it has to hold out until the time is up, and then the
-  /// portal onwards opens.
-  stadium(scoreMultiplier: 3, flies: true, chases: true, wide: true);
+  /// and wizards on brooms fly after the ball, which can be thrown again in
+  /// mid-air: it has to hold out until the time is up, and then the portal
+  /// onwards opens.
+  stadium(scoreMultiplier: 3, chases: true, wide: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
@@ -35,7 +35,6 @@ enum WorldId {
     this.risingLava = false,
     this.freezes = false,
     this.drifts = false,
-    this.flies = false,
     this.chases = false,
     this.wide = false,
   });
@@ -62,9 +61,6 @@ enum WorldId {
   /// Whether the islands float slowly up and down and from side to side.
   final bool drifts;
 
-  /// Whether the islands are brooms that hover and fly from side to side.
-  final bool flies;
-
   /// Whether wizards chase the ball: instead of a road that ends at a
   /// portal, the ball has to hold out until the chase is over.
   final bool chases;
@@ -72,9 +68,6 @@ enum WorldId {
   /// Whether it is one wide screen, played with the phone on its side,
   /// instead of a climb.
   final bool wide;
-
-  /// Whether the islands move at all.
-  bool get moves => drifts || flies;
 
   bool get isHome => this == WorldId.home;
 

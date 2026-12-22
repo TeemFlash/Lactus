@@ -29,11 +29,11 @@ class IslandBody {
 
 /// How the islands of [world] look, and so how they are shaped.
 IslandStyle islandStyleOf(WorldId world) => switch (world) {
-  WorldId.home => IslandStyle.pixelLands,
+  // The stadium has no islands.
+  WorldId.home || WorldId.stadium => IslandStyle.pixelLands,
   WorldId.ice => IslandStyle.ice,
   WorldId.moon => IslandStyle.moon,
   WorldId.fire => IslandStyle.fire,
-  WorldId.stadium => IslandStyle.broom,
 };
 
 /// Art pixels across an island [halfWidth] u wide on each side.

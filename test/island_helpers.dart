@@ -11,17 +11,6 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// physics, so it never runs into the rock of an island on the way; the
 /// lowest arc that works is used. It follows the gravity, launch speed and
 /// ground of the world the round is in.
-/// Where [island] will be [ahead] seconds from now: a flying broom of the
-/// Wizard Stadium moves on its schedule; other islands are taken to stay
-/// where they are.
-double islandXAhead(GameSession core, Island island, double ahead) {
-  if (!core.world.flies || island.end) return island.x;
-  final h = GameSession.hash(island.seed);
-  final side = (h >> 16).isEven ? 1 : -1;
-  final t = core.simulationTime + ahead - island.motionStart;
-  return island.baseX + side * GameConfig.flyX * GameSession.flyAt(t, h);
-}
-
 Vec2 dragOnto(
   GameSession core,
   Island target, {
@@ -37,7 +26,7 @@ Vec2 dragOnto(
     for (final steepness in [-5.0, -2.5, -8.0]) {
       final steep = steepness * core.world.speedScale;
       for (var t = 0.25; t < 4.5; t += 0.01) {
-        final there = islandXAhead(core, target, t);
+        final there = target.x;
         final aim =
             there + (offset + shift).clamp(-0.85, 0.85) * target.halfWidth;
         var x = aim;
@@ -109,20 +98,22 @@ Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
 /// the wizards close in, the one whose closest call is the widest, landing
 /// well away from them. Null when the ball cannot be thrown.
 Vec2? bestEscape(GameSession core) {
-  if (core.state != GameState.idle) return null;
+  final from = core.airborne ? core.ball.position : core.launchOrigin;
+  if (core.state != GameState.idle &&
+      (core.state != GameState.flying || core.airThrows == 0)) {
+    return null;
+  }
   Vec2? best;
   var bestRoom = double.negativeInfinity;
-  for (final strength in [1.6, 2.0, 2.4, 2.8]) {
-    for (var degrees = 25; degrees <= 155; degrees += 10) {
+  for (final strength in [1.2, 1.7, 2.2, 2.8]) {
+    for (var degrees = 10; degrees <= 170; degrees += 10) {
       final a = degrees * math.pi / 180;
       final drag = Vec2(-math.cos(a), -math.sin(a)) * strength;
       final landing = core.predictLanding(drag);
       if (landing == null) continue;
       final end = Vec2(landing.touch.x, landing.touch.top + 0.4);
       final speed = drag * (-core.launchSpeed / GameConfig.maxDrag);
-      final time = ((landing.touch.x - core.launchOrigin.x) / speed.x)
-          .abs()
-          .clamp(0.1, 3.0);
+      final time = ((landing.touch.x - from.x) / speed.x).abs().clamp(0.1, 3.0);
       var room = double.infinity;
       for (final chaser in core.chasers) {
         // One in pursuit follows the ball; the others do what they began.
@@ -130,9 +121,7 @@ Vec2? bestEscape(GameSession core) {
         for (var t = 0.05; t < time + 0.4; t += 0.05) {
           final at = t >= time
               ? end
-              : core.launchOrigin +
-                    speed * t -
-                    Vec2(0, core.gravity * t * t / 2);
+              : from + speed * t - Vec2(0, core.gravity * t * t / 2);
           final to = at - hunter;
           if (to.length > 1e-6) {
             hunter =
@@ -204,7 +193,14 @@ int? holdOut(GameSession core, {double seconds = double.infinity}) {
         _ => false,
       },
     );
-    if (near && core.state == GameState.idle) {
+    // In the air a throw is saved for when one is about to have the ball.
+    final close =
+        core.airborne &&
+        core.chasers.any((chaser) {
+          final to = core.ball.position - chaser.position;
+          return chaser.catches && to.length < 1.5;
+        });
+    if (core.airborne ? close : near) {
       if (bestEscape(core) case final drag?) {
         core.beginAim(const Vec2.zero());
         core.releaseAim(drag);
