@@ -357,6 +357,17 @@ void main() {
     );
   });
 
+  test('the red ball of the stadium turns and squashes like the others', () {
+    return expectSheet(
+      'pixel_balls/arena.png',
+      columns: 16,
+      rows: 3,
+      width: 26,
+      height: 22,
+      solid: (300, 420),
+    );
+  });
+
   test('the gaps cover the painted wizards and nothing else', () async {
     final gaps = await decodeImageFromList(
       File('assets/images/stadium_gaps.png').readAsBytesSync(),

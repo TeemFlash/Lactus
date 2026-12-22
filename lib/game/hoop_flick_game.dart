@@ -65,6 +65,9 @@ class HoopFlickGame extends FlameGame {
   int _lastTouchdowns = 0;
   bool _lastFeedbackVisible = false;
   final _ballSheets = <String, Image>{};
+
+  /// The red ball that any ball turns into in the Wizard Stadium.
+  Image? _arenaBall;
   final _wingSheets = <String, Image>{};
   final _portalSheets = <WorldId, Image>{};
   final _portalMarks = <WorldId, Image>{};
@@ -125,6 +128,8 @@ class HoopFlickGame extends FlameGame {
         _load('assets/images/portals/${world.name}_mark.png')
             .then((image) => _portalMarks[world] = image),
       ],
+      _load('assets/images/pixel_balls/arena.png')
+          .then((image) => _arenaBall = image),
       _load('assets/images/earth.png').then((image) => _moonSky.earth = image),
       StadiumPicture.load(_load).then((picture) => _stadium = picture),
     ]);
@@ -338,6 +343,7 @@ class HoopFlickGame extends FlameGame {
   void onDispose() {
     _disposed = true;
     changes.dispose();
+    _arenaBall?.dispose();
     for (final image in [..._ballSheets.values, ..._wingSheets.values]) {
       image.dispose();
     }
@@ -985,7 +991,8 @@ class HoopFlickGame extends FlameGame {
       (style) => style.id == selectedBallId,
       orElse: () => ballStyles.first,
     );
-    final sheet = _ballSheets[style.id];
+    final arena = core.world.wide;
+    final sheet = arena ? _arenaBall : _ballSheets[style.id];
     if (sheet == null) return;
     final pixel = _pixel;
     // The ball stays where it is while the player aims: the dots show the
@@ -1028,7 +1035,7 @@ class HoopFlickGame extends FlameGame {
       height,
     );
     final centerY = bottom - _squashHeights[row] / 2 * pixel * shrink;
-    if (_wingSheets[style.id] case final wings?) {
+    if (_wingSheets[style.id] case final wings? when !arena) {
       final rate = core.state == GameState.flying ? 14 : 6;
       final flap = (core.simulationTime * rate).floor() % _wingFlaps;
       canvas.drawImageRect(

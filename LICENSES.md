@@ -45,7 +45,7 @@ The block transition is drawn in code. The Rail Rush and Comic Verse worlds were
 
 ## Pixel sprites
 
-- `assets/images/pixel_balls/*.png`: ten sprite sheets (16 spin frames × 3 squash rows), their menu icons and `golden_wings.png`, made by `tool/pixel_balls.py`. Nine are traced from the project's own ball images (`assets/images/basketball.png` and `assets/images/balls/*.png`): the script reads the panel colours and seams, then redraws them as shaded pixel art with a small palette. The tenth, Winged, is an original golden ball with feathered wings drawn entirely by the script; it is not based on any film, book or game prop.
+- `assets/images/pixel_balls/*.png`: ten sprite sheets (16 spin frames × 3 squash rows), their menu icons and `golden_wings.png`, made by `tool/pixel_balls.py`. Nine are traced from the project's own ball images (`assets/images/basketball.png` and `assets/images/balls/*.png`): the script reads the panel colours and seams, then redraws them as shaded pixel art with a small palette. The tenth, Winged, is an original golden ball with feathered wings drawn entirely by the script; it is not based on any film, book or game prop. `arena.png`, the red ball of the Wizard Stadium, is drawn by the script too, after the red balls in the owner's picture.
 - `assets/images/portals/{home,ice,moon,fire}.png` and their `_mark.png` icons (a house, a snowflake, a crescent and a flame): the four animated pixel portals, drawn entirely by `tool/pixel_portal.py`.
 
 ## Dependency code
