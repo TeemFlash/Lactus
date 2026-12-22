@@ -20,10 +20,10 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(scoreMultiplier: 3, risingLava: true),
 
-  /// The Wizard Stadium: a field of a flying broom sport at dusk. A wizard's
-  /// levitation spell holds brooms up in the air for the ball to hop on;
-  /// each hovers, bobbing, then flies across to the other side and back,
-  /// so a jump has to be timed to where it will be.
+  /// The Wizard Stadium: a field of a flying broom sport on a summer day. A
+  /// wizard's levitation spell holds brooms up in the air for the ball to
+  /// hop on; each hovers, bobbing, then flies across to the other side and
+  /// back, so a jump has to be timed to where it will be.
   stadium(scoreMultiplier: 3, flies: true);
 
   const WorldId({

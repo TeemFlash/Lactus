@@ -390,7 +390,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.ice => const Color(0xFF152B57),
     WorldId.moon => const Color(0xFF2A1B4F),
     WorldId.fire => const Color(0xFF3A0E0A),
-    WorldId.stadium => const Color(0xFF1A1438),
+    WorldId.stadium => const Color(0xFF14285E),
   };
 
   static Color _worldAccent(WorldId world) => switch (world) {
@@ -561,7 +561,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           WorldId.ice => const Color(0xFF0F2547),
           WorldId.moon => const Color(0xFF0B0B1E),
           WorldId.fire => const Color(0xFF2A0B0D),
-          WorldId.stadium => const Color(0xFF1C1428),
+          WorldId.stadium => const Color(0xFF2E1D12),
           WorldId.home =>
             _profile.selectedBackground == 'night'
                 ? const Color(0xFF172230)

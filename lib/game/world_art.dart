@@ -428,16 +428,16 @@ void _spell(
       Color color;
       if (over < 0.05) {
         color = hash01(x, y, 132) < 0.5
-            ? const Color(0xFFFFE9A0)
-            : const Color(0xFF9CFFE8);
+            ? const Color(0xFFFFE066)
+            : const Color(0xFF7CFFE0);
       } else if (over < 0.1) {
-        color = const Color(0xFF3D2566);
+        color = const Color(0xFF1B3A8A);
       } else {
         color = hash01(x, y, 133) < 0.06
-            ? const Color(0xFF9C8CD0)
+            ? const Color(0xFFFFF0B0)
             : ((x + y).isEven
-                  ? const Color(0xFF1C1543)
-                  : const Color(0xFF211849));
+                  ? const Color(0xFF2A56C8)
+                  : const Color(0xFF3161D0));
       }
       paint.color = color;
       canvas.drawRect(

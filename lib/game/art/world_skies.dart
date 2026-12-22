@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'highland_art.dart';
 import 'island_pixels.dart' show PixelImage;
 import 'ice_art.dart';
 import 'moon_art.dart';
@@ -1108,12 +1109,14 @@ class LavaLayer {
   }
 }
 
-/// The Wizard Stadium at dusk: the sky fades from violet to rose over the
-/// stands of a flying broom sport, with the first stars, a crescent moon
-/// and long clouds lit from below. Pennants flap on the towers and lights
-/// twinkle in the crowd. Now and then three riders on brooms sweep across
-/// the sky, and on the judges' tower the wizard raises his wand to cast
-/// the spell that holds the brooms up, sending sparkles into the sky.
+/// The Wizard Stadium on a summer day: a deep blue sky with heaped white
+/// clouds drifting across it, the citadel of the wizards floating over
+/// green mountains, and a wood behind the stands of a flying broom sport.
+/// The far country sinks away more slowly than the stands as the ball
+/// climbs. Flags flap on the towers, the crowd jumps up and sends a wave
+/// along the stands, and now and then three riders on brooms sweep across
+/// the sky. On the judges' tower the wizard raises his wand to cast the
+/// spell that holds the brooms up, sending sparkles into the sky.
 class StadiumSky extends WorldSky {
   /// The riders cross every [ridersEvery] seconds, taking [ridersTime].
   static const ridersEvery = 15.0;
@@ -1123,15 +1126,41 @@ class StadiumSky extends WorldSky {
   static const castEvery = 8.0;
   static const castTime = 2.4;
 
-  static const _robes = [0xFFE07A2E, 0xFF2E8C80, 0xFF6A4AB0];
+  /// A wave runs along the stands every [waveEvery] seconds, taking
+  /// [waveTime] from one end to the other.
+  static const waveEvery = 11.0;
+  static const waveTime = 3.2;
+
+  static const _robes = [
+    (robe: 0xFF6A3EA8, hat: 0xFF4A2A86, scarf: 0xFFEA8030, hair: 0xFFE0903A),
+    (robe: 0xFF2A3A6A, hat: 0xFF1E2A50, scarf: 0xFF2A9A8A, hair: 0xFF3A2418),
+    (robe: 0xFF3A3446, hat: 0xFF26222E, scarf: 0xFFD24C7E, hair: 0xFFF0D890),
+  ];
+
+  /// The clouds: size, seed, where each starts across and how high it
+  /// floats, as shares of the screen, its drift in art pixels a second and
+  /// how much it fades into the sky.
+  static const _cloudKinds = [
+    (w: 112, h: 38, seed: 1, x: 0.1, y: 0.31, drift: 1.1, fade: 0.1),
+    (w: 92, h: 32, seed: 2, x: 0.62, y: 0.22, drift: 1.6, fade: 0.04),
+    (w: 66, h: 24, seed: 3, x: 0.34, y: 0.12, drift: 2.2, fade: 0.0),
+    (w: 58, h: 21, seed: 4, x: 0.86, y: 0.37, drift: 0.9, fade: 0.16),
+    (w: 36, h: 14, seed: 5, x: 0.5, y: 0.04, drift: 2.8, fade: 0.0),
+    (w: 30, h: 12, seed: 6, x: 0.02, y: 0.17, drift: 2.0, fade: 0.0),
+  ];
 
   late Image _sky;
+  late List<Image> _clouds;
+  late List<(Image, double, double, Color)> _layers;
+  late Image _citadel;
+  late ({int x, int width, int top, int bottom}) _fall;
+  late Image _mist;
   late Image _stands;
   late int _standsHeight;
   late List<(int, int, int)> _flags;
   late Map<int, List<Image>> _pennants;
   late (int, int) _wizardAt;
-  late List<(int, int)> _crowd;
+  late List<(int, int, int)> _crowd;
   late List<(int, int)> _lamps;
   late List<Image> _wizard;
   late List<List<Image>> _riders;
@@ -1154,21 +1183,92 @@ class StadiumSky extends WorldSky {
     return (across: into / ridersTime, right: pass.isEven);
   }
 
+  /// How far along the stands the wave has run at [time], 0 to 1, or null
+  /// while the crowd is sitting.
+  static double? waveAt(double time) {
+    final into = time % waveEvery;
+    if (into > waveTime) return null;
+    return into / waveTime;
+  }
+
   @override
   void build(int width, int height) {
-    final sky = bandedSky(width, height, stadiumDusk, seam: height ~/ 12);
-    scatterStars(
-      sky,
-      count: width ~/ 3,
-      seed: 19,
-      reach: 0.42,
-      colors: const [0xFF5A4A8E, 0xFF9C8CD0, 0xFFF4ECFF],
-    );
-    starCrosses(sky, count: 9, seed: 23, reach: 0.4);
-    duskClouds(sky, count: 6, seed: 31, from: 0.2, to: 0.62);
-    crescentMoon(sky, (width * 0.76).round(), (height * 0.1).round(), 9);
+    final sky = bandedSky(width, height, stadiumDay, seam: height ~/ 12);
     _sky = keep(sky);
-    _standsHeight = math.max(90, (height * 0.42).round());
+    _clouds = [
+      for (final c in _cloudKinds)
+        keep(
+          cumulus(
+            width: c.w,
+            height: c.h,
+            seed: c.seed,
+            tint: stadiumHaze,
+            fade: c.fade,
+          ),
+        ),
+    ];
+    final far = math.max(40, (height * 0.24).round());
+    final mid = math.max(36, (height * 0.22).round());
+    final wood = math.max(28, (height * 0.14).round());
+    _layers = [
+      (
+        keep(
+          highlandRange(
+            width: width,
+            height: far,
+            seed: 5,
+            low: 0.45,
+            high: 0.95,
+            rocky: 0.32,
+            forest: 0,
+            haze: 0.22,
+            streaks: 3,
+            detail: 0.35,
+            colors: const HighlandColors(
+              grass: [0xFFB0C6D6, 0xFFA0B8CC, 0xFF92ACC4, 0xFF86A0BA],
+              rock: [0xFFC6D4E2, 0xFFB4C4D6, 0xFFA4B6CC, 0xFF96AAC2],
+              forest: [0xFF7E9CB2, 0xFF6E8CA6, 0xFF607E9A],
+              haze: stadiumHaze,
+            ),
+          ),
+        ),
+        0.4,
+        0.03,
+        const Color(stadiumHaze),
+      ),
+      (
+        keep(
+          highlandRange(
+            width: width,
+            height: mid,
+            seed: 9,
+            low: 0.35,
+            high: 0.9,
+            colors: const HighlandColors(
+              grass: [0xFF9CCB64, 0xFF7CB454, 0xFF5E984A, 0xFF487E44],
+              rock: [0xFFC8C8BE, 0xFFA2A6A2, 0xFF7E8686, 0xFF5E686C],
+              forest: [0xFF4C8A48, 0xFF33683C, 0xFF224C30],
+              haze: 0xFF8CBCD8,
+            ),
+          ),
+        ),
+        0.5,
+        0.05,
+        const Color(0xFF8CBCD8),
+      ),
+      (
+        keep(woodland(width: width, height: wood, seed: 4, haze: stadiumHaze)),
+        0.6,
+        0.07,
+        const Color(0xFF428640),
+      ),
+    ];
+    final citadel = floatingCitadel();
+    hazed(citadel.image, stadiumHaze, 0.12);
+    _citadel = keep(citadel.image);
+    _fall = citadel.fall;
+    _mist = keep(cumulus(width: 44, height: 15, seed: 8, fade: 0.05));
+    _standsHeight = math.max(96, (height * 0.45).round());
     final stands = stadiumStands(width: width, height: _standsHeight, seed: 5);
     _stands = keep(stands.image);
     _flags = stands.flags;
@@ -1176,51 +1276,119 @@ class StadiumSky extends WorldSky {
     _crowd = stands.crowd;
     _lamps = stands.lamps;
     _pennants = {};
-    for (final (_, _, color) in stands.flags) {
-      _pennants.putIfAbsent(
-        color,
-        () => [for (var f = 0; f < 3; f++) keep(pennant(f, color))],
-      );
+    for (final (_, _, team) in stands.flags) {
+      _pennants.putIfAbsent(team, () {
+        final t = stadiumTeams[team];
+        return [for (var f = 0; f < 3; f++) keep(pennant(f, t.cloth, t.check))];
+      });
     }
     _wizard = [keep(wizardSprite(0)), keep(wizardSprite(1))];
+    PixelImage rider(int i, int frame) => broomRider(
+      frame,
+      robe: _robes[i].robe,
+      hat: _robes[i].hat,
+      scarf: _robes[i].scarf,
+      hair: _robes[i].hair,
+    );
     _riders = [
-      for (final robe in _robes)
-        [keep(broomRider(0, robe)), keep(broomRider(1, robe))],
+      for (var i = 0; i < _robes.length; i++)
+        [keep(rider(i, 0)), keep(rider(i, 1))],
     ];
     _ridersBack = [
-      for (final robe in _robes)
-        [
-          keep(mirrored(broomRider(0, robe))),
-          keep(mirrored(broomRider(1, robe))),
-        ],
+      for (var i = 0; i < _robes.length; i++)
+        [keep(mirrored(rider(i, 0))), keep(mirrored(rider(i, 1)))],
     ];
   }
 
   @override
   void draw(Canvas canvas, SkyFrame frame) {
-    blit(canvas, _sky, 0, 0, frame.pixel);
+    final pixel = frame.pixel;
+    final width = frame.width;
+    final height = frame.height;
+    blit(canvas, _sky, 0, 0, pixel);
+    _drift(canvas, frame);
+    for (var i = 0; i < _layers.length; i++) {
+      final (image, at, parallax, fill) = _layers[i];
+      final y = (height * at).round() + (frame.climb * parallax).floor();
+      if (y >= height) continue;
+      blit(canvas, image, 0, y, pixel);
+      block(
+        canvas,
+        0,
+        y + image.height,
+        width,
+        height - y - image.height,
+        fill,
+        1,
+        pixel,
+      );
+      // The citadel floats between the far mountains and the near ones.
+      if (i == 0) _floating(canvas, frame);
+    }
     _ridersPass(canvas, frame);
     // The stands sink slowly as the ball climbs.
-    final top = frame.height - _standsHeight + (frame.climb * 0.1).floor();
-    if (top < frame.height) {
-      blit(canvas, _stands, 0, top, frame.pixel);
+    final top = height - _standsHeight + (frame.climb * 0.1).floor();
+    if (top < height) {
+      blit(canvas, _stands, 0, top, pixel);
       _flagsFlap(canvas, frame, top);
-      _crowdLights(canvas, frame, top);
+      _crowdCheers(canvas, frame, top);
       _lanterns(canvas, frame, top);
       _wizardCasts(canvas, frame, top);
     }
     _magic(canvas, frame);
   }
 
+  /// The clouds drift slowly across the sky, the low ones slower, and come
+  /// round again from the other side.
+  void _drift(Canvas canvas, SkyFrame frame) {
+    final width = frame.width;
+    for (var i = 0; i < _clouds.length; i++) {
+      final kind = _cloudKinds[i];
+      final image = _clouds[i];
+      final span = width + image.width;
+      final x = (kind.x * span + frame.time * kind.drift) % span - image.width;
+      final y = frame.height * kind.y + frame.climb * 0.02;
+      blit(canvas, image, x.round(), y.round(), frame.pixel);
+    }
+  }
+
+  /// The citadel on its rock rises and sinks a little as it floats, a wisp
+  /// of cloud under it, and light runs down its waterfall.
+  void _floating(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    final bob = (math.sin(frame.time * math.pi * 2 / 7) * 1.6).round();
+    final x = (frame.width * 0.74).round() - _citadel.width ~/ 2;
+    final y =
+        (frame.height * 0.27).round() + (frame.climb * 0.035).floor() + bob;
+    blit(canvas, _citadel, x, y, pixel);
+    final run = _fall.bottom - _fall.top;
+    for (var k = 0; k < 6; k++) {
+      final down = (frame.time * 22 + k * run / 6) % run;
+      block(
+        canvas,
+        x + _fall.x + 1 + k % (_fall.width - 1),
+        y + _fall.top + down.round(),
+        1,
+        2,
+        const Color(0xFFFFFFFF),
+        0.85 * (1 - down / run),
+        pixel,
+      );
+    }
+    final wisp = (math.sin(frame.time * math.pi * 2 / 9 + 1) * 2).round();
+    blit(canvas, _mist, x - 8 + wisp, y + 74, pixel);
+  }
+
   /// Three riders on brooms sweep across the sky one after another, rising
-  /// and dipping, capes fluttering, sparkles trailing from the straw.
+  /// and dipping, capes fluttering, sparkles trailing from the straw. The
+  /// one in front carries the ball.
   void _ridersPass(Canvas canvas, SkyFrame frame) {
     final at = ridersAt(frame.time);
     if (at == null) return;
     final pixel = frame.pixel;
     final width = frame.width;
-    const gap = 34;
-    const length = 26;
+    const gap = 36;
+    const length = 28;
     final span = width + length + gap * 2 + length;
     final lead = at.across * span;
     for (var i = 0; i < 3; i++) {
@@ -1231,7 +1399,7 @@ class StadiumSky extends WorldSky {
           ? (travelled - length).round()
           : (width - travelled).round();
       final y =
-          (frame.height * (0.19 + i * 0.04) +
+          (frame.height * (0.17 + i * 0.04) +
                   math.sin(at.across * math.pi * 2 + i * 1.3) * 6 -
                   math.sin(at.across * math.pi) * 8)
               .round();
@@ -1239,49 +1407,56 @@ class StadiumSky extends WorldSky {
         final back = k * 3;
         final sx = at.right ? x - back : x + image.width + back - 1;
         final sy =
-            y + 11 + (hash01(i, k, (frame.time * 10).floor()) * 3).floor() - 1;
+            y + 13 + (hash01(i, k, (frame.time * 10).floor()) * 3).floor() - 1;
         block(
           canvas,
           sx,
           sy,
           1,
           1,
-          k.isEven ? const Color(0xFFFFE9A0) : const Color(0xFF9CFFE8),
-          (1 - k / 8) * 0.85,
+          k.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF),
+          (1 - k / 8) * 0.9,
           pixel,
         );
       }
       blit(canvas, image, x, y, pixel);
+      if (i == 0) {
+        // The ball, held out in front.
+        final bx = at.right ? x + 22 : x + image.width - 27;
+        block(canvas, bx, y + 8, 4, 4, const Color(0xFFD8402E), 1, pixel);
+        block(canvas, bx, y + 8, 2, 1, const Color(0xFFFF8A6A), 1, pixel);
+        block(canvas, bx + 3, y + 10, 1, 2, const Color(0xFF8A2018), 1, pixel);
+      }
     }
   }
 
-  /// A pennant flaps on every tower.
+  /// A flag flaps on every tower.
   void _flagsFlap(Canvas canvas, SkyFrame frame, int top) {
     for (var i = 0; i < _flags.length; i++) {
-      final (x, y, color) = _flags[i];
+      final (x, y, team) = _flags[i];
       final f = (frame.time * 6 + i * 0.7).floor() % 3;
-      blit(canvas, _pennants[color]![f], x, top + y, frame.pixel);
+      blit(canvas, _pennants[team]![f], x, top + y - 1, frame.pixel);
     }
   }
 
-  /// Lights wink here and there in the crowd: lanterns waved and the
-  /// sparks of little spells.
-  void _crowdLights(Canvas canvas, SkyFrame frame, int top) {
+  /// Spectators jump up with their arms in the air: now and then one
+  /// here and there, and every few seconds a wave runs along the stands.
+  void _crowdCheers(Canvas canvas, SkyFrame frame, int top) {
     final pixel = frame.pixel;
-    final beat = (frame.time * 3).floor();
+    final wave = waveAt(frame.time);
+    final front = wave == null ? null : -16 + wave * (frame.width + 32);
+    final beat = (frame.time * 2.5).floor();
     for (var i = 0; i < _crowd.length; i++) {
-      if (hash01(i, beat, 61) > 0.14) continue;
-      final (x, y) = _crowd[i];
-      final color = hash01(i, 62) < 0.5
-          ? const Color(0xFFFFF2B0)
-          : const Color(0xFF9CFFE8);
-      block(canvas, x - 1, top + y, 3, 1, color, 0.4, pixel);
-      block(canvas, x, top + y - 1, 1, 3, color, 0.4, pixel);
-      block(canvas, x, top + y, 1, 1, color, 1, pixel);
+      final (x, y, skin) = _crowd[i];
+      final inWave = front != null && (x - front).abs() < 9;
+      if (!inWave && hash01(i, beat, 71) > 0.035) continue;
+      final color = Color(skin);
+      block(canvas, x - 1, top + y - 1, 1, 2, color, 1, pixel);
+      block(canvas, x + 3, top + y - 1, 1, 2, color, 1, pixel);
     }
   }
 
-  /// The lanterns on the judges' tower glow and flicker.
+  /// The lanterns glow softly, flickering, even by day.
   void _lanterns(Canvas canvas, SkyFrame frame, int top) {
     final pixel = frame.pixel;
     for (var i = 0; i < _lamps.length; i++) {
@@ -1291,22 +1466,22 @@ class StadiumSky extends WorldSky {
           math.sin(frame.time * 17 + i) * 0.3;
       block(
         canvas,
-        x - 4,
-        top + y - 4,
-        9,
-        9,
-        const Color(0xFFFFC04A),
-        0.1 + 0.03 * flicker,
-        pixel,
-      );
-      block(
-        canvas,
         x - 2,
         top + y - 2,
         5,
         5,
         const Color(0xFFFFC04A),
-        0.16 + 0.05 * flicker,
+        0.12 + 0.05 * flicker,
+        pixel,
+      );
+      block(
+        canvas,
+        x,
+        top + y,
+        1,
+        1,
+        const Color(0xFFFFF6D0),
+        0.6 + 0.3 * flicker,
         pixel,
       );
     }
@@ -1335,8 +1510,8 @@ class StadiumSky extends WorldSky {
       wy - 1,
       3,
       3,
-      const Color(0xFF9CFFE8),
-      0.15 + 0.15 * shine,
+      const Color(0xFFFFE066),
+      0.2 + 0.2 * shine,
       pixel,
     );
     block(
@@ -1345,7 +1520,7 @@ class StadiumSky extends WorldSky {
       wy,
       1,
       1,
-      const Color(0xFFFFF6D0),
+      const Color(0xFFFFFFFF),
       0.6 + 0.4 * shine,
       pixel,
     );
@@ -1360,8 +1535,8 @@ class StadiumSky extends WorldSky {
         wy - 2,
         5,
         5,
-        const Color(0xFFFFF6D0),
-        0.55 * (1 - k),
+        const Color(0xFFFFFFFF),
+        0.6 * (1 - k),
         pixel,
       );
       for (var i = 0; i < 12; i++) {
@@ -1372,14 +1547,15 @@ class StadiumSky extends WorldSky {
           (wy + math.sin(a) * r * 0.8).round(),
           1,
           1,
-          i.isEven ? const Color(0xFFFFF2B0) : const Color(0xFF9CFFE8),
+          i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF),
           1 - k,
           pixel,
         );
       }
     }
-    // The spell: two strands of sparkles, gold and teal, twisting round
-    // each other as they wind up into the sky.
+    // The spell: two strands of sparkles, gold and the mint of the glow
+    // under the brooms, twisting round each other as they wind up into the
+    // sky.
     final rise = wy + 8;
     final fade = cast > 0.8 ? (1 - cast) / 0.2 : 1.0;
     final head = cast * 1.5;
@@ -1395,8 +1571,8 @@ class StadiumSky extends WorldSky {
         final front = math.sin(turn) > 0;
         final alpha = (1 - i / trail) * fade * (front ? 1 : 0.55);
         final color = strand == 0
-            ? const Color(0xFFFFE9A0)
-            : const Color(0xFF9CFFE8);
+            ? const Color(0xFFFFE066)
+            : const Color(0xFF7CFFE0);
         block(canvas, px.round(), py.round(), 1, 1, color, alpha, pixel);
         if (i == 0) {
           // A twinkling cross at the head of each strand.
@@ -1429,7 +1605,7 @@ class StadiumSky extends WorldSky {
   void _magic(Canvas canvas, SkyFrame frame) {
     final width = frame.width;
     final height = frame.height;
-    final count = (width * height / 3600).round();
+    final count = (width * height / 4800).round();
     final span = height + 4;
     for (var i = 0; i < count; i++) {
       final speed = 3 + hash01(i, 41) * 7;
@@ -1446,8 +1622,8 @@ class StadiumSky extends WorldSky {
         y.round(),
         1,
         1,
-        i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFF9CFFE8),
-        0.2 + 0.6 * glint,
+        i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF),
+        0.25 + 0.6 * glint,
         frame.pixel,
       );
     }

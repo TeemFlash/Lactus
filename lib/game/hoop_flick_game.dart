@@ -563,7 +563,7 @@ class HoopFlickGame extends FlameGame {
 
     // The glow: a bright shimmer right under the handle, then fainter
     // bands, narrower further down.
-    const bands = [(0.08, 1, 0.5), (0.14, 2, 0.24), (0.22, 2, 0.11)];
+    const bands = [(0.08, 1, 0.6), (0.14, 2, 0.3), (0.22, 2, 0.14)];
     var y = under;
     for (final (share, rows, strength) in bands) {
       final inset = (columns * share).round();

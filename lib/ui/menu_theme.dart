@@ -167,24 +167,24 @@ class WorldMenuTheme {
     scenery: WorldId.fire,
   );
 
-  /// The Wizard Stadium: dusk violet, gold like the goal rings and the
-  /// teal of the judges' banner.
+  /// The Wizard Stadium: the deep blue of its summer sky, gold like the
+  /// goal rings, the teal of the judges' tower and the wood of the stands.
   static const stadium = WorldMenuTheme(
-    background: Color(0xFF1A1438),
-    card: Color(0xFF2A2150),
+    background: Color(0xFF1B3A8A),
+    card: Color(0xFF24489E),
     cardBorder: Color(0xFFE8B84A),
-    ink: Color(0xFFF6EEFF),
-    muted: Color(0xFFB8AACC),
+    ink: Color(0xFFF4F8FF),
+    muted: Color(0xFFB4C8EC),
     title: Color(0xFFFFE6A0),
     primary: Color(0xFF23897C),
-    secondary: Color(0xFF6A4AB0),
+    secondary: Color(0xFFAE7444),
     accent: Color(0xFFE8B84A),
-    choice: Color(0xFF231B44),
-    choiceSelected: Color(0xFF332863),
-    choiceBorder: Color(0xFF54478A),
+    choice: Color(0xFF1F4294),
+    choiceSelected: Color(0xFF2C56B0),
+    choiceBorder: Color(0xFF4A6CC0),
     switchThumb: Color(0xFFFFE6A0),
     switchTrack: Color(0xFF23897C),
-    switchOff: Color(0xFF4A4068),
+    switchOff: Color(0xFF4A5E94),
     titleFont: 'PressStart2P',
     scenery: WorldId.stadium,
   );
@@ -233,7 +233,7 @@ class MenuScenery extends CustomPainter {
       WorldId.ice => (60, const [Color(0x66FFFFFF), Color(0x448FDDF5)]),
       WorldId.moon => (90, const [Color(0x88FFFFFF), Color(0x55C59BFF)]),
       WorldId.fire => (44, const [Color(0x88FFB347), Color(0x66FF6A1A)]),
-      WorldId.stadium => (40, const [Color(0x99FFE9A0), Color(0x669CFFE8)]),
+      WorldId.stadium => (40, const [Color(0x99FFE9A0), Color(0x88FFFFFF)]),
     };
     for (var i = 0; i < specks; i++) {
       final x = random.nextDouble() * size.width;

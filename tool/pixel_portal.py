@@ -71,7 +71,8 @@ PALETTES = {
         (255, 222, 120),
         (255, 255, 230),
     ],
-    # Dusk violet turning to teal and gold: the way to the Wizard Stadium.
+    # Deep navy turning to the teal and gold of the stadium: the way to the
+    # Wizard Stadium.
     'stadium': [
         (8, 10, 22),
         (20, 22, 48),
@@ -260,8 +261,8 @@ def mark(name: str, palette: list) -> Image.Image:
     else:
         tones = {'w': palette[8], 'p': palette[6], 'a': palette[7]}
     if name == 'stadium':
-        # A gold goal ring on a white pole.
-        tones = {'w': palette[6], 'p': (240, 236, 228), 'a': palette[7]}
+        # A gold goal ring on a pale gold pole, as on the pitch.
+        tones = {'w': palette[6], 'p': palette[7], 'a': palette[7]}
     if name == 'fire':
         # A flame: pale gold outside, a hot white heart.
         tones = {'w': palette[6], 'p': palette[7], 'a': palette[8]}
