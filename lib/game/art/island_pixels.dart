@@ -1,32 +1,10 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'moon_ground.dart';
+import 'moon_ground.dart' show moonDust;
+import 'moon_objects.dart';
+import 'pixel_image.dart';
 
-/// A small ARGB raster measured in art pixels, not screen pixels. Pure Dart,
-/// so islands can be generated (and tested) without a Flutter engine.
-class PixelImage {
-  PixelImage(this.width, this.height) : pixels = Uint32List(width * height);
-
-  final int width;
-  final int height;
-  final Uint32List pixels;
-
-  bool contains(int x, int y) => x >= 0 && y >= 0 && x < width && y < height;
-
-  int at(int x, int y) => contains(x, y) ? pixels[y * width + x] : 0;
-
-  void put(int x, int y, int color) {
-    if (contains(x, y)) pixels[y * width + x] = color;
-  }
-
-  /// Paints only where nothing has been painted yet.
-  void under(int x, int y, int color) {
-    if (contains(x, y) && pixels[y * width + x] == 0) {
-      pixels[y * width + x] = color;
-    }
-  }
-}
+export 'pixel_image.dart';
 
 /// Colours of one family of floating islands, lightest to darkest.
 class IslandPalette {
@@ -124,31 +102,16 @@ const iceIslands = IslandPalette(
   flowers: [(0xFF8FF0FF, 0xFFFFFFFF), (0xFFB8C8FF, 0xFFFFFFFF)],
 );
 
-/// Blue-grey moon rock under a crust of pale dust, with glowing plants.
+/// Bare grey: only the cracks of what floats over the Moon use it.
 const moonIslands = IslandPalette(
-  grassOutline: 0xFF1D2033,
-  grass: [
-    0xFFF3F5FC,
-    0xFFD8DCEB,
-    0xFFB8BED4,
-    0xFF959CB8,
-    0xFF727999,
-    0xFF545A79,
-  ],
-  soil: [
-    0xFFA0A4BC,
-    0xFF888CA8,
-    0xFF707592,
-    0xFF5D627F,
-    0xFF4C506B,
-    0xFF3D4059,
-    0xFF2D3046,
-  ],
-  soilOutline: 0xFF13141F,
-  rock: [0xFFD3D6E4, 0xFFA4A8BD, 0xFF787C95, 0xFF555971],
-  rockOutline: 0xFF1D2033,
-  root: [0xFF8DF7E9, 0xFF3A93A0, 0xFF27566E],
-  flowers: [(0xFF8DF7E9, 0xFFE9FFFB), (0xFF8ADBFF, 0xFFD9F6FF)],
+  grassOutline: 0xFF1D1E25,
+  grass: moonDust,
+  soil: moonDust,
+  soilOutline: 0xFF14151B,
+  rock: [0xFFC0BFBD, 0xFF8B8B8E, 0xFF595A60, 0xFF2F3037],
+  rockOutline: 0xFF14151B,
+  root: [0xFFA5A5A5, 0xFF717276, 0xFF43444B],
+  flowers: [],
 );
 
 /// Cooled lava over dark basalt lit orange from below, with glowing seams
@@ -212,9 +175,9 @@ class IslandPixels {
 /// Builds a floating island. In the Pixel Lands style it has a thick bumpy
 /// grass cap, a tapered soil body with a dark core, hanging roots, rocks,
 /// vines, tall grass and flowers. On Ice Peak the same shape is snow over
-/// glacier ice with icicles and snowy pines; on the Moon it is pale dust over
-/// blue-grey rock where mushrooms, crystals and vines glow. Every [seed]
-/// gives a different island, and the same seed the same shape in every style.
+/// glacier ice with icicles and snowy pines; over the Moon float
+/// things instead (see moon_objects.dart). Every [seed] gives a different
+/// island, and the same seed the same shape in every style but the Moon's.
 IslandPixels generateIsland({
   required int seed,
   required int width,
@@ -231,6 +194,7 @@ IslandPixels generateIsland({
     style,
     cracked: cracked,
     crackSeed: seed * 31 + 7,
+    object: moonObjectOf(seed),
   ).build();
   _islandCache[key] = island;
   if (_islandCache.length > 96) _islandCache.remove(_islandCache.keys.first);
@@ -256,10 +220,14 @@ class _IslandBuilder {
     this.style, {
     this.cracked = false,
     this.crackSeed = 0,
+    this.object = MoonObject.lander,
   });
 
   final bool cracked;
   final int crackSeed;
+
+  /// What it is over the Moon.
+  final MoonObject object;
   final math.Random random;
   final int w;
   final IslandPalette p;
@@ -292,7 +260,7 @@ class _IslandBuilder {
   int get y0 => _top;
 
   IslandPixels build() {
-    _shape();
+    style == IslandStyle.moon ? _moonObject() : _shape();
     final solidTop = List.filled(image.width, -1);
     final solidBottom = List.filled(image.width, -1);
     for (var x = 0; x < image.width; x++) {
@@ -320,13 +288,7 @@ class _IslandBuilder {
         if (random.nextDouble() < 0.3) _rock();
         _snowTop();
       case IslandStyle.moon:
-        _paintSoil();
-        _ores();
-        _paintCap();
-        _roots();
-        if (random.nextDouble() < 0.55) _rock();
-        _glowVines();
-        _moonTop();
+        break; // Drawn by [_shape].
       case IslandStyle.fire:
         _paintSoil();
         _lavaVeins();
@@ -399,6 +361,19 @@ class _IslandBuilder {
   }
 
   int _range(int min, int max) => min + random.nextInt(max - min + 1);
+
+  /// Over the Moon float things, not islands; they shape and paint
+  /// themselves.
+  void _moonObject() => paintMoonObject(
+    object,
+    w: w,
+    random: random,
+    put: (x, y, color, {required solid}) {
+      if (!image.contains(x0 + x, y0 + y)) return;
+      image.put(x0 + x, y0 + y, color);
+      if (solid) kind[(y0 + y) * image.width + x0 + x] = 2;
+    },
+  );
 
   // ── silhouette ──────────────────────────────────────────────────────────
 
@@ -1079,66 +1054,6 @@ class _IslandBuilder {
       image.under(x + 1, y - 1, core);
     }
     image.under(x - 1, y, p.root[2]);
-  }
-
-  // ── Moon ────────────────────────────────────────────────────────────────
-
-  /// Ore glinting in the rock.
-  void _ores() {
-    for (var i = 0; i < 1 + w ~/ 26; i++) {
-      final cx = _range(w ~/ 5, w - 1 - w ~/ 5);
-      final depth = bodyBottom[cx] - capBottom[cx];
-      if (depth < 10) continue;
-      paintOre(
-        image,
-        x0 + cx,
-        y0 + capBottom[cx] + _range(5, depth - 5),
-        random,
-      );
-    }
-  }
-
-  /// Vines with glowing tips from both ends of the crust.
-  void _glowVines() {
-    for (final cx in [_range(1, 4), w - 1 - _range(1, 4)]) {
-      if (random.nextDouble() < 0.25) continue;
-      paintVine(image, x0 + cx, y0 + capBottom[cx], _range(6, 14), random);
-    }
-  }
-
-  /// Glowing mushrooms, crystals, boulders and tufts on the dust.
-  void _moonTop() {
-    var cx = _range(3, 7);
-    while (cx < w - 5) {
-      final x = x0 + cx;
-      final roll = random.nextDouble();
-      if (roll < 0.3) {
-        final reach = _range(2, w >= 40 ? 5 : 3);
-        if (cx > reach && cx < w - reach - 1) {
-          paintMushroom(
-            image,
-            x,
-            y0,
-            height: math.min(_top - 1, reach * 2 + _range(1, 4)),
-            reach: reach,
-            seed: random.nextInt(1 << 16),
-          );
-        }
-        cx += reach * 2 + _range(3, 7);
-      } else if (roll < 0.42 && cx > 6 && cx < w - 7) {
-        paintCrystals(image, x, y0, _range(5, 9));
-        cx += _range(10, 14);
-      } else if (roll < 0.55 && cx > 4 && cx < w - 6) {
-        paintBoulder(image, x, y0 - 1, _range(4, 8));
-        cx += _range(8, 13);
-      } else {
-        final tall = _range(1, 5);
-        for (var k = 0; k < tall; k++) {
-          image.under(x, y0 - 1 - k, p.root[k == tall - 1 ? 0 : 1]);
-        }
-        cx += _range(2, 5);
-      }
-    }
   }
 
   // ── Ember Lands ─────────────────────────────────────────────────────────

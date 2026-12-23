@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart';
-import 'package:hoop_flick/game/art/moon_ground.dart';
+import 'package:hoop_flick/game/art/moon_objects.dart';
 
 void main() {
   bool same(PixelImage a, PixelImage b) {
@@ -91,14 +91,10 @@ void main() {
     expect(grass / painted, greaterThan(0.12));
   });
 
-  test('every world keeps the shape of a seed and changes its look', () {
+  test('ice and fire keep the shape of a seed and change its look', () {
     for (var seed = 0; seed < 20; seed++) {
       final home = generateIsland(seed: seed, width: 50);
-      for (final style in [
-        IslandStyle.ice,
-        IslandStyle.moon,
-        IslandStyle.fire,
-      ]) {
+      for (final style in [IslandStyle.ice, IslandStyle.fire]) {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
         expect(island.surfaceY, home.surfaceY, reason: where);
@@ -146,40 +142,44 @@ void main() {
     }
   });
 
-  test('on the Moon the islands are dust over rock with glowing life', () {
-    var ore = 0;
-    var mushrooms = 0;
-    var glowing = 0;
-    for (var seed = 0; seed < 60; seed++) {
-      final moon = generateIsland(
-        seed: seed,
-        width: 50,
-        style: IslandStyle.moon,
-      );
-      final where = 'seed $seed';
-      final pixels = moon.image.pixels.toSet();
-      expect(
-        moonIslands.soil.where(pixels.contains).length,
-        greaterThanOrEqualTo(5),
-        reason: where,
-      );
-      // A level crust of dust that a ball can rest on.
-      for (var x = 4; x < 46; x++) {
-        expect(moon.solidTop[moon.originX - 25 + x], inInclusiveRange(0, 1));
+  test('over the Moon float objects with a level top to land on', () {
+    final painted = <MoonObject, Set<int>>{};
+    for (var seed = 0; seed < 90; seed++) {
+      for (final width in [30, 49, 78]) {
+        final object = moonObjectOf(seed);
+        final art = generateIsland(
+          seed: seed,
+          width: width,
+          style: IslandStyle.moon,
+        );
+        final where = '${object.name} seed $seed width $width';
+        final first = art.originX - width ~/ 2;
+        for (var x = 0; x < width; x++) {
+          expect(
+            art.solidTop[first + x],
+            inInclusiveRange(0, x == 0 || x == width - 1 ? 2 : 1),
+            reason: '$where column $x',
+          );
+        }
+        expect(art.solidTop[first - 1], -1, reason: where);
+        expect(art.solidTop[first + width], -1, reason: where);
+        expect(
+          art.solidBottom.reduce((a, b) => a > b ? a : b),
+          inInclusiveRange(8, 40),
+          reason: where,
+        );
+        painted.putIfAbsent(object, () => {}).addAll(art.image.pixels);
       }
-      if (pixels.contains(0xFF4FD6D2) || pixels.contains(0xFFE3A94B)) ore++;
-      if (pixels.contains(mushroomCap[3])) mushrooms++;
-      if (pixels.contains(moonGlow[0])) glowing++;
     }
-    expect(ore, greaterThan(50));
-    expect(mushrooms, greaterThan(40));
-    expect(glowing, greaterThan(50));
+    expect(painted.keys.toSet(), MoonObject.values.toSet());
+    for (final MapEntry(key: object, value: colors) in painted.entries) {
+      expect(colors.length, greaterThan(14), reason: object.name);
+    }
   });
 
   test('islands of other worlds use their own colours', () {
     for (final (style, palette) in [
       (IslandStyle.ice, iceIslands),
-      (IslandStyle.moon, moonIslands),
       (IslandStyle.fire, fireIslands),
     ]) {
       final colors = {

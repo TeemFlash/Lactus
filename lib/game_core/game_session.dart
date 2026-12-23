@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../config/game_config.dart';
+import '../game/art/moon_objects.dart' show moonObjectOf;
 import 'arena_balls.dart';
 import 'chasers.dart';
 import 'island_bodies.dart';
@@ -1557,13 +1558,26 @@ class GameSession {
       top: top,
       // The last island of a road is a wide, safe place to jump from.
       halfWidth: end ? math.max(halfWidth, 1.2) : halfWidth,
-      seed: _random.nextInt(1 << 30),
+      seed: _freshSeed(),
       cracked: !end && _worldIslands > 2 && crackRoll < crackedShare,
       end: end,
     );
     island.motionStart = _simulationTime;
     island.road = _worldIslands;
     return island;
+  }
+
+  /// A seed whose object over the Moon none of the last few islands is.
+  int _freshSeed() {
+    var seed = _random.nextInt(1 << 30);
+    final near = {
+      for (final island in islands.skip(math.max(0, islands.length - 5)))
+        moonObjectOf(island.seed),
+    };
+    while (near.contains(moonObjectOf(seed))) {
+      seed++;
+    }
+    return seed;
   }
 
   /// The portal on to the next world, above the end of the road.

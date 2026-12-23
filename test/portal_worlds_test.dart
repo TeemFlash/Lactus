@@ -632,7 +632,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('portal rides draw every world with its title and badge', (
+  testWidgets('portal rides draw every world without a word on the screen', (
     tester,
   ) async {
     final game = await bootGame(tester, debugInput: false);
@@ -658,27 +658,21 @@ void main() {
       }
       expect(core.world, to);
       expect(core.state, GameState.idle);
-      expect(find.byKey(const Key('world-banner')), findsOneWidget);
+      // The score is the only thing written there.
+      expect(find.textContaining('×'), findsNothing);
+      expect(find.textContaining('+'), findsNothing);
+      expect(find.byType(Text), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
 
     await ride(WorldId.ice);
-    expect(find.text('ЛЕДЯНОЙ ПИК'), findsOneWidget, reason: 'the title');
-    expect(find.text('Очки ×2 · лёд скользкий'), findsOneWidget);
-    expect(find.text('ЛЕДЯНОЙ ПИК  ×2'), findsOneWidget, reason: 'the badge');
     await ride(WorldId.moon);
-    expect(find.text('Очки ×2 · слабая гравитация'), findsOneWidget);
-    expect(find.byKey(const Key('world-badge')), findsOneWidget);
-    expect(find.text('ЛУНА  ×2'), findsOneWidget);
     // A few seconds on the Moon: the Earth turns and nothing breaks.
     for (var frame = 0; frame < 90; frame++) {
       await tester.pump(const Duration(milliseconds: 33));
     }
     expect(tester.takeException(), isNull);
     await ride(WorldId.fire);
-    expect(find.text('ОГНЕННЫЕ ЗЕМЛИ'), findsOneWidget);
-    expect(find.text('Очки ×3 · снизу поднимается лава'), findsOneWidget);
-    expect(find.text('ОГНЕННЫЕ ЗЕМЛИ  ×3'), findsOneWidget);
     expect(core.lavaTop, isNotNull);
     // Wait until the lava shows on screen.
     for (var frame = 0; frame < 120 && !game.lavaWarning; frame++) {
@@ -687,8 +681,6 @@ void main() {
     expect(game.lavaWarning, isTrue);
     expect(tester.takeException(), isNull);
     await ride(WorldId.home);
-    expect(find.text('СНОВА ДОМА!'), findsOneWidget);
-    expect(find.byKey(const Key('world-badge')), findsNothing);
     expect(core.lavaTop, isNull);
   });
 }

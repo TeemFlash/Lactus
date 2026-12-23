@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'island_pixels.dart' show PixelImage;
 import 'ice_art.dart';
+import 'castaway.dart';
 import 'moon_art.dart';
 import 'island_sprites.dart' show rasterizePixels;
 import 'noise.dart';
@@ -476,6 +477,26 @@ class MoonSky extends WorldSky {
   /// [earthColumns] columns (tool/pixel_earth.py).
   Image? earth;
 
+  /// The other Earth, from another reality, run into ours, and what
+  /// happens where they touch (tool/pixel_earth.py too).
+  Image? otherEarth;
+  Image? impact;
+
+  static const otherCell = 70;
+  static const impactWidth = 200;
+  static const impactHeight = 160;
+  static const impactColumns = 6;
+  static const impactFrames = 24;
+
+  /// The middle of the other Earth, from the middle of ours.
+  static const otherAt = (-61, -23);
+
+  /// The middle of our Earth in a frame of the impact.
+  static const _impactAt = (142, 88);
+
+  /// One loop of the impact.
+  static const impactLoop = 3.6;
+
   static const earthCell = 88;
   static const earthColumns = 12;
   static const earthFrames = 120;
@@ -501,6 +522,7 @@ class MoonSky extends WorldSky {
   late int _surfaceHeight;
   late List<int> _skyline;
   late Image _flag;
+  late List<Image> _castaway;
   var _flagX = 0;
   var _flagGround = 0;
 
@@ -544,6 +566,12 @@ class MoonSky extends WorldSky {
     _flagGround = _skyline[x + 1] + 3;
   }
 
+  /// He keeps to the other side of the flag.
+  int get _castawayX => _flagX < _width ~/ 2 ? _width - castawayWidth - 8 : 8;
+
+  /// The frame of the waving castaway at [time].
+  static int castawayFrame(double time) => (time * 5).floor() % castawayFrames;
+
   @override
   void build(int width, int height) {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 12);
@@ -560,6 +588,7 @@ class MoonSky extends WorldSky {
     // The flag stands on the near slope, left of the middle, until
     // [plantFlag] finds it a better place.
     _plant((width * 0.2).round());
+    _castaway = [for (var i = 0; i < castawayFrames; i++) keep(castaway(i))];
     _flag = keep(kazakhFlag(poleHeight: _poleOn(height)));
   }
 
@@ -573,6 +602,15 @@ class MoonSky extends WorldSky {
     if (y < frame.height) {
       if (_flagX >= 0) {
         blit(canvas, _flag, _flagX, _flagTop(y), pixel);
+        // The castaway is in sight wherever the flag is.
+        final x = _castawayX;
+        blit(
+          canvas,
+          _castaway[castawayFrame(frame.time)],
+          x,
+          y + _skyline[x + castawayWidth ~/ 2] + 4 - castawayHeight,
+          pixel,
+        );
       }
       blit(canvas, _surface, 0, y, pixel);
     }
@@ -595,25 +633,67 @@ class MoonSky extends WorldSky {
     if (image == null) return;
     final index = earthFrame(frame.time);
     final map = StarMap(frame.width, frame.height);
-    final left = map.earthX - earthCell ~/ 2;
-    final top = map.earthY - earthCell ~/ 2;
-    const cell = earthCell * 1.0;
-    canvas.drawImageRect(
+    // The ground trembles under both of them.
+    final shake = hash01((frame.time * 9).floor(), 5) < 0.18 ? 1 : 0;
+    final x = map.earthX;
+    final y = map.earthY + shake;
+    void cell(
+      Image sheet,
+      int frameIndex,
+      int columns,
+      int w,
+      int h,
+      Offset at,
+    ) {
+      canvas.drawImageRect(
+        sheet,
+        Rect.fromLTWH(
+          (frameIndex % columns) * w * 1.0,
+          (frameIndex ~/ columns) * h * 1.0,
+          w * 1.0,
+          h * 1.0,
+        ),
+        Rect.fromLTWH(
+          at.dx * frame.pixel,
+          at.dy * frame.pixel,
+          w * frame.pixel,
+          h * frame.pixel,
+        ),
+        _image,
+      );
+    }
+
+    if (otherEarth case final other?) {
+      cell(
+        other,
+        index,
+        earthColumns,
+        otherCell,
+        otherCell,
+        Offset(
+          x + otherAt.$1 - otherCell / 2,
+          map.earthY + otherAt.$2 - otherCell / 2,
+        ),
+      );
+    }
+    cell(
       image,
-      Rect.fromLTWH(
-        (index % earthColumns) * cell,
-        (index ~/ earthColumns) * cell,
-        cell,
-        cell,
-      ),
-      Rect.fromLTWH(
-        left * frame.pixel,
-        top * frame.pixel,
-        cell * frame.pixel,
-        cell * frame.pixel,
-      ),
-      _image,
+      index,
+      earthColumns,
+      earthCell,
+      earthCell,
+      Offset(x - earthCell / 2, y - earthCell / 2),
     );
+    if (impact case final blaze?) {
+      cell(
+        blaze,
+        (frame.time / impactLoop * impactFrames).floor() % impactFrames,
+        impactColumns,
+        impactWidth,
+        impactHeight,
+        Offset(x - _impactAt.$1 * 1.0, y - _impactAt.$2 * 1.0),
+      );
+    }
   }
 }
 

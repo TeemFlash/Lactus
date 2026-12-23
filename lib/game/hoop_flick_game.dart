@@ -11,6 +11,7 @@ import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
+import 'art/castaway.dart';
 import 'art/moon_art.dart';
 import 'art/moon_ground.dart';
 import 'art/sky_pixels.dart';
@@ -71,7 +72,6 @@ class HoopFlickGame extends FlameGame {
   int? _lastPortal;
   int? _lastStray;
   int _lastTouchdowns = 0;
-  bool _lastFeedbackVisible = false;
   final _ballSheets = <String, Image>{};
 
   /// The red ball that any ball turns into in the Wizard Stadium.
@@ -95,6 +95,9 @@ class HoopFlickGame extends FlameGame {
 
   Image? _groundImage;
   var _groundRoom = 0;
+
+  /// The castaway of the Moon, waving, on the hill.
+  final _castaway = <Image>[];
   String? _groundKey;
 
   /// The world drawn last frame, and where the camera was when the ball
@@ -106,10 +109,6 @@ class HoopFlickGame extends FlameGame {
   /// Where each island's grass line was drawn this frame, in screen pixels.
   final _surfaces = <int, double>{};
   double _ballRotation = 0;
-
-  bool get feedbackVisible =>
-      core.lastAward != null &&
-      core.simulationTime - core.awardTime < GameConfig.feedbackTime;
 
   final _dot = Paint()..isAntiAlias = false;
   final _sprite = Paint()..filterQuality = FilterQuality.none;
@@ -137,6 +136,10 @@ class HoopFlickGame extends FlameGame {
       _load('assets/images/pixel_balls/arena.png')
           .then((image) => _arenaBall = image),
       _load('assets/images/earth.png').then((image) => _moonSky.earth = image),
+      _load('assets/images/other_earth.png')
+          .then((image) => _moonSky.otherEarth = image),
+      _load('assets/images/impact.png')
+          .then((image) => _moonSky.impact = image),
       StadiumPicture.load(_load).then((picture) => _stadium = picture),
     ]);
   }
@@ -399,7 +402,6 @@ class HoopFlickGame extends FlameGame {
           core.chaseLeft?.ceil() != _lastChaseSecond ||
           diveWarning != _lastDive ||
           carryingOff != _lastCarry ||
-          feedbackVisible != _lastFeedbackVisible ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
       }
@@ -416,7 +418,6 @@ class HoopFlickGame extends FlameGame {
       _lastChaseSecond = core.chaseLeft?.ceil();
       _lastDive = diveWarning;
       _lastCarry = carryingOff;
-      _lastFeedbackVisible = feedbackVisible;
     }
   }
 
@@ -434,6 +435,14 @@ class HoopFlickGame extends FlameGame {
     _dropPortalViews();
     _moonSky.earth?.dispose();
     _moonSky.earth = null;
+    _moonSky.otherEarth?.dispose();
+    _moonSky.otherEarth = null;
+    _moonSky.impact?.dispose();
+    _moonSky.impact = null;
+    for (final image in _castaway) {
+      image.dispose();
+    }
+    _castaway.clear();
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
@@ -603,8 +612,8 @@ class HoopFlickGame extends FlameGame {
     if (_groundKey != key) {
       _groundImage?.dispose();
       final moon = core.world == WorldId.moon;
-      // Room for what grows on the Moon.
-      _groundRoom = moon ? 80 : 0;
+      // Room for boulders on the skyline of the Moon.
+      _groundRoom = moon ? 12 : 0;
       final rows = (hillTop * ppu).ceil() + 2 + _groundRoom;
       final tops = [
         for (var x = 0; x < width; x++)
@@ -633,6 +642,30 @@ class HoopFlickGame extends FlameGame {
         (top - _groundRoom) * pixel,
         image.width * pixel,
         image.height * pixel,
+      ),
+      _pixelArt,
+    );
+    if (core.world == WorldId.moon) _paintCastaway(canvas);
+  }
+
+  /// The castaway beside his wreck on the right of the hill.
+  void _paintCastaway(Canvas canvas) {
+    if (_castaway.isEmpty) {
+      for (var i = 0; i < castawayFrames; i++) {
+        _castaway.add(rasterizePixels(castaway(i)));
+      }
+    }
+    final pixel = _pixel;
+    final x = (6.7 * GameConfig.islandPixelsPerUnit).round();
+    final ground = (_screenY(_hillAt(x + castawayWidth ~/ 2)) / pixel).round();
+    canvas.drawImageRect(
+      _castaway[MoonSky.castawayFrame(core.simulationTime)],
+      Rect.fromLTWH(0, 0, castawayWidth * 1.0, castawayHeight * 1.0),
+      Rect.fromLTWH(
+        x * pixel,
+        (ground - castawayHeight + 3) * pixel,
+        castawayWidth * pixel,
+        castawayHeight * pixel,
       ),
       _pixelArt,
     );

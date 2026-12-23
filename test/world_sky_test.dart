@@ -8,6 +8,7 @@ import 'package:hoop_flick/game/art/ice_art.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart' show PixelImage;
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
+import 'package:hoop_flick/game/art/castaway.dart';
 import 'package:hoop_flick/game/art/moon_ground.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/star_data.dart';
@@ -164,28 +165,39 @@ void main() {
     });
   });
 
-  test('the ground of the Moon is dust on rock with glowing hollows', () {
-    const room = 80;
+  test('the ground of the Moon is bare grey, pitted with craters', () {
+    const room = 12;
     final tops = [for (var x = 0; x < 270; x++) room + x ~/ 20];
     final ground = moonGround(height: 280, tops: tops, seed: 3);
+    var lit = 0;
+    var dark = 0;
     for (var x = 0; x < tops.length; x++) {
-      expect(ground.at(x, tops[x]), isNot(0), reason: 'surface at $x');
-      expect(ground.at(x, 279), isNot(0), reason: 'solid at $x');
+      for (var y = tops[x]; y < 280; y++) {
+        final c = ground.at(x, y);
+        expect(c, isNot(0), reason: 'solid at $x, $y');
+        final r = c >> 16 & 255;
+        final b = c & 255;
+        expect((r - b).abs(), lessThan(24), reason: 'grey at $x, $y');
+        if (y > tops[x] + 90) continue;
+        if (r > 200) lit++;
+        if (r < 80) dark++;
+      }
     }
-    int count(int from, int to, List<int> tones) => [
-      for (var y = from; y < to; y++)
-        for (var x = 0; x < 270; x++)
-          if (tones.contains(ground.at(x, y))) 1,
-    ].length;
-    // Mushrooms over the ground, and light in the hollows under it.
-    expect(count(0, room, mushroomCap), greaterThan(300));
-    expect(count(room + 25, room + 90, moonGlow), greaterThan(60));
-    // Deep down it is as good as black.
-    for (var x = 0; x < 270; x++) {
-      final c = ground.at(x, 279);
-      expect(c >> 16 & 255, lessThan(24));
-      expect(c >> 8 & 255, lessThan(24));
+    // Lit walls and shadows of craters, both plain to see.
+    expect(lit, greaterThan(800));
+    expect(dark, greaterThan(1500));
+  });
+
+  test('the castaway waves on the Moon', () {
+    final frames = [for (var i = 0; i < castawayFrames; i++) castaway(i)];
+    expect(frames[0].pixels, isNot(frames[2].pixels));
+    for (final frame in frames) {
+      expect(frame.width, castawayWidth);
+      expect(frame.height, castawayHeight);
+      expect(frame.pixels.where((c) => c != 0).length, greaterThan(700));
     }
+    expect(MoonSky.castawayFrame(0), 0);
+    expect(MoonSky.castawayFrame(0.25), 1);
   });
 
   test('ground starts on its surface line with a lit rim', () {

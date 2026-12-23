@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
+import 'package:hoop_flick/game/art/moon_objects.dart' show moonObjectOf;
 import 'package:hoop_flick/game_core/game_session.dart';
 
 import 'island_helpers.dart';
@@ -337,5 +338,15 @@ void main() {
     expect(core.lastAward, isNull);
     expect(core.ball.position.x, GameConfig.startX);
     expect(core.islands.every((island) => !island.visited), isTrue);
+  });
+
+  test('neighbours over the Moon are never the same thing', () {
+    for (var seed = 1; seed <= 20; seed++) {
+      final core = GameSession(seed: seed)..reset(world: WorldId.moon);
+      final kinds = [for (final i in core.islands) moonObjectOf(i.seed)];
+      for (var i = 1; i < kinds.length; i++) {
+        expect(kinds[i], isNot(kinds[i - 1]), reason: 'seed $seed');
+      }
+    }
   });
 }

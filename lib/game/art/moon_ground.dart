@@ -1,168 +1,107 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-import 'island_pixels.dart' show PixelImage, moonIslands;
 import 'noise.dart';
+import 'pixel_image.dart';
 import 'sky_pixels.dart' show bayer;
 
-/// Light that grows on the Moon: crystals, mushrooms and the tips of vines,
-/// lightest first.
-const moonGlow = [0xFFE9FFFB, 0xFF8DF7E9, 0xFF3FCFD6, 0xFF1F8AA8];
-
-/// The caps of the glowing mushrooms, lightest first, and their outline.
-const mushroomCap = [
-  0xFFD9F6FF, 0xFF8ADBFF, 0xFF4CA9F2, 0xFF2F73D2, 0xFF23499F, //
-  0xFF101C48,
+/// The dust of the Moon in low sunlight, lightest first.
+const moonDust = [
+  0xFFF4F3EF, 0xFFDBDAD6, 0xFFC0BFBD, 0xFFA5A5A5, 0xFF8B8B8E, //
+  0xFF717276, 0xFF595A60, 0xFF43444B, 0xFF2F3037, 0xFF1D1E25,
 ];
-const mushroomStalk = [0xFFF1F3FF, 0xFFC3C9E6, 0xFF8D94BE, 0xFF1B1F3E];
 
-/// Lays [color] over what is there, [alpha] strong; the air stays clear.
-void tintPixel(PixelImage image, int x, int y, int color, double alpha) {
-  final under = image.at(x, y);
-  if (under == 0) return;
-  int mix(int shift) {
-    final a = under >> shift & 255;
-    final b = color >> shift & 255;
-    return (a + (b - a) * alpha.clamp(0.0, 1.0)).round() << shift;
-  }
-
-  image.put(x, y, 0xFF000000 | mix(16) | mix(8) | mix(0));
-}
-
-/// A glowing mushroom as tall as a tree or as small as a tuft: a pale stalk
-/// from ([x], [base]) up, and a spotted cap [reach] pixels to each side.
-void paintMushroom(
-  PixelImage image,
-  int x,
-  int base, {
-  required int height,
-  required int reach,
-  required int seed,
-}) {
-  final wide = reach > 9 ? 2 : (reach > 5 ? 1 : 0);
-  final rise = math.max(2, (reach * 0.8).round());
-  final under = base - height + rise;
-  for (var y = base; y >= under; y--) {
-    final flare = base - y < 3 && wide > 0 ? 3 - (base - y) : 0;
-    final sway = wide == 0 ? 0 : (math.sin((base - y) * 0.09 + seed)).round();
-    for (var dx = -wide - flare ~/ 2; dx <= wide + flare ~/ 2; dx++) {
-      final tone = dx <= -wide + 0 && wide > 0 ? 0 : (dx < wide ? 1 : 2);
-      image.put(x + sway + dx, y, mushroomStalk[wide == 0 ? 1 : tone]);
-    }
-    if (wide == 0) continue;
-    // Rings on the stalk, and its outline.
-    if ((base - y) % 7 == 4) {
-      image.put(x + sway + wide, y, mushroomStalk[2]);
-      image.put(x + sway + wide - 1, y, mushroomStalk[2]);
-    }
-    image.put(x + sway - wide - flare ~/ 2 - 1, y, mushroomStalk[3]);
-    image.put(x + sway + wide + flare ~/ 2 + 1, y, mushroomStalk[3]);
-  }
-  final top = wide == 0 ? 0 : (math.sin((base - under) * 0.09 + seed)).round();
-  final cx = x + top;
-  for (var dy = -1; dy <= rise; dy++) {
-    // The brim curls under.
-    final half = dy < 0
-        ? reach - 2
-        : (reach * math.sqrt(math.max(0, 1 - math.pow(dy / (rise + 0.6), 2))))
-              .round();
-    for (var dx = -half; dx <= half; dx++) {
-      final y = under - dy;
-      final edge =
-          dx.abs() == half || dy == rise || (dy < 0 && dx.abs() > half - 2);
-      int color;
-      if (edge) {
-        color = mushroomCap[5];
-      } else if (dy < 0) {
-        // Gills, lit from inside.
-        color = dx.isEven ? moonGlow[1] : mushroomCap[3];
-      } else if (dy == 0) {
-        color = mushroomCap[4];
-      } else {
-        final light = dy / rise * 1.7 - dx / reach * 0.9;
-        color =
-            mushroomCap[(2.9 - light * 1.7 + (bayer(cx + dx, y) - 0.5) * 0.5)
-                .round()
-                .clamp(0, 4)];
+/// Heights of the ground in pixels, [width] by [depth], as if seen from
+/// above: rolling dust pitted by craters of every size.
+class _Relief {
+  _Relief(this.width, this.depth, math.Random random, {required double size})
+    : heights = Float32List(width * depth) {
+    final seed = random.nextInt(1 << 16);
+    for (var z = 0; z < depth; z++) {
+      for (var x = 0; x < width; x++) {
+        heights[z * width + x] =
+            smoothNoise(x / 46, z / 46, period: 4096, seed: seed) * 9 +
+            smoothNoise(x / 15, z / 15, period: 4096, seed: seed + 1) * 2.6 +
+            smoothNoise(x / 4.5, z / 4.5, period: 4096, seed: seed + 2) * 0.8;
       }
-      image.put(cx + dx, y, color);
     }
-  }
-  if (reach < 6) {
-    if (reach > 2) image.put(cx - 1, under - rise + 1, mushroomCap[0]);
-    return;
-  }
-  // Glowing spots.
-  final random = math.Random(seed);
-  for (var i = 0; i < reach ~/ 3; i++) {
-    final dx = random.nextInt(reach * 2 - 5) - reach + 3;
-    final dy = 2 + random.nextInt(math.max(1, rise - 3));
-    if (math.pow(dx / reach, 2) + math.pow(dy / rise, 2) > 0.6) continue;
-    image.put(cx + dx, under - dy, moonGlow[0]);
-    image.put(cx + dx + 1, under - dy, moonGlow[1]);
-    if (reach > 10) {
-      image.put(cx + dx, under - dy + 1, moonGlow[1]);
-      image.put(cx + dx + 1, under - dy + 1, moonGlow[2]);
-    }
-  }
-}
-
-/// A clump of crystals standing on ([x], [base]).
-void paintCrystals(PixelImage image, int x, int base, int height) {
-  for (final (dx, part, lean) in const [
-    (-4, 0.5, -0.4),
-    (4, 0.6, 0.4),
-    (0, 1.0, 0.1),
-  ]) {
-    final tall = math.max(2, (height * part).round());
-    final at = height < 6 ? dx ~/ 2 : dx;
-    for (var k = 0; k < tall; k++) {
-      final half = tall - k <= 2 ? 0 : 1;
-      final cx = x + at + (lean * k).round();
-      image.put(cx - half - 1, base - k, 0xFF0F3550);
-      image.put(cx + half + 1, base - k, 0xFF0F3550);
-      for (var i = -half; i <= half; i++) {
-        image.put(
-          cx + i,
-          base - k,
-          k == tall - 1 ? moonGlow[0] : moonGlow[i < 0 ? 0 : (i == 0 ? 1 : 2)],
+    // A few big old craters, many small fresh ones.
+    final area = width * depth / 10000;
+    for (final (count, from, to) in [
+      (area * 0.55, 24.0, 40.0),
+      (area * 2.2, 10.0, 20.0),
+      (area * 9, 4.0, 8.0),
+      (area * 30, 1.6, 3.4),
+    ]) {
+      for (var i = 0; i < count; i++) {
+        _crater(
+          random.nextDouble() * width,
+          random.nextDouble() * depth,
+          (from + random.nextDouble() * (to - from)) * size,
+          0.6 + random.nextDouble() * 0.6,
         );
       }
     }
-    image.put(x + at + (lean * tall).round(), base - tall, 0xFF0F3550);
   }
-}
 
-/// A nugget of ore in the rock: a few lumps with a dark rim and a glint.
-void paintOre(PixelImage image, int x, int y, math.Random random) {
-  final tones = random.nextInt(3) == 0
-      ? const [0xFFFFE7A6, 0xFFE3A94B, 0xFF9A6230]
-      : const [0xFFC9FFF6, 0xFF4FD6D2, 0xFF217E97];
-  for (var i = 0; i < 2 + random.nextInt(3); i++) {
-    final cx = x + random.nextInt(9) - 4;
-    final cy = y + random.nextInt(7) - 3;
-    for (var dy = -2; dy <= 2; dy++) {
-      for (var dx = -2; dx <= 2; dx++) {
-        final far = dx.abs() + dy.abs();
-        if (far > 3 || image.at(cx + dx, cy + dy) == 0) continue;
-        if (!tones.contains(image.at(cx + dx, cy + dy)) || far < 3) {
-          image.put(
-            cx + dx,
-            cy + dy,
-            far == 3 || (far == 2 && dx * dy == 0)
-                ? moonIslands.soil[6]
-                : tones[dx + dy < 0 ? 0 : (dx + dy == 0 ? 1 : 2)],
-          );
+  final int width;
+  final int depth;
+  final Float32List heights;
+
+  double at(int x, int z) =>
+      heights[z.clamp(0, depth - 1) * width + x.clamp(0, width - 1)];
+
+  void _crater(double cx, double cz, double radius, double fresh) {
+    final reach = radius * 1.7;
+    final deep = radius * 0.42 * fresh;
+    final peak = radius > 18;
+    for (
+      var z = math.max(0, (cz - reach).floor());
+      z <= math.min(depth - 1, cz + reach);
+      z++
+    ) {
+      for (
+        var x = math.max(0, (cx - reach).floor());
+        x <= math.min(width - 1, cx + reach);
+        x++
+      ) {
+        final dx = x - cx;
+        final dz = z - cz;
+        // The rim is never a perfect circle.
+        final bump =
+            1 +
+            (smoothNoise(
+                      x / (radius * 0.6),
+                      z / (radius * 0.6),
+                      period: 4096,
+                      seed: cx.floor(),
+                    ) -
+                    0.5) *
+                0.22;
+        final r = math.sqrt(dx * dx + dz * dz) / radius * bump;
+        if (r >= 1.7) continue;
+        final i = z * width + x;
+        final rim = deep * 0.42;
+        if (r < 1) {
+          // A bowl with a flat floor, the big ones with a peak inside.
+          final bowl = math.min(1.0, (1 - r * r) * 1.35);
+          var h = rim - (deep + rim) * bowl;
+          if (peak && r < 0.22) h += deep * 0.5 * (1 - r / 0.22);
+          heights[i] = heights[i] * (1 - 0.6 * bowl) + h + 0.6 * bowl * 5;
+        } else {
+          final k = (1.7 - r) / 0.7;
+          heights[i] += rim * k * k * k;
         }
       }
     }
   }
 }
 
-/// The ground of the Moon cut open and seen from the side, like the hill at
-/// home: a bumpy crust of pale dust on mottled rock that sinks into the
-/// dark, with cobbles, ore, and hollows where crystals and mushrooms glow.
-/// Column x starts at row [tops][x]; what grows on it needs room above.
-/// [far] ground has no hollows and small plants, and fades into the sky.
+/// The ground of the Moon, bare and grey: dust in low sunlight from the
+/// left, craters inside craters with lit walls and black shadows, boulders,
+/// and the tracks of whoever came before. Column x starts at row [tops][x];
+/// boulders on the skyline need a little room above. [far] ground lies at a
+/// distance: smaller, dimmer and with nothing on it but craters and rocks.
 PixelImage moonGround({
   required int height,
   required List<int> tops,
@@ -172,311 +111,146 @@ PixelImage moonGround({
   final width = tops.length;
   final image = PixelImage(width, height);
   final random = math.Random(seed);
-  final soil = moonIslands.soil;
-  final dust = moonIslands.grass;
-  int topAt(int x) => tops[x.clamp(0, width - 1)];
-  double noise(num x, num y, int salt) =>
-      smoothNoise(x * 1.0, y * 1.0, period: 4096, seed: seed + salt);
+  // The ground is seen at a slant: one row down is several steps nearer.
+  final slant = far ? 3.4 : 2.5;
+  final depth = ((height + 40) * slant).ceil();
+  final relief = _Relief(width, depth, random, size: far ? 0.7 : 1);
+  final skyline = tops.reduce(math.min);
 
-  // Where the rock is cobbled, and the crust's lower edge.
-  final crust = <int>[];
-  var drip = 0;
   for (var x = 0; x < width; x++) {
-    if (random.nextDouble() < 0.4) {
-      drip = (drip + random.nextInt(3) - 1).clamp(0, 3);
-    }
-    final lobe = (noise(x / 13, 0, 1) * 5).round();
-    crust.add(
-      (far ? 4 : 6) + drip + lobe + (random.nextDouble() < 0.07 ? 2 : 0),
-    );
-  }
-  for (var x = 0; x < width; x++) {
-    for (var y = math.max(0, topAt(x)); y < height; y++) {
-      final depth = y - topAt(x);
-      final air = depth == 0 || y < topAt(x - 1) || y < topAt(x + 1);
-      int color;
-      if (depth < crust[x]) {
-        final up = crust[x] - 1 - depth;
-        final r = random.nextDouble();
-        if (air) {
-          color = r < 0.22 ? dust[4] : moonIslands.grassOutline;
-        } else if (depth == 1) {
-          color = r < 0.25 ? dust[0] : dust[1];
-        } else if (up == 0) {
-          color = r < 0.6 ? dust[5] : dust[4];
-        } else if (up == 1) {
-          color = r < 0.6 ? dust[3] : dust[4];
-        } else {
-          color = r < 0.25 ? dust[1] : (r < 0.42 ? dust[3] : dust[2]);
+    for (var y = math.max(0, tops[x]); y < height; y++) {
+      final d = y - tops[x];
+      // Rows crowd together towards the skyline.
+      final z = ((y - skyline) * slant + 60 / (1 + d * 0.16)).round();
+      final here = relief.at(x, z);
+      final slope =
+          (relief.at(x + 1, z) - relief.at(x - 1, z)) * 0.62 +
+          (relief.at(x, z + 1) - relief.at(x, z - 1)) * 0.3;
+      var tone = 3.7 - slope * 2.5;
+      // Steep walls to the left throw a shadow over the floor.
+      for (var k = 2; k < 26; k += 2) {
+        if (relief.at(x - k, z) - here > k * 0.44 + 0.7) {
+          tone = math.max(tone, 7.6);
+          break;
         }
-      } else {
-        final under = depth - crust[x];
-        var tone =
-            2.7 +
-            (noise(x / 24, y / 17, 2) - 0.5) * 2.6 +
-            (noise(x / 2.3, y / 2.3, 3) - 0.5) * 2.4;
-        if (under < 3) tone += 1.6 - under * 0.4;
-        // The weave of the rock.
-        if ((x + y * 2) % 6 == 0) tone += 0.6;
-        final speck = random.nextDouble();
-        if (speck < 0.03) tone -= 1.6;
-        if (speck > 0.975) tone += 1.6;
-        // Cobbles in patches.
-        if (noise(x / 30, y / 16, 5) > 0.62 && under > 5) {
-          final row = y ~/ 6;
-          final cx =
-              (x + (row.isOdd ? 4 : 0) + (hash01(row, seed) * 3).floor());
-          final i = cx % 9;
-          final j = y % 6;
-          final corner = (i == 0 || i == 8) && (j <= 1 || j == 5);
-          if (j == 0 || i == 0 || corner) {
-            tone = 5.6;
-          } else {
-            tone =
-                1.4 +
-                hash01(cx ~/ 9, row, seed) * 1.2 +
-                (j == 1 || i == 1 ? -0.8 : 0) +
-                (j == 5 || i == 8 ? 1.4 : 0);
-          }
-        }
-        color = soil[tone.round().clamp(0, soil.length - 1)];
       }
-      image.put(x, y, color);
+      // Dark and light patches of dust, and its grain.
+      tone +=
+          (smoothNoise(x / 34, z / 60, period: 4096, seed: seed + 9) - 0.5) *
+          1.7;
+      final grain = hash01(x, y, seed);
+      if (grain < 0.05) tone += 1.1;
+      if (grain > 0.96) tone -= 1.1;
+      tone = math.max(tone, 0.6);
+      // Light catches the skyline.
+      if (d == 0) tone = math.min(tone, 0.6);
+      if (d == 1) tone -= 0.8;
+      // Nearer ground falls into shade towards the bottom of the screen.
+      tone += math.max(0, d - (far ? 26 : 70)) / (far ? 26 : 34);
+      tone += (bayer(x, y) - 0.5) * 0.8;
+      image.put(x, y, moonDust[tone.round().clamp(0, moonDust.length - 1)]);
     }
   }
-  // Ore.
-  for (var i = 0; i < width ~/ (far ? 40 : 18); i++) {
-    final x = 5 + random.nextInt(width - 10);
-    paintOre(image, x, topAt(x) + 18 + random.nextInt(far ? 24 : 60), random);
-  }
-  // Down there it is dark.
-  final lit = far ? 26 : 62;
-  for (var x = 0; x < width; x++) {
-    for (var y = math.max(0, topAt(x) + lit ~/ 2); y < height; y++) {
-      final k =
-          (y - topAt(x) - lit ~/ 2 + (noise(x / 20, 0, 7) - 0.5) * 18) / lit;
-      if (k <= 0) continue;
-      final step = ((k + (bayer(x, y) - 0.5) * 0.16) * 7).floor() / 7;
-      tintPixel(image, x, y, 0xFF05060C, step);
-    }
+
+  // Boulders, on the skyline and down the slope.
+  for (var i = 0; i < width ~/ (far ? 20 : 10); i++) {
+    final x = 3 + random.nextInt(math.max(1, width - 6));
+    final down = random.nextInt(3) == 0 ? 0 : random.nextInt(far ? 24 : 90);
+    final y = tops[x] + down;
+    final wide = far
+        ? 2 + random.nextInt(3)
+        : 3 +
+              (random.nextDouble() * random.nextDouble() * (6 + down * 0.12))
+                  .round();
+    paintBoulder(image, x, y, wide, seed: seed + i);
   }
   if (!far) {
-    _hollow(image, tops, (width * 0.24).round(), 47, 38, 15, seed + 11);
-    _hollow(image, tops, (width * 0.76).round(), 43, 31, 13, seed + 12);
+    _bootprints(image, tops, width);
+    _wheelTracks(image, tops, width);
   }
-  _plants(image, tops, random, far: far);
   if (far) {
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
-        tintPixel(image, x, y, 0xFF15173A, 0.42);
+        _tint(image, x, y, 0xFF10101E, 0.38);
       }
     }
   }
   return image;
 }
 
-/// A cave [down] pixels under the surface: a dark back wall, dust on its
-/// floor, vines from its roof, and crystals and mushrooms that light it.
-void _hollow(
-  PixelImage image,
-  List<int> tops,
-  int cx,
-  int down,
-  int rx,
-  int ry,
-  int seed,
-) {
-  final random = math.Random(seed);
-  final soil = moonIslands.soil;
-  final dust = moonIslands.grass;
-  final cy = tops[cx] + down;
-  final roof = <int, int>{};
-  final floor = <int, int>{};
-  for (var dx = -rx; dx <= rx; dx++) {
-    final x = cx + dx;
-    final u = dx / rx;
-    final k = math.sqrt(1 - u * u);
-    final bump = smoothNoise(x / 5, 1, period: 999, seed: seed);
-    final up = (ry * k * (0.7 + bump * 0.5)).round();
-    final low =
-        (ry * math.pow(k, 0.5) * 0.75 +
-                smoothNoise(x / 9, 5, period: 999, seed: seed) * 3)
-            .round();
-    if (up + low < 4) continue;
-    roof[x] = cy - up;
-    floor[x] = cy + low;
+/// Lays [color] over what is there, [alpha] strong; the air stays clear.
+void _tint(PixelImage image, int x, int y, int color, double alpha) {
+  final under = image.at(x, y);
+  if (under == 0) return;
+  int mix(int shift) {
+    final a = under >> shift & 255;
+    final b = color >> shift & 255;
+    return (a + (b - a) * alpha).round() << shift;
   }
-  bool open(int x, int y) =>
-      roof.containsKey(x) && y >= roof[x]! && y < floor[x]!;
-  // Its light on the rock around.
-  for (var y = cy - ry * 2 - 8; y < cy + ry * 2 + 10; y++) {
-    for (var x = cx - rx - 16; x < cx + rx + 16; x++) {
-      final dx = (x - cx) / (rx + 14);
-      final dy = (y - cy) / (ry + 14);
-      final d = math.sqrt(dx * dx + dy * dy) + (bayer(x, y) - 0.5) * 0.12;
-      if (d < 1) tintPixel(image, x, y, 0xFF2E7F9A, (1 - d) * 0.45);
-    }
-  }
-  for (final x in roof.keys) {
-    for (var y = roof[x]!; y < floor[x]!; y++) {
-      final wall = smoothNoise(x / 3, y / 3, period: 999, seed: seed + 3);
-      final low = (floor[x]! - y) / (ry * 1.6);
-      image.put(
-        x,
-        y,
-        wall > 0.68
-            ? 0xFF25304A
-            : (low < 0.45 + (bayer(x, y) - 0.5) * 0.3
-                  ? 0xFF1D3049
-                  : 0xFF171B2E),
-      );
-    }
-    // The rim: dark over the roof, dust on the floor.
-    image.put(x, roof[x]! - 1, moonIslands.soilOutline);
-    for (var k = 0; k < 4; k++) {
-      image.put(
-        x,
-        floor[x]! + k,
-        k == 0 ? moonIslands.grassOutline : dust[k == 1 ? 1 : (k == 2 ? 3 : 5)],
-      );
-    }
-    for (final side in const [-1, 1]) {
-      for (var y = roof[x]!; y < floor[x]! + 1; y++) {
-        if (!open(x + side, y) && !floor.containsKey(x + side)) {
-          image.put(x + side, y, moonIslands.soilOutline);
-          tintPixel(image, x + side * 2, y, soil[0], 0.3);
-        }
-      }
-    }
-  }
-  // Vines with glowing tips.
-  for (var i = 0; i < rx ~/ 5; i++) {
-    final x = cx - rx + 5 + random.nextInt(rx * 2 - 10);
-    if (roof[x] == null) continue;
-    paintVine(image, x, roof[x]!, 4 + random.nextInt(ry - 4), random);
-  }
-  final spots = [
-    for (var x = cx - rx + 9; x < cx + rx - 8; x += 9 + random.nextInt(7)) x,
-  ];
-  for (final (i, x) in spots.indexed) {
-    if (floor[x] == null) continue;
-    if (i.isEven) {
-      paintCrystals(image, x, floor[x]! - 1, 7 + random.nextInt(5));
-    } else {
-      final reach = 3 + random.nextInt(3);
-      paintMushroom(
-        image,
-        x,
-        floor[x]! - 1,
-        height: reach * 2 + 2,
-        reach: reach,
-        seed: seed + i,
-      );
-    }
-  }
+
+  image.put(x, y, 0xFF000000 | mix(16) | mix(8) | mix(0));
 }
 
-/// A thin vine hanging from ([x], [y]), alight at its end.
-void paintVine(PixelImage image, int x, int y, int length, math.Random random) {
-  var cx = x;
-  for (var k = 0; k < length; k++) {
-    if (k > 1 && random.nextDouble() < 0.2) cx += random.nextBool() ? 1 : -1;
-    final end = k >= length - 2;
-    image.put(
-      cx,
-      y + k,
-      end ? moonGlow[1] : const [0xFF2B7F8C, 0xFF1D5A70][k % 2],
-    );
-    if (!end && k % 4 == 2) image.put(cx + 1, y + k, 0xFF3FB6B4);
-  }
-  image.put(cx, y + length, moonGlow[0]);
-}
-
-/// Mushroom trees, boulders, crystals and tufts on the surface.
-void _plants(
+/// A boulder [wide] pixels across resting on row [base], lit from the left,
+/// with its long shadow on the dust to the right.
+void paintBoulder(
   PixelImage image,
-  List<int> tops,
-  math.Random random, {
-  required bool far,
+  int x,
+  int base,
+  int wide, {
+  required int seed,
 }) {
-  final width = tops.length;
-  // The trees keep clear of the flag and of where the ball starts.
-  final trees = far
-      ? [
-          (0.05, 17, 7),
-          (0.47, 15, 6),
-          (0.55, 21, 9),
-          (0.8, 18, 7),
-          (0.93, 23, 9),
-        ]
-      : [(0.035, 38, 11), (0.64, 34, 9), (0.8, 62, 15), (0.93, 46, 12)];
-  for (final (at, height, reach) in trees) {
-    final x = (width * at).round();
-    paintMushroom(image, x, tops[x] + 1, height: height, reach: reach, seed: x);
+  final high = math.max(2, (wide * 0.72).round());
+  for (var k = 0; k < wide * 1.6; k++) {
+    final thick = math.max(1, (high * 0.45 * (1 - k / (wide * 1.6))).round());
+    for (var j = 0; j < thick; j++) {
+      _tint(image, x + wide ~/ 2 + k, base + j, 0xFF14151B, 0.62);
+    }
   }
-  bool taken(int x) =>
-      trees.any((t) => (width * t.$1 - x).abs() < (far ? 5 : 8));
-  var x = 4;
-  while (x < width - 6) {
-    final base = tops[x] - 1;
-    final roll = random.nextDouble();
-    if (taken(x) || (tops[x] - tops[math.min(width - 1, x + 4)]).abs() > 2) {
-      x += 3;
-      continue;
+  for (var dy = 0; dy <= high; dy++) {
+    final v = dy / high;
+    final half =
+        wide / 2 * math.sqrt(math.max(0, 1 - math.pow(v, 2.6))) +
+        (hash01(dy, seed) - 0.5) * wide * 0.12;
+    for (var px = (x - half).round(); px <= (x + half).round(); px++) {
+      final u = (px - x) / math.max(1.0, wide / 2);
+      // Broken faces rather than a ball.
+      final face =
+          (smoothNoise(px / 2.6, dy / 2.6, period: 4096, seed: seed) - 0.5) *
+          2.6;
+      final tone = 3.6 + u * 3 - v * 2.2 + face + (bayer(px, dy) - 0.5) * 0.7;
+      image.put(px, base - dy, moonDust[tone.round().clamp(0, 9)]);
     }
-    if (roll < 0.12 && !far) {
-      paintCrystals(image, x, base + 1, 5 + random.nextInt(4));
-      x += 11;
-    } else if (roll < 0.3) {
-      final reach = far ? 2 : 2 + random.nextInt(3);
-      paintMushroom(
-        image,
-        x,
-        base + 1,
-        height: reach * 2 + 1 + random.nextInt(3),
-        reach: reach,
-        seed: x,
-      );
-      x += reach * 2 + 3;
-    } else if (roll < 0.42) {
-      paintBoulder(image, x, base, far ? 4 : 6 + random.nextInt(5));
-      x += 14;
-    } else if (roll < 0.75) {
-      // A tuft of glowing threads.
-      for (var i = 0; i < (far ? 1 : 3); i++) {
-        final tall = 2 + random.nextInt(far ? 2 : 5);
-        for (var k = 0; k < tall; k++) {
-          image.under(
-            x + i * 2,
-            tops[math.min(width - 1, x + i * 2)] - 1 - k,
-            k == tall - 1 ? moonGlow[1] : 0xFF2B7F8C,
-          );
-        }
-      }
-      x += 8;
-    }
-    x += 3 + random.nextInt(far ? 12 : 9);
   }
 }
 
-/// A rounded boulder [wide] pixels across on row [base].
-void paintBoulder(PixelImage image, int x, int base, int wide) {
-  final high = math.max(2, (wide * 0.62).round());
-  final rock = moonIslands.rock;
-  for (var dy = 0; dy <= high; dy++) {
-    final half =
-        wide / 2 * math.sqrt(math.max(0, 1 - math.pow(dy / (high + 0.5), 2)));
-    final from = (x - half).round();
-    final to = (x + half).round();
-    for (var px = from; px <= to; px++) {
-      final u = (px - x) / wide - dy / high * 0.5;
-      image.put(
-        px,
-        base - dy,
-        px == from || px == to || dy == high
-            ? moonIslands.rockOutline
-            : rock[(1.5 + u * 3.2).round().clamp(0, 3)],
-      );
+/// Bootprints, left and right, wandering down from the flag.
+void _bootprints(PixelImage image, List<int> tops, int width) {
+  for (var i = 0; i < 17; i++) {
+    final x = (width * (0.2 + i * 0.021)).round();
+    final row = 9 + (i * 1.7 + math.sin(i * 0.8) * 2).round();
+    if (x >= width - 4) return;
+    final y = tops[x] + row + (i.isEven ? 0 : 3);
+    for (var k = 0; k < 4; k++) {
+      _tint(image, x + k, y, 0xFF17181E, k == 2 ? 0.35 : 0.62);
+      _tint(image, x + k, y + 1, 0xFFFFFFFF, 0.3);
+    }
+  }
+}
+
+/// Two ribbed wheel tracks that cross the ground and leave the picture.
+void _wheelTracks(PixelImage image, List<int> tops, int width) {
+  for (var x = (width * 0.42).round(); x < width; x++) {
+    final t = (x - width * 0.42) / (width * 0.58);
+    for (final gap in const [0, 1]) {
+      final y =
+          tops[x] +
+          (58 - 26 * t + math.sin(t * 5) * 4 + gap * (13 - 5 * t)).round();
+      for (var k = 0; k < 3; k++) {
+        final rib = (x + k) % 3 == 0;
+        _tint(image, x, y + k, 0xFF17181E, rib ? 0.55 : 0.28);
+      }
+      _tint(image, x, y + 3, 0xFFFFFFFF, 0.2);
     }
   }
 }
