@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'moon_ground.dart' show moonDust;
 import 'moon_objects.dart';
 import 'pixel_image.dart';
 
@@ -102,18 +101,6 @@ const iceIslands = IslandPalette(
   flowers: [(0xFF8FF0FF, 0xFFFFFFFF), (0xFFB8C8FF, 0xFFFFFFFF)],
 );
 
-/// Bare grey: only the cracks of what floats over the Moon use it.
-const moonIslands = IslandPalette(
-  grassOutline: 0xFF1D1E25,
-  grass: moonDust,
-  soil: moonDust,
-  soilOutline: 0xFF14151B,
-  rock: [0xFFC0BFBD, 0xFF8B8B8E, 0xFF595A60, 0xFF2F3037],
-  rockOutline: 0xFF14151B,
-  root: [0xFFA5A5A5, 0xFF717276, 0xFF43444B],
-  flowers: [],
-);
-
 /// Cooled lava over dark basalt lit orange from below, with glowing seams
 /// and lava dripping off the underside.
 const fireIslands = IslandPalette(
@@ -151,12 +138,16 @@ class IslandPixels {
     this.image, {
     required this.originX,
     required this.surfaceY,
+    this.scale = 1,
     List<int>? solidTop,
     List<int>? solidBottom,
-  }) : solidTop = solidTop ?? List.filled(image.width, -1),
-       solidBottom = solidBottom ?? List.filled(image.width, -1);
+  }) : solidTop = solidTop ?? List.filled(image.width ~/ scale, -1),
+       solidBottom = solidBottom ?? List.filled(image.width ~/ scale, -1);
 
   final PixelImage image;
+
+  /// Pixels of [image] to an art pixel. All else here is in art pixels.
+  final int scale;
 
   /// The solid rock of each column of [image], in rows below [surfaceY]:
   /// from [solidTop] down to [solidBottom], both included; -1 where the
@@ -187,28 +178,88 @@ IslandPixels generateIsland({
   final key = (seed, width, style, cracked);
   final cached = _islandCache.remove(key);
   if (cached != null) return _islandCache[key] = cached;
-  final island = _IslandBuilder(
-    math.Random(seed),
-    math.max(16, width),
-    islandPalette(style),
-    style,
-    cracked: cracked,
-    crackSeed: seed * 31 + 7,
-    object: moonObjectOf(seed),
-  ).build();
+  final island = style == IslandStyle.moon
+      ? _moonIsland(seed, math.max(16, width), cracked: cracked)
+      : _IslandBuilder(
+          math.Random(seed),
+          math.max(16, width),
+          islandPalette(style),
+          style,
+          cracked: cracked,
+          crackSeed: seed * 31 + 7,
+        ).build();
   _islandCache[key] = island;
   if (_islandCache.length > 96) _islandCache.remove(_islandCache.keys.first);
   return island;
+}
+
+/// An object over the Moon as an island: its solid pixels gathered into art
+/// pixels for the ball, and cracks through it when it is about to break.
+IslandPixels _moonIsland(int seed, int width, {required bool cracked}) {
+  const scale = moonObjectScale;
+  const side = 5;
+  const above = 15;
+  final art = paintMoonObject(
+    moonObjectOf(seed),
+    width: width,
+    seed: seed,
+    side: side,
+    above: above,
+  );
+  final columns = art.image.width ~/ scale;
+  final top = List.filled(columns, -1);
+  final bottom = List.filled(columns, -1);
+  for (var y = art.top; y < art.image.height; y++) {
+    for (var x = 0; x < columns * scale; x++) {
+      if (!art.isSolid(x, y)) continue;
+      final row = (y - art.top) ~/ scale;
+      if (top[x ~/ scale] < 0) top[x ~/ scale] = row;
+      bottom[x ~/ scale] = row;
+    }
+  }
+  if (cracked) _crackObject(art, width * scale, math.Random(seed * 31 + 7));
+  return IslandPixels(
+    art.image,
+    scale: scale,
+    originX: side + width ~/ 2,
+    surfaceY: above,
+    solidTop: top,
+    solidBottom: bottom,
+  );
+}
+
+/// Zigzag cracks from the top down, dark with a lit lip.
+void _crackObject(MoonObjectArt art, int width, math.Random random) {
+  for (var i = 0; i < 3; i++) {
+    var x = art.left + ((i + 0.5) / 3 * width).round() + random.nextInt(9) - 4;
+    final drift = random.nextBool() ? 1 : -1;
+    for (var y = art.top; art.isSolid(x, y); y++) {
+      for (var k = 0; k < 2; k++) {
+        if (art.isSolid(x + k, y)) art.image.put(x + k, y, 0xFF08080C);
+      }
+      if (art.isSolid(x + 2, y)) art.image.put(x + 2, y, 0xFFF1F3F6);
+      if (y % 11 == 0) {
+        final way = random.nextBool() ? 1 : -1;
+        for (var b = 1; b < 4 + random.nextInt(6); b++) {
+          if (!art.isSolid(x + way * b, y + b ~/ 2)) break;
+          art.image.put(x + way * b, y + b ~/ 2, 0xFF08080C);
+        }
+      }
+      if (random.nextDouble() < 0.6) {
+        x += random.nextDouble() < 0.68 ? drift : -drift;
+      }
+    }
+  }
 }
 
 /// The last islands generated: the game and its collisions ask for the same
 /// few islands over and over.
 final _islandCache = <(int, int, IslandStyle, bool), IslandPixels>{};
 
+/// The Moon has none: what floats there is no island.
 IslandPalette islandPalette(IslandStyle style) => switch (style) {
-  IslandStyle.pixelLands => pixelLandsIslands,
+  IslandStyle.pixelLands || IslandStyle.moon => pixelLandsIslands,
   IslandStyle.ice => iceIslands,
-  IslandStyle.moon => moonIslands,
   IslandStyle.fire => fireIslands,
 };
 
@@ -220,14 +271,10 @@ class _IslandBuilder {
     this.style, {
     this.cracked = false,
     this.crackSeed = 0,
-    this.object = MoonObject.lander,
   });
 
   final bool cracked;
   final int crackSeed;
-
-  /// What it is over the Moon.
-  final MoonObject object;
   final math.Random random;
   final int w;
   final IslandPalette p;
@@ -260,7 +307,7 @@ class _IslandBuilder {
   int get y0 => _top;
 
   IslandPixels build() {
-    style == IslandStyle.moon ? _moonObject() : _shape();
+    _shape();
     final solidTop = List.filled(image.width, -1);
     final solidBottom = List.filled(image.width, -1);
     for (var x = 0; x < image.width; x++) {
@@ -288,7 +335,7 @@ class _IslandBuilder {
         if (random.nextDouble() < 0.3) _rock();
         _snowTop();
       case IslandStyle.moon:
-        break; // Drawn by [_shape].
+        throw StateError('Objects paint themselves.');
       case IslandStyle.fire:
         _paintSoil();
         _lavaVeins();
@@ -361,19 +408,6 @@ class _IslandBuilder {
   }
 
   int _range(int min, int max) => min + random.nextInt(max - min + 1);
-
-  /// Over the Moon float things, not islands; they shape and paint
-  /// themselves.
-  void _moonObject() => paintMoonObject(
-    object,
-    w: w,
-    random: random,
-    put: (x, y, color, {required solid}) {
-      if (!image.contains(x0 + x, y0 + y)) return;
-      image.put(x0 + x, y0 + y, color);
-      if (solid) kind[(y0 + y) * image.width + x0 + x] = 2;
-    },
-  );
 
   // ── silhouette ──────────────────────────────────────────────────────────
 

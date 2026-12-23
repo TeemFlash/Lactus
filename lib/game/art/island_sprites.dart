@@ -5,11 +5,19 @@ import 'island_pixels.dart';
 /// A generated island turned into a GPU image, plus where its walkable top
 /// and centre sit inside the image.
 class IslandSprite {
-  IslandSprite(this.image, {required this.originX, required this.surfaceY});
+  IslandSprite(
+    this.image, {
+    required this.originX,
+    required this.surfaceY,
+    this.scale = 1,
+  });
 
   final Image image;
   final int originX;
   final int surfaceY;
+
+  /// Pixels of [image] to an art pixel.
+  final int scale;
 
   void dispose() => image.dispose();
 }
@@ -19,6 +27,7 @@ IslandSprite rasterizeIsland(IslandPixels island) => IslandSprite(
   rasterizePixels(island.image),
   originX: island.originX,
   surfaceY: island.surfaceY,
+  scale: island.scale,
 );
 
 /// Turns [pixels] into a GPU image of the same size, one rectangle for each

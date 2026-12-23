@@ -18,6 +18,7 @@ class SkyFrame {
     required this.pixel,
     required this.climb,
     required this.time,
+    this.since = 0,
     this.eruption,
   });
 
@@ -34,6 +35,9 @@ class SkyFrame {
 
   /// Seconds of play, for the animation; it stops while the game is paused.
   final double time;
+
+  /// Seconds of play since the ball came to this world.
+  final double since;
 
   int get width => (size.width / pixel).ceil();
   int get height => (size.height / pixel).ceil();
@@ -87,15 +91,23 @@ abstract class WorldSky {
   }
 
   /// Draws [image] with its top left corner on art pixel ([x], [y]).
-  void blit(Canvas canvas, Image image, int x, int y, double pixel) {
+  /// An image drawn finer has [scale] pixels to an art pixel.
+  void blit(
+    Canvas canvas,
+    Image image,
+    int x,
+    int y,
+    double pixel, {
+    int scale = 1,
+  }) {
     canvas.drawImageRect(
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       Rect.fromLTWH(
         x * pixel,
         y * pixel,
-        image.width * pixel,
-        image.height * pixel,
+        image.width * pixel / scale,
+        image.height * pixel / scale,
       ),
       _image,
     );
@@ -485,17 +497,58 @@ class MoonSky extends WorldSky {
   static const otherCell = 70;
   static const impactWidth = 200;
   static const impactHeight = 160;
-  static const impactColumns = 6;
-  static const impactFrames = 24;
+  static const impactColumns = 8;
 
-  /// The middle of the other Earth, from the middle of ours.
+  /// Frames of the crash, played once, and of the slow loop after it.
+  static const crashFrames = 20;
+  static const restFrames = 24;
+
+  /// Pieces of both Earths: a kind to a row, a step of its turning to a
+  /// column.
+  Image? shards;
+  static const shardCell = 24;
+  static const shardKinds = 14;
+  static const shardTurns = 16;
+
+  /// Seconds the other Earth takes to drift in from out of sight, to sink
+  /// into ours, and for one loop of what is left.
+  static const approachTime = 26.0;
+  static const crashTime = 2.6;
+  static const restLoop = 6.0;
+
+  /// The middle of the other Earth at rest, from the middle of ours.
   static const otherAt = (-61, -23);
 
   /// The middle of our Earth in a frame of the impact.
   static const _impactAt = (142, 88);
 
-  /// One loop of the impact.
-  static const impactLoop = 3.6;
+  static final double _restApart = math.sqrt(
+    otherAt.$1 * otherAt.$1 + otherAt.$2 * otherAt.$2,
+  );
+  static const _touchApart = (84 + 66) / 2;
+
+  /// Whether the two have met, [since] the ball came to the Moon.
+  static bool collided(double since) => since >= approachTime;
+
+  /// How far apart their middles are: an unhurried drift, a little slower
+  /// towards the end, and then as deep as the frames of the crash show it.
+  static double apart(double since) {
+    if (!collided(since)) {
+      final left = 1 - math.max(0, since) / approachTime;
+      return _touchApart + 190 * math.pow(left, 1.15);
+    }
+    final grown = (impactFrame(since) + 1) / crashFrames;
+    final k = 1 - math.min(1, grown);
+    return _touchApart + (_restApart - _touchApart) * (1 - k * k);
+  }
+
+  /// The frame of the impact, once they have [collided].
+  static int impactFrame(double since) {
+    final t = since - approachTime;
+    if (t < crashTime) return (t / crashTime * crashFrames).floor();
+    return crashFrames +
+        ((t - crashTime) / restLoop * restFrames).floor() % restFrames;
+  }
 
   static const earthCell = 88;
   static const earthColumns = 12;
@@ -526,12 +579,13 @@ class MoonSky extends WorldSky {
   var _flagX = 0;
   var _flagGround = 0;
 
-  /// The Earth frame shown at [time].
+  /// The Earth frame shown at [time]; both stop turning when they collide.
   static int earthFrame(double time) =>
-      (time / earthTurn * earthFrames).floor() % earthFrames;
+      (math.min(time, approachTime) / earthTurn * earthFrames).floor() %
+      earthFrames;
 
   /// Height of the pole on a screen [height] art pixels tall.
-  static int _poleOn(int height) => math.max(26, (height * 0.07).round());
+  static int _poleOn(int height) => math.max(40, (height * 0.085).round());
 
   /// Plants the flag for a screen of [width] by [height] art pixels where
   /// none of [rocks], in art pixels too, hides it; without any, or when they
@@ -558,7 +612,8 @@ class MoonSky extends WorldSky {
   (int, int) flagSpot(double climb) =>
       (_flagX, _flagTop(_height - _surfaceHeight + (climb * 0.12).floor()));
 
-  int _flagTop(int surfaceTop) => surfaceTop + _flagGround - _flag.height + 1;
+  int _flagTop(int surfaceTop) =>
+      surfaceTop + _flagGround - _flag.height ~/ kazakhFlagScale + 1;
 
   /// Digs the flag in at column [x].
   void _plant(int x) {
@@ -570,7 +625,7 @@ class MoonSky extends WorldSky {
   int get _castawayX => _flagX < _width ~/ 2 ? _width - castawayWidth - 8 : 8;
 
   /// The frame of the waving castaway at [time].
-  static int castawayFrame(double time) => (time * 5).floor() % castawayFrames;
+  static int castawayFrame(double time) => (time * 6).floor() % castawayFrames;
 
   @override
   void build(int width, int height) {
@@ -601,7 +656,7 @@ class MoonSky extends WorldSky {
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
     if (y < frame.height) {
       if (_flagX >= 0) {
-        blit(canvas, _flag, _flagX, _flagTop(y), pixel);
+        blit(canvas, _flag, _flagX, _flagTop(y), pixel, scale: kazakhFlagScale);
         // The castaway is in sight wherever the flag is.
         final x = _castawayX;
         blit(
@@ -610,6 +665,7 @@ class MoonSky extends WorldSky {
           x,
           y + _skyline[x + castawayWidth ~/ 2] + 4 - castawayHeight,
           pixel,
+          scale: castawayScale,
         );
       }
       blit(canvas, _surface, 0, y, pixel);
@@ -631,12 +687,18 @@ class MoonSky extends WorldSky {
   void _earth(Canvas canvas, SkyFrame frame) {
     final image = earth;
     if (image == null) return;
-    final index = earthFrame(frame.time);
+    final since = frame.since;
+    final index = earthFrame(since);
     final map = StarMap(frame.width, frame.height);
-    // The ground trembles under both of them.
-    final shake = hash01((frame.time * 9).floor(), 5) < 0.18 ? 1 : 0;
+    final met = collided(since);
+    // Both shudder while one sinks into the other.
+    final crash = met && since < approachTime + crashTime;
+    final shake = crash && hash01((since * 14).floor(), 5) < 0.4 ? 1 : 0;
     final x = map.earthX;
     final y = map.earthY + shake;
+    final far = apart(since) / _restApart;
+    final otherX = x + (otherAt.$1 * far).round();
+    final otherY = y + (otherAt.$2 * far).round();
     void cell(
       Image sheet,
       int frameIndex,
@@ -670,10 +732,7 @@ class MoonSky extends WorldSky {
         earthColumns,
         otherCell,
         otherCell,
-        Offset(
-          x + otherAt.$1 - otherCell / 2,
-          map.earthY + otherAt.$2 - otherCell / 2,
-        ),
+        Offset(otherX - otherCell / 2, otherY - otherCell / 2),
       );
     }
     cell(
@@ -684,17 +743,92 @@ class MoonSky extends WorldSky {
       earthCell,
       Offset(x - earthCell / 2, y - earthCell / 2),
     );
+    if (!met) return;
     if (impact case final blaze?) {
       cell(
         blaze,
-        (frame.time / impactLoop * impactFrames).floor() % impactFrames,
+        impactFrame(since),
         impactColumns,
         impactWidth,
         impactHeight,
         Offset(x - _impactAt.$1 * 1.0, y - _impactAt.$2 * 1.0),
       );
     }
+    _shards(canvas, frame, x, y, since - approachTime);
   }
+
+  /// Pieces break off along the seam, slow down as they spread and then
+  /// hang about for good, turning and drifting a little, [age] seconds
+  /// after the two met.
+  void _shards(Canvas canvas, SkyFrame frame, int x, int y, double age) {
+    final image = shards;
+    if (image == null) return;
+    // The seam: its middle, and the way along it.
+    final seamX = x + otherAt.$1 * 0.58;
+    final seamY = y + otherAt.$2 * 0.58;
+    final ux = -otherAt.$2 / _restApart;
+    final uy = otherAt.$1 / _restApart;
+    for (var i = 0; i < shardCount; i++) {
+      final t = age - 0.25 - hash01(i, 71) * 1.6;
+      if (t < 0) continue;
+      final side = i.isEven ? 1 : -1;
+      final spread = 1 - math.exp(-t / (5 + hash01(i, 72) * 6));
+      final out = 22 + (14 + hash01(i, 73) * 66) * spread;
+      final lean = (hash01(i, 74) - 0.5) * 92 * spread;
+      final sway = 2 * math.pi * (age / (11 + hash01(i, 75) * 9));
+      final px =
+          seamX + ux * out * side + uy * lean + math.cos(sway + i) * 3 * spread;
+      final py =
+          seamY +
+          uy * out * side -
+          ux * lean +
+          math.sin(sway * 0.8 + i * 2) * 4 * spread;
+      if (i >= shardKinds) {
+        // Crumbs.
+        final tone = hash01(i, 76);
+        block(
+          canvas,
+          px.round(),
+          py.round(),
+          i % 5 == 0 ? 2 : 1,
+          i % 5 == 0 ? 2 : 1,
+          Color(
+            tone < 0.35
+                ? 0xFF9A7C6C
+                : tone < 0.6
+                ? 0xFF5C8EC8
+                : tone < 0.8
+                ? 0xFF8A5CB4
+                : 0xFFE07A34,
+          ),
+          0.9,
+          frame.pixel,
+        );
+        continue;
+      }
+      final turn = age / (14 + hash01(i, 77) * 16) * (i % 3 == 0 ? -1 : 1);
+      final step = ((turn + hash01(i, 78)) * shardTurns).floor() % shardTurns;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(
+          step * shardCell * 1.0,
+          i * shardCell * 1.0,
+          shardCell * 1.0,
+          shardCell * 1.0,
+        ),
+        Rect.fromLTWH(
+          (px - shardCell / 2).round() * frame.pixel,
+          (py - shardCell / 2).round() * frame.pixel,
+          shardCell * frame.pixel,
+          shardCell * frame.pixel,
+        ),
+        _image,
+      );
+    }
+  }
+
+  /// Pieces in all, crumbs included.
+  static const shardCount = 60;
 }
 
 /// The Ember Lands: a sky of smoke glowing red over a great volcano whose

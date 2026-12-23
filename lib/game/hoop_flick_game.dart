@@ -55,6 +55,7 @@ class HoopFlickGame extends FlameGame {
     _portalSeen.clear();
     _followWorld();
     _arrivalCamera = core.cameraBottom;
+    _arrivalTime = core.simulationTime;
     _plantFlag();
     _ballRotation = 0;
     activePointer = null;
@@ -104,6 +105,7 @@ class HoopFlickGame extends FlameGame {
   /// arrived there: far layers sink away from that height.
   WorldId _shownWorld = WorldId.home;
   double _arrivalCamera = 0;
+  double _arrivalTime = 0;
   final _islandSprites = <String, IslandSprite>{};
 
   /// Where each island's grass line was drawn this frame, in screen pixels.
@@ -140,6 +142,8 @@ class HoopFlickGame extends FlameGame {
           .then((image) => _moonSky.otherEarth = image),
       _load('assets/images/impact.png')
           .then((image) => _moonSky.impact = image),
+      _load('assets/images/shards.png')
+          .then((image) => _moonSky.shards = image),
       StadiumPicture.load(_load).then((picture) => _stadium = picture),
     ]);
   }
@@ -274,6 +278,7 @@ class HoopFlickGame extends FlameGame {
     _shownWorld = core.world;
     core.resize(worldHeight);
     _arrivalCamera = core.cameraBottom;
+    _arrivalTime = core.simulationTime;
     _plantFlag();
   }
 
@@ -324,7 +329,8 @@ class HoopFlickGame extends FlameGame {
       from: 3,
       to: (4.6 * ppu).round() - kazakhFlagWidth,
       near: (1.6 * ppu).round(),
-      topAt: (x) => (down(_hillAt(x)) - _hillFlag!.height + 3).round(),
+      topAt: (x) =>
+          (down(_hillAt(x)) - _hillFlag!.height ~/ kazakhFlagScale + 3).round(),
       rocks: rocks,
     );
   }
@@ -336,7 +342,9 @@ class HoopFlickGame extends FlameGame {
     final (x, top) = switch (_hillFlagX) {
       final x? => (
         x,
-        (_screenY(_hillAt(x)) / pixel).round() - _hillFlag!.height + 3,
+        (_screenY(_hillAt(x)) / pixel).round() -
+            _hillFlag!.height ~/ kazakhFlagScale +
+            3,
       ),
       null => _moonSky.flagSpot(
         ((core.cameraBottom - _arrivalCamera) * GameConfig.islandPixelsPerUnit),
@@ -439,6 +447,8 @@ class HoopFlickGame extends FlameGame {
     _moonSky.otherEarth = null;
     _moonSky.impact?.dispose();
     _moonSky.impact = null;
+    _moonSky.shards?.dispose();
+    _moonSky.shards = null;
     for (final image in _castaway) {
       image.dispose();
     }
@@ -565,6 +575,7 @@ class HoopFlickGame extends FlameGame {
               math.max(0.0, core.cameraBottom - _arrivalCamera) *
               GameConfig.islandPixelsPerUnit,
           time: core.simulationTime,
+          since: core.simulationTime - _arrivalTime,
           eruption: core.eruption,
         ),
       );
@@ -599,9 +610,9 @@ class HoopFlickGame extends FlameGame {
         Rect.fromLTWH(0, 0, flag.width.toDouble(), flag.height.toDouble()),
         Rect.fromLTWH(
           x * pixel,
-          (ground - flag.height + 3) * pixel,
-          flag.width * pixel,
-          flag.height * pixel,
+          (ground - flag.height ~/ kazakhFlagScale + 3) * pixel,
+          flag.width * pixel / kazakhFlagScale,
+          flag.height * pixel / kazakhFlagScale,
         ),
         _pixelArt,
       );
@@ -660,7 +671,12 @@ class HoopFlickGame extends FlameGame {
     final ground = (_screenY(_hillAt(x + castawayWidth ~/ 2)) / pixel).round();
     canvas.drawImageRect(
       _castaway[MoonSky.castawayFrame(core.simulationTime)],
-      Rect.fromLTWH(0, 0, castawayWidth * 1.0, castawayHeight * 1.0),
+      Rect.fromLTWH(
+        0,
+        0,
+        castawayWidth * castawayScale * 1.0,
+        castawayHeight * castawayScale * 1.0,
+      ),
       Rect.fromLTWH(
         x * pixel,
         (ground - castawayHeight + 3) * pixel,
@@ -731,8 +747,8 @@ class HoopFlickGame extends FlameGame {
       final rect = Rect.fromLTWH(
         left,
         top,
-        image.width * pixel,
-        image.height * pixel,
+        image.width * pixel / sprite.scale,
+        image.height * pixel / sprite.scale,
       );
       if (rect.bottom < 0 || rect.top > size.y) continue;
       canvas.drawImageRect(
@@ -764,7 +780,8 @@ class HoopFlickGame extends FlameGame {
         size.y -
         (island.top - core.cameraBottom) * _unit -
         sprite.surfaceY * pixel;
-    const block = 3;
+    final block = 3 * sprite.scale;
+    final fine = pixel / sprite.scale;
     final paint = Paint()
       ..filterQuality = FilterQuality.none
       ..color = Color.fromRGBO(0, 0, 0, fade);
@@ -782,10 +799,10 @@ class HoopFlickGame extends FlameGame {
           image,
           Rect.fromLTWH(bx * 1.0, by * 1.0, block * 1.0, block * 1.0),
           Rect.fromLTWH(
-            (left + bx * pixel + dx * _unit).roundToDouble(),
-            (top + by * pixel - dy * _unit).roundToDouble(),
-            block * pixel,
-            block * pixel,
+            (left + bx * fine + dx * _unit).roundToDouble(),
+            (top + by * fine - dy * _unit).roundToDouble(),
+            block * fine,
+            block * fine,
           ),
           paint,
         );

@@ -3,7 +3,8 @@
 
 Writes assets/images/earth.png, our own; assets/images/other_earth.png, one
 from another reality, mirrored, with violet seas under rust-red land, turning
-the other way; and assets/images/impact.png, what happens where they meet.
+the other way; assets/images/impact.png, what happens where they meet; and
+assets/images/shards.png, the pieces that break off and float around.
 
 Each Earth is FRAMES cells of CELL x CELL in COLUMNS
 columns, one full turn of the planet. Oceans, land coloured by climate,
@@ -100,11 +101,16 @@ NIGHT_LAND = (14, 18, 30)
 # The impact, in the space round our Earth's middle.
 IMPACT = 'assets/images/impact.png'
 IMPACT_W, IMPACT_H = 200, 160
-IMPACT_FRAMES, IMPACT_COLUMNS = 24, 6
+# First the crash, played once while the other Earth sinks in; then what is
+# left of it, a slow loop.
+CRASH_FRAMES, REST_FRAMES, IMPACT_COLUMNS = 20, 24, 8
 # The middle of our Earth in an impact cell, and where the other one is
 # from there.
 IMPACT_AT = (142, 88)
 OTHER_AT = (-61, -23)
+
+SHARDS = 'assets/images/shards.png'
+SHARD_CELL, SHARD_KINDS, SHARD_TURNS = 24, 14, 16
 HEAT = [(96, 18, 20), (176, 40, 20), (238, 96, 24), (255, 176, 56),
         (255, 236, 150), (255, 255, 240)]
 
@@ -269,129 +275,201 @@ def draw_planet(planet: Planet) -> None:
 
 
 def draw_impact() -> None:
-    """Where the two meet: a molten seam, cracks across both of them, a ring
-    of dust thrown out sideways and pieces of crust flying off."""
+    """Where the two meet. The crash: a flash, a molten seam that grows as
+    the other Earth sinks in, cracks that run over both and a ring of light.
+    Then the rest: the seam smoulders between broken plates."""
     ex, ey = IMPACT_AT
-    ox, oy = ex + OTHER_AT[0], ey + OTHER_AT[1]
     r1, r2 = EARTH.diameter / 2, OTHER.diameter / 2
-    gap = math.hypot(*OTHER_AT)
-    ux, uy = (ox - ex) / gap, (oy - ey) / gap
-    # The seam crosses the line between the middles here.
-    along = (gap * gap + r1 * r1 - r2 * r2) / (2 * gap)
-    cx, cy = ex + ux * along, ey + uy * along
-    half = math.sqrt(max(1.0, r1 * r1 - along * along))
+    last = math.hypot(*OTHER_AT)
+    ux, uy = OTHER_AT[0] / last, OTHER_AT[1] / last
     ys, xs = np.mgrid[0:IMPACT_H, 0:IMPACT_W].astype(np.float64)
     dither = BAYER[ys.astype(int) % 4, xs.astype(int) % 4]
-    a = (xs - cx) * ux + (ys - cy) * uy
-    b = -(xs - cx) * uy + (ys - cy) * ux
-    on_earth = np.hypot(xs + 0.5 - ex, ys + 0.5 - ey) <= r1
-    on_other = np.hypot(xs + 0.5 - ox, ys + 0.5 - oy) <= r2
-    planets = on_earth | on_other
     heat = np.array(HEAT)
     rng = np.random.default_rng(11)
+    along_last = (last * last + r1 * r1 - r2 * r2) / (2 * last)
+    half_last = math.sqrt(r1 * r1 - along_last * along_last)
+    mx, my = ex + ux * along_last, ey + uy * along_last
 
     # Cracks run from the seam over the ground, forking as they go.
     cracks: list[tuple[int, int, float, float]] = []
 
     def crack(x: float, y: float, angle: float, length: int, start: float) -> None:
         for step in range(length):
-            angle += rng.normal(0, 0.28)
+            angle += rng.normal(0, 0.24)
             x += math.cos(angle)
             y += math.sin(angle)
-            cracks.append((round(x), round(y), start + step / 34, rng.random()))
-            if step > 4 and length > 9 and rng.random() < 0.09:
+            cracks.append((round(x), round(y), start + step / 44, rng.random()))
+            if step > 4 and length > 9 and rng.random() < 0.06:
                 crack(x, y, angle + rng.choice([-0.8, 0.8]), length // 2,
-                      start + step / 34)
+                      start + step / 44)
 
-    for side, count, reach in ((-1, 7, 30), (1, 6, 24)):
+    for side, count, reach in ((-1, 6, 38), (1, 5, 28)):
         for i in range(count):
-            at = ((i + 0.5) / count * 2 - 1) * half * 0.86
-            angle = math.atan2(uy * side, ux * side) + rng.normal(0, 0.45)
-            crack(cx - uy * at, cy + ux * at, angle,
+            at = ((i + 0.5) / count * 2 - 1) * half_last * 0.9
+            angle = math.atan2(uy * side, ux * side) + rng.normal(0, 0.5)
+            crack(mx - uy * at, my + ux * at, angle,
                   int(reach * (0.55 + rng.random() * 0.6)), 0.0)
 
-    pieces = [
-        dict(at=(rng.random() * 2 - 1) * half,
-             lean=rng.normal(0, 0.55),
-             side=rng.choice([-1, 1]),
-             reach=26 + rng.random() * 44,
-             size=int(rng.choice([1, 1, 1, 2, 2, 3])),
-             phase=rng.random(),
-             ours=rng.random() < 0.6)
-        for _ in range(110)
-    ]
-    rows = math.ceil(IMPACT_FRAMES / IMPACT_COLUMNS)
+    # Broken plates along the seam: each point belongs to the nearest seed.
+    seeds = [(mx - uy * b + ux * a, my + ux * b + uy * a)
+             for b in np.linspace(-half_last, half_last, 11)
+             for a in (-13 + rng.normal(0, 2), -6 + rng.normal(0, 1.5),
+                       6 + rng.normal(0, 1.5), 12 + rng.normal(0, 2))]
+    far = np.stack([np.hypot(xs - x, ys - y) for x, y in seeds])
+    order = np.sort(far, axis=0)
+    gaps = order[1] - order[0] < 1.15
+    plate = np.argmin(far, axis=0)
+    tilt = rng.random(len(seeds))[plate]
+
+    frames = CRASH_FRAMES + REST_FRAMES
+    rows = math.ceil(frames / IMPACT_COLUMNS)
     sheet = np.zeros((rows * IMPACT_H, IMPACT_COLUMNS * IMPACT_W, 4), dtype=np.uint8)
-    for f in range(IMPACT_FRAMES):
-        t = f / IMPACT_FRAMES
+    for f in range(frames):
+        crash = f < CRASH_FRAMES
+        grown = (f + 1) / CRASH_FRAMES if crash else 1.0
+        t = 0.0 if crash else (f - CRASH_FRAMES) / REST_FRAMES
+        ease = 1 - (1 - grown) ** 2
+        # As far apart as MoonSky puts them.
+        gap = r1 + r2 + (last - r1 - r2) * ease
+        ox, oy = ex + ux * gap, ey + uy * gap
+        along = (gap * gap + r1 * r1 - r2 * r2) / (2 * gap)
+        cx, cy = ex + ux * along, ey + uy * along
+        half = math.sqrt(max(4.0, r1 * r1 - along * along))
+        a = (xs - cx) * ux + (ys - cy) * uy
+        b = -(xs - cx) * uy + (ys - cy) * ux
+        on_earth = np.hypot(xs + 0.5 - ex, ys + 0.5 - ey) <= r1
+        on_other = np.hypot(xs + 0.5 - ox, ys + 0.5 - oy) <= r2
+        planets = on_earth | on_other
         beat = 0.5 + 0.5 * math.sin(t * math.tau)
         rgb = np.zeros((IMPACT_H, IMPACT_W, 3), dtype=np.uint8)
         alpha = np.zeros((IMPACT_H, IMPACT_W), dtype=np.uint8)
 
-        # The ring of dust, seen nearly edge on, wider than the seam.
-        for ring, (wide, thin) in enumerate(((half * 1.95, 9.0), (half * 1.5, 6.0))):
-            q = (b / wide) ** 2 + (a / thin) ** 2
-            band = (np.abs(q - 1) < 0.34 - ring * 0.04) & ~planets
-            fade = 0.62 - ring * 0.14 + 0.1 * np.sin(b * 0.7 + t * math.tau * (1 + ring))
-            show = band & (dither < fade * (1.25 - np.abs(b) / wide))
-            rgb[show] = HEAT[2 + ring]
-            alpha[show] = 200
+        # A ring of light runs out from the seam and thins away.
+        if crash:
+            for start, thick in ((0.0, 2.2), (0.22, 1.2)):
+                k = (grown - start) / 0.78
+                if not 0 < k < 1:
+                    continue
+                wide, thin = 10 + 82 * k, 4 + 21 * k
+                q = np.sqrt((b / wide) ** 2 + (a / thin) ** 2)
+                band = np.abs(q - 1) * thin < thick * (1 - k) + 0.5
+                show = band & ~planets & (dither < 1.35 * (1 - k))
+                rgb[show] = HEAT[4 if k < 0.35 else (3 if k < 0.6 else 2)]
+                alpha[show] = int(235 * (1 - k * 0.6))
 
-        # Light falls on both faces beside the seam.
-        glow = np.exp(-(np.abs(a) / 9.0)) * np.clip(1.15 - (b / (half * 1.25)) ** 2, 0, 1)
-        lit = planets & (glow * (0.9 + 0.1 * beat) > dither * 0.8 + 0.1)
-        rgb[lit] = heat[np.clip((glow[lit] * 4.2).astype(int), 0, 3)]
-        alpha[lit] = np.clip(glow[lit] * 260, 90, 235).astype(np.uint8)
+        # Scorched, broken plates beside the seam.
+        reach = 1 - (np.abs(a) / (15.0 * ease)) ** 1.5 - (b / (half * 1.12)) ** 4
+        burnt = planets & (reach + (tilt - 0.5) * 0.5 > 0.12)
+        tone = np.clip((reach * 2.2 + tilt * 1.4).astype(int), 0, 3)
+        crust = np.array([(70, 44, 44), (54, 32, 34), (40, 22, 26), (86, 34, 26)])
+        rgb[burnt] = crust[tone[burnt]]
+        alpha[burnt] = 245
+        # The upper left edge of each plate catches the light.
+        lip = burnt & np.roll(np.roll(gaps, 1, 0), 1, 1) & ~gaps
+        rgb[lip] = (128, 82, 70)
+        # Lava shows between them, brightest at the seam.
+        lava = burnt & gaps
+        depth = np.clip((1.6 + reach * 2.6 + 0.5 * np.sin(
+            t * math.tau + plate * 1.7)).astype(int), 0, 4)
+        rgb[lava] = heat[depth[lava]]
 
         for x, y, start, chance in cracks:
             if not (0 <= x < IMPACT_W and 0 <= y < IMPACT_H) or not planets[y, x]:
                 continue
-            tone = 4.4 - start * 3.4 + math.sin((t - start * 1.5 + chance * 0.1) * math.tau) * 0.8
-            rgb[y, x] = HEAT[int(np.clip(tone, 1, 4))]
-            alpha[y, x] = 255
-
-        # The seam itself, a jagged white-hot line that swells and sinks.
-        wave = (np.sin(b * 0.9 + t * math.tau) + np.sin(b * 0.37 - t * math.tau * 2)) * 0.7
-        taper = np.clip(1 - (b / (half + 3)) ** 2, 0, 1)
-        width = (3.2 + 0.8 * beat) * np.sqrt(taper) + wave * taper * 0.6
-        off = np.abs(a - np.sin(b * 0.55) * 0.9)
-        for scale, tone in ((1.7, 2), (1.25, 3), (0.8, 4), (0.42, 5)):
-            hot = (off < width * scale) & (taper > 0)
-            rgb[hot] = HEAT[tone]
-            alpha[hot] = 255
-
-        for piece in pieces:
-            life = (t + piece['phase']) % 1
-            far = piece['reach'] * (1 - (1 - life) ** 1.7)
-            # Out along the seam, past its ends, spreading sideways.
-            end = math.copysign(half * 0.75, piece['at']) * (0.7 + 0.3 * abs(piece['at']) / half)
-            out = end + math.copysign(far, piece['at'])
-            push = math.sin(piece['lean']) * far
-            x = round(cx - uy * out + ux * push)
-            y = round(cy + ux * out + uy * push)
-            size = piece['size'] if life < 0.7 else max(1, piece['size'] - 1)
-            if life > 0.9 and (f + size) % 2:
+            if start > grown * 1.25 - 0.2:
                 continue
-            cool = min(5, int(life * 6.5))
-            for j in range(size):
-                for i in range(size):
-                    if not (0 <= x + i < IMPACT_W and 0 <= y + j < IMPACT_H):
-                        continue
-                    if cool < 3:
-                        colour = HEAT[4 - cool]
-                    elif i + j == 0:
-                        colour = (120, 150, 120) if piece['ours'] else (176, 110, 104)
-                    else:
-                        colour = (58, 60, 76) if piece['ours'] else (74, 42, 66)
-                    rgb[y + j, x + i] = colour
-                    alpha[y + j, x + i] = 255
+            fresh = max(0.0, 1.3 - (grown * 1.25 - start) * 1.4) if crash else 0.0
+            value = 2.9 - start * 2.6 + fresh * 2 + math.sin(
+                (t - start + chance * 0.2) * math.tau) * 0.6
+            rgb[y, x] = HEAT[int(np.clip(value, 0, 4))]
+            alpha[y, x] = 255
+            if value > 2 and x + 1 < IMPACT_W and planets[y, x + 1] and not alpha[y, x + 1]:
+                rgb[y, x + 1] = HEAT[0]
+                alpha[y, x + 1] = 150
+
+        # The seam itself, jagged, white hot at first and slowly breathing.
+        taper = np.clip(1 - (b / (half + 2)) ** 2, 0, 1)
+        blaze = 1 + 1.5 * (1 - grown) if crash else 0.92 + 0.12 * beat
+        width = 3.0 * blaze * np.sqrt(taper) + 0.5 * np.sin(b * 0.9 + t * math.tau) * taper
+        off = np.abs(a - np.sin(b * 0.55) * 1.1 - np.sin(b * 1.7) * 0.5)
+        for scale, shade in ((1.45, 1), (1.1, 2), (0.75, 3), (0.42, 4), (0.2, 5)):
+            hot = (off < width * scale) & (taper > 0)
+            rgb[hot] = HEAT[shade]
+            alpha[hot] = 255
+        if crash and f < 7:
+            # The flash of the first touch.
+            glare = np.hypot(a, b * 0.8) / (6 + 5 * f) + dither * 0.5
+            for limit, shade in ((1.0, 3), (0.75, 4), (0.5, 5)):
+                bright = glare < limit * (1 - f / 9)
+                rgb[bright] = HEAT[shade]
+                alpha[bright] = 255
 
         y0 = (f // IMPACT_COLUMNS) * IMPACT_H
         x0 = (f % IMPACT_COLUMNS) * IMPACT_W
         sheet[y0:y0 + IMPACT_H, x0:x0 + IMPACT_W, :3] = rgb
         sheet[y0:y0 + IMPACT_H, x0:x0 + IMPACT_W, 3] = alpha
     Image.fromarray(sheet, 'RGBA').save(IMPACT, optimize=True)
-    print(f'wrote {IMPACT}: {IMPACT_FRAMES} frames of {IMPACT_W}x{IMPACT_H}')
+    print(f'wrote {IMPACT}: {frames} frames of {IMPACT_W}x{IMPACT_H}')
+
+
+def draw_shards() -> None:
+    """Pieces of both Earths, one kind a row and one step of its turning a
+    column: ground on the outside, layers of rock, still glowing within."""
+    rng = np.random.default_rng(29)
+    size = SHARD_CELL
+    sheet = np.zeros((SHARD_KINDS * size, SHARD_TURNS * size, 4), dtype=np.uint8)
+    noise = fractal(128, 128, 71, (16, 32, 64))
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    dither = BAYER[ys.astype(int) % 4, xs.astype(int) % 4]
+    for kind in range(SHARD_KINDS):
+        planet = EARTH if kind % 2 == 0 else OTHER
+        radius = [10.5, 9.5, 8, 8, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.6, 3.2, 3][kind]
+        corners = 7 + int(rng.integers(0, 3))
+        turns = np.sort((np.arange(corners) + rng.uniform(-0.3, 0.3, corners))
+                        / corners * math.tau)
+        reach = radius * rng.uniform(0.62, 1.0, corners)
+        shift = rng.integers(0, 64, 2)
+        for step in range(SHARD_TURNS):
+            spin = step / SHARD_TURNS * math.tau
+
+            def inside(dx: float = 0, dy: float = 0) -> tuple:
+                px, py = xs + 0.5 - size / 2 + dx, ys + 0.5 - size / 2 + dy
+                u = px * math.cos(spin) + py * math.sin(spin)
+                v = -px * math.sin(spin) + py * math.cos(spin)
+                angle = np.arctan2(v, u) % math.tau
+                rim = np.interp(angle, np.r_[turns, turns[0] + math.tau],
+                                np.r_[reach, reach[0]], period=None)
+                rim = np.where(angle < turns[0], np.interp(
+                    angle + math.tau, np.r_[turns, turns[0] + math.tau],
+                    np.r_[reach, reach[0]]), rim)
+                return np.hypot(u, v) <= rim, u, v
+
+            body, u, v = inside()
+            lit = body & ~inside(-1, -1)[0]
+            dark = body & ~inside(1, 1)[0]
+            grain = noise[((v + 40 + shift[0]) * 2).astype(int) % 128,
+                          ((u + 40 + shift[1]) * 2).astype(int) % 128]
+            depth = (v / radius + 1) / 2 + (grain - 0.5) * 0.25
+            shade = grain * 2.4 + (dither - 0.5) * 0.6
+            rock = np.array([(150, 122, 104), (112, 86, 76), (78, 58, 56), (52, 38, 42)])
+            rgb = rock[np.clip((shade + depth * 1.8).astype(int), 0, 3)]
+            ground = depth < 0.3
+            wet = grain < 0.5
+            tone = np.clip((shade * 1.3).astype(int), 0, 2)
+            rgb = np.where((ground & wet)[..., None], np.array(planet.ocean)[tone + 1], rgb)
+            rgb = np.where((ground & ~wet)[..., None], np.array(planet.green)[tone], rgb)
+            soil = (depth >= 0.3) & (depth < 0.4)
+            rgb = np.where(soil[..., None], np.array(planet.dry)[0], rgb)
+            glow = depth > 0.82
+            rgb = np.where(glow[..., None],
+                           np.array(HEAT)[np.clip((1 + shade).astype(int), 1, 3)], rgb)
+            rgb = np.where(lit[..., None], np.minimum(255, rgb * 1.35 + 22), rgb)
+            rgb = np.where((dark & ~glow)[..., None], rgb * 0.45, rgb)
+            y0, x0 = kind * size, step * size
+            sheet[y0:y0 + size, x0:x0 + size, :3] = rgb.astype(np.uint8)
+            sheet[y0:y0 + size, x0:x0 + size, 3] = np.where(body, 255, 0)
+    Image.fromarray(sheet, 'RGBA').save(SHARDS, optimize=True)
+    print(f'wrote {SHARDS}: {SHARD_KINDS} pieces in {SHARD_TURNS} steps')
 
 
 def main() -> None:
@@ -400,6 +478,7 @@ def main() -> None:
     draw_planet(EARTH)
     draw_planet(OTHER)
     draw_impact()
+    draw_shards()
 
 
 if __name__ == '__main__':

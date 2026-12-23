@@ -9,8 +9,11 @@ import 'sky_pixels.dart' show bayer;
 import 'star_data.dart';
 
 /// Art pixels across the flag with its pole, and down its cloth.
-const kazakhFlagWidth = 37;
-const kazakhFlagCloth = 20;
+const kazakhFlagWidth = 48;
+const kazakhFlagCloth = 25;
+
+/// It is drawn finer than the rest: this many pixels to an art pixel.
+const kazakhFlagScale = 2;
 
 /// Where to plant the flag: the column from [from] to [to] nearest to [near]
 /// where none of [rocks] covers it, or the one where they cover it least.
@@ -47,113 +50,167 @@ int clearFlagSpot({
 /// The flag of Kazakhstan planted on the Moon, the way flags have been left
 /// there: on a pole with a rod along the top that holds it out, since
 /// there is no wind, and creased from being packed. A sky blue field with
-/// the golden sun and its rays, the steppe eagle soaring under it and the
+/// the golden sun and its thirty-two rays, the steppe eagle soaring under it and the
 /// national ornament along the pole. [poleHeight] art pixels of pole stand
 /// above the ground row, which is the image's last row.
-PixelImage kazakhFlag({int poleHeight = 38}) {
-  const flagWidth = 34;
-  const flagHeight = 18;
-  final image = PixelImage(flagWidth + 3, poleHeight + 1);
-  const blue = 0xFF1BB4D2;
-  const blueLight = 0xFF46CBE3;
-  const blueShade = 0xFF0E8FAE;
-  const gold = 0xFFFFC72C;
-  const goldDark = 0xFFC98F12;
-  const pole = 0xFFD9DCE3;
-  const poleShade = 0xFF8C909C;
+PixelImage kazakhFlag({int poleHeight = 44}) {
+  const width = 92;
+  const height = 46;
+  const left = 4;
+  const top = 4;
+  const blues = [0xFF7FE3F2, 0xFF43CBE2, 0xFF17B2D0, 0xFF0E97B8, 0xFF0A7898];
+  const golds = [0xFFFFF0A0, 0xFFFFD53E, 0xFFF4B51E, 0xFFC08410];
+  final image = PixelImage(
+    kazakhFlagWidth * kazakhFlagScale,
+    (poleHeight + 1) * kazakhFlagScale,
+  );
 
-  // The pole, lit on its left, and the rod across the top.
-  for (var y = 0; y <= poleHeight; y++) {
-    image.put(0, y, pole);
-    image.put(1, y, poleShade);
+  /// How the cloth is folded at a point: below 0 faces the light. It was
+  /// packed small, so creases cross it both ways, and it sags off the rod.
+  double fold(int x, int y) {
+    final wave = math.sin(x * 0.21 + math.sin(y * 0.09) * 0.8) * 0.75;
+    final column = x % 23;
+    final row = y % 16;
+    final crease = column == 0
+        ? 1.3
+        : column == 1
+        ? -1.1
+        : row == 0
+        ? 0.7
+        : row == 1
+        ? -0.6
+        : 0.0;
+    return wave + crease;
   }
-  image.put(0, 0, 0xFFFFFFFF);
-  for (var x = 0; x < flagWidth + 3; x++) {
-    image.put(x, 1, x.isEven ? pole : 0xFFC4C8D2);
+
+  int dye(List<int> ramp, double tone, int x, int y) =>
+      ramp[(tone + (bayer(x, y) - 0.5) * 0.8).round().clamp(
+        0,
+        ramp.length - 1,
+      )];
+
+  void gild(int x, int y, [double tone = 1.2]) {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    image.put(left + x, top + y, dye(golds, tone + fold(x, y) * 0.6, x, y));
   }
-  final left = 2;
-  const top = 2;
-  // The field, with soft vertical creases from being folded.
-  for (var y = 0; y < flagHeight; y++) {
-    for (var x = 0; x < flagWidth; x++) {
-      var color = blue;
-      final crease = x % 9;
-      if (crease == 3) color = blueLight;
-      if (crease == 4 || crease == 5) color = blueShade;
-      // The lower edge droops a little away from the pole.
-      if (y == flagHeight - 1 && x > flagWidth * 0.6 && x.isOdd) continue;
-      image.put(left + x, top + y, color);
+
+  for (var x = 0; x < width; x++) {
+    // The lower hem hangs in shallow scallops, lower away from the pole.
+    final hem = height - 1 - (math.sin(x * 0.27) * 1.2 + 1).round();
+    for (var y = 0; y <= hem; y++) {
+      final edge = y == hem || x == width - 1;
+      image.put(
+        left + x,
+        top + y,
+        edge ? blues[4] : dye(blues, 2 + fold(x, y), x, y),
+      );
+      // The seam of the hem.
+      if (y == hem - 2 && x.isEven) image.put(left + x, top + y, blues[3]);
     }
   }
-  // The ornament along the pole: a column of gold hooks.
-  for (var y = 1; y < flagHeight - 1; y++) {
-    final row = y % 4;
-    image.put(left + 1, top + y, row == 0 ? goldDark : gold);
-    if (row == 1 || row == 3) image.put(left + 2, top + y, gold);
-    if (row == 2) image.put(left + 3, top + y, gold);
+
+  // The ornament along the pole: ram's horns curling out of a stem, between
+  // two thin lines.
+  const horns = [
+    '....##....',
+    '...####...',
+    '..##..##..',
+    '.##.##.##.',
+    '.#.#..#.#.',
+    '.##.##.##.',
+    '..#.##.#..',
+    '....##....',
+    '.########.',
+    '#...##...#',
+    '#.#.##.#.#',
+    '.##.##.##.',
+    '....##....',
+    '...#..#...',
+  ];
+  for (var y = 1; y < height - 3; y++) {
+    gild(2, y, 1.6);
+    gild(15, y, 1.6);
+    final row = horns[(y + 5) % horns.length];
+    for (var x = 0; x < row.length; x++) {
+      if (row[x] == '#') gild(4 + x, y);
+    }
   }
-  // The sun: a disc with a ring of rays.
-  const sunX = 19;
-  const sunY = 6;
-  for (var dy = -3; dy <= 3; dy++) {
-    for (var dx = -3; dx <= 3; dx++) {
-      if (dx * dx + dy * dy <= 9) {
-        image.put(left + sunX + dx, top + sunY + dy, gold);
+
+  // The sun, a disc with thirty-two rays shaped like grains.
+  const sunX = 54.0;
+  const sunY = 15.0;
+  for (var y = 0; y < height; y++) {
+    for (var x = 18; x < width; x++) {
+      final dx = x + 0.5 - sunX;
+      final dy = y + 0.5 - sunY;
+      final r = math.sqrt(dx * dx + dy * dy);
+      if (r < 7.6) {
+        gild(x, y, r > 6.8 ? 2.2 : 0.6 + (dx + dy) * 0.09);
+      } else if (r > 8.6 && r < 14.2) {
+        final turn = (math.atan2(dy, dx) / math.pi * 16 + 32) % 1;
+        // Widest in the middle, pointed at both ends.
+        final wide = 0.36 * (1 - math.pow((r - 11) / 3.4, 2));
+        if ((turn - 0.5).abs() < wide) gild(x, y, r > 12.6 ? 1.8 : 1);
       }
     }
   }
-  for (final (dx, dy) in const [
-    (0, -5),
-    (2, -5),
-    (4, -3),
-    (5, -1),
-    (5, 1),
-    (4, 3),
-    (-2, -5),
-    (-4, -3),
-    (-5, -1),
-    (-5, 1),
-    (-4, 3),
-    (3, -4),
-    (-3, -4),
-  ]) {
-    image.put(left + sunX + dx, top + sunY + dy, gold);
+
+  // The steppe eagle under it: wings spread from tip to tip, feathers at
+  // their ends, a fanned tail and a head turned to the pole.
+  const eagleY = 28.0;
+  for (var x = -27; x <= 27; x++) {
+    final u = x.abs() / 27;
+    final lead = eagleY - 6.5 * math.pow(u, 1.5) + math.sin(u * math.pi) * 2.6;
+    final deep = 5.6 * math.sqrt(math.max(0, 1 - u * u * 0.96)) + 0.8;
+    // Feathers part along the trailing edge.
+    final notch = u > 0.22 ? (x.abs() % 4 == 0 ? 2.2 : 0.0) : 0.0;
+    for (var y = lead.round(); y < lead + deep - notch; y++) {
+      final along = (y - lead) / deep;
+      gild(
+        (sunX + x).round(),
+        y,
+        along < 0.25 ? 0.4 : (x.abs() % 4 == 1 ? 2.4 : 1.2 + along),
+      );
+    }
   }
-  // The eagle, wings spread wide under the sun.
-  for (final (dx, dy) in const [
-    (-8, 0),
-    (-7, 0),
-    (-6, 1),
-    (-5, 1),
-    (-4, 1),
-    (-3, 2),
-    (-2, 2),
-    (-1, 2),
-    (0, 2),
-    (1, 2),
-    (2, 2),
-    (3, 2),
-    (4, 1),
-    (5, 1),
-    (6, 1),
-    (7, 0),
-    (8, 0),
-    (-6, 0),
-    (6, 0),
-    (-7, -1),
-    (7, -1),
-    (0, 3),
-    (-1, 3),
-    (1, 3),
-    (0, 1),
-    (2, 1),
-    (-2, 1),
-    (1, 4),
-    (2, 4),
-  ]) {
-    image.put(left + sunX + dx, top + 11 + dy, gold);
+  for (var k = 0; k < 9; k++) {
+    final wide = k < 4 ? 2 : k - 2;
+    for (var x = -wide; x <= wide; x++) {
+      if (k > 5 && x.abs() % 3 == 2) continue;
+      gild((sunX + x).round(), (eagleY + 4 + k).round(), 1.2 + x * 0.2);
+    }
   }
-  image.put(left + sunX + 2, top + 12, goldDark);
+  for (final (dx, dy) in const [
+    (-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), //
+    (-3, 0), (-3, 1), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2),
+  ]) {
+    gild((sunX + dx).round(), (eagleY - 1 + dy).round(), 0.4);
+  }
+  image.put(left + sunX.round() - 1, top + eagleY.round() - 1, golds[3]);
+
+  // The pole, a tube with joints and a ball on top, and the rod that holds
+  // the cloth out where there is no wind.
+  const metal = [0xFFFFFFFF, 0xFFD9DEE7, 0xFFA5ACBA, 0xFF676E7E];
+  for (var y = 2; y < image.height; y++) {
+    for (var x = 0; x < 4; x++) {
+      final joint = y % 26 == 24;
+      image.put(x, y, metal[joint ? 3 : x]);
+    }
+  }
+  for (final (x, y, c) in const [
+    (1, 0, 0), (2, 0, 1), (0, 1, 0), (1, 1, 0), (2, 1, 2), (3, 1, 3), //
+  ]) {
+    image.put(x, y, c == 0 ? golds[0] : golds[c]);
+  }
+  for (var x = 4; x < image.width; x++) {
+    image.put(x, 2, metal[0]);
+    image.put(x, 3, metal[2]);
+    // Rings hold the cloth to it.
+    if (x % 12 == 6) {
+      image.put(x, 4, metal[1]);
+      image.put(x, 5, metal[3]);
+    }
+  }
   return image;
 }
 

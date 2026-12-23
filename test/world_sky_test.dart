@@ -190,10 +190,10 @@ void main() {
 
   test('the castaway waves on the Moon', () {
     final frames = [for (var i = 0; i < castawayFrames; i++) castaway(i)];
-    expect(frames[0].pixels, isNot(frames[2].pixels));
+    expect(frames[0].pixels, isNot(frames[1].pixels));
     for (final frame in frames) {
-      expect(frame.width, castawayWidth);
-      expect(frame.height, castawayHeight);
+      expect(frame.width, castawayWidth * castawayScale);
+      expect(frame.height, castawayHeight * castawayScale);
       expect(frame.pixels.where((c) => c != 0).length, greaterThan(700));
     }
     expect(MoonSky.castawayFrame(0), 0);
@@ -297,17 +297,46 @@ void main() {
     }
   });
 
-  test('the Earth turns once in a while and keeps turning', () {
+  test('the Earths turn slowly and stop when they collide', () {
+    const hit = MoonSky.approachTime;
     expect(MoonSky.earthFrame(0), 0);
-    final step = MoonSky.earthTurn / MoonSky.earthFrames;
+    const step = MoonSky.earthTurn / MoonSky.earthFrames;
     expect(MoonSky.earthFrame(step * 1.5), 1);
-    expect(
-      MoonSky.earthFrame(MoonSky.earthTurn - step / 2),
-      MoonSky.earthFrames - 1,
-    );
-    expect(MoonSky.earthFrame(MoonSky.earthTurn + step / 2), 0);
-    // Slowly: one full turn takes well over half a minute.
-    expect(MoonSky.earthTurn, greaterThan(30));
+    expect(MoonSky.earthFrame(hit / 2), isNot(MoonSky.earthFrame(hit)));
+    for (final later in [0.1, 3.0, 60.0, 600.0]) {
+      expect(MoonSky.earthFrame(hit + later), MoonSky.earthFrame(hit));
+    }
+  });
+
+  test('the other Earth drifts in unhurriedly and stays where it sank in', () {
+    const hit = MoonSky.approachTime;
+    // It starts out of sight and comes nearer all the time, slowly.
+    expect(MoonSky.apart(0), greaterThan(250));
+    for (var t = 0.0; t < hit + 10; t += 0.1) {
+      final step = MoonSky.apart(t) - MoonSky.apart(t + 0.1);
+      expect(step, inInclusiveRange(-1e-9, 2.0), reason: 'at $t');
+    }
+    expect(MoonSky.collided(hit - 0.1), isFalse);
+    expect(MoonSky.collided(hit), isTrue);
+    expect(MoonSky.apart(hit - 0.01), closeTo(75, 0.1));
+    expect(MoonSky.apart(hit + 5), closeTo(65.2, 0.1));
+    expect(MoonSky.apart(hit + 500), MoonSky.apart(hit + 5));
+    // The crash plays once; what is left goes round and round.
+    expect(MoonSky.impactFrame(hit), 0);
+    for (var t = hit; t < hit + 60; t += 0.13) {
+      final frame = MoonSky.impactFrame(t);
+      if (t < hit + MoonSky.crashTime) {
+        expect(frame, lessThan(MoonSky.crashFrames));
+      } else {
+        expect(
+          frame,
+          inInclusiveRange(
+            MoonSky.crashFrames,
+            MoonSky.crashFrames + MoonSky.restFrames - 1,
+          ),
+        );
+      }
+    }
   });
 
   test('alpine peaks stand on the bottom edge and carry snow', () {

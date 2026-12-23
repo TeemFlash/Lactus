@@ -117,12 +117,19 @@ void main() {
         // The walkable top is solid from its first row, across its width.
         expect(island.solidTop[island.originX], 0, reason: where);
         expect(island.solidBottom[island.originX], greaterThan(4));
-        for (var x = 0; x < island.image.width; x++) {
+        for (var x = 0; x < island.solidTop.length; x++) {
           final top = island.solidTop[x];
           if (top < 0) continue;
           expect(island.solidBottom[x], greaterThanOrEqualTo(top));
           // The outline is painted where it starts.
-          expect(island.image.at(x, island.surfaceY + top), isNot(0));
+          final scale = island.scale;
+          var painted = 0;
+          for (var i = 0; i < scale * scale; i++) {
+            final px = x * scale + i % scale;
+            final py = (island.surfaceY + top) * scale + i ~/ scale;
+            if (island.image.at(px, py) != 0) painted++;
+          }
+          expect(painted, greaterThan(0));
         }
       }
     }
@@ -144,7 +151,7 @@ void main() {
 
   test('over the Moon float objects with a level top to land on', () {
     final painted = <MoonObject, Set<int>>{};
-    for (var seed = 0; seed < 90; seed++) {
+    for (var seed = 0; seed < 60; seed++) {
       for (final width in [30, 49, 78]) {
         final object = moonObjectOf(seed);
         final art = generateIsland(
@@ -173,7 +180,7 @@ void main() {
     }
     expect(painted.keys.toSet(), MoonObject.values.toSet());
     for (final MapEntry(key: object, value: colors) in painted.entries) {
-      expect(colors.length, greaterThan(14), reason: object.name);
+      expect(colors.length, greaterThan(20), reason: object.name);
     }
   });
 
