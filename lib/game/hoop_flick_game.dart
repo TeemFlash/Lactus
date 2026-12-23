@@ -11,6 +11,7 @@ import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
+import 'art/moon_art.dart';
 import 'art/sky_pixels.dart';
 import 'art/spark_portal.dart';
 import 'art/world_skies.dart';
@@ -52,6 +53,7 @@ class HoopFlickGame extends FlameGame {
     _portalSeen.clear();
     _followWorld();
     _arrivalCamera = core.cameraBottom;
+    _plantFlag();
     _ballRotation = 0;
     activePointer = null;
     _preview = const [];
@@ -232,6 +234,7 @@ class HoopFlickGame extends FlameGame {
     final previousHeight = worldHeight;
     super.onGameResize(size);
     core.resize(worldHeight);
+    _plantFlag();
     if (previousHeight != worldHeight) {
       activePointer = null;
       _preview = const [];
@@ -266,7 +269,86 @@ class HoopFlickGame extends FlameGame {
     _shownWorld = core.world;
     core.resize(worldHeight);
     _arrivalCamera = core.cameraBottom;
+    _plantFlag();
   }
+
+  /// The flag on the starting hill of the Moon, and where it stands: its
+  /// column in art pixels, or null when it is on the horizon instead.
+  Image? _hillFlag;
+  int? _hillFlagX;
+
+  /// The hill the rounds start on is in view.
+  double get _hillTop =>
+      core.ground.fold(0.0, (top, point) => math.max(top, point.y));
+
+  /// Finds the flag of the Moon a place where no meteorite hides it as the
+  /// ball arrives: on the starting hill while that is in view, otherwise on
+  /// the horizon.
+  void _plantFlag() {
+    _hillFlagX = null;
+    if (core.world != WorldId.moon || !hasLayout || size.x <= 0) return;
+    const ppu = GameConfig.islandPixelsPerUnit;
+    final height = (size.y / _pixel).ceil();
+    double down(double y) => height - (y - core.cameraBottom) * ppu;
+    final rocks = [
+      for (final island in core.islands)
+        Rect.fromLTRB(
+          (island.baseX - island.halfWidth * 1.25 - GameConfig.driftX) * ppu,
+          down(island.baseTop + GameConfig.driftY),
+          (island.baseX + island.halfWidth * 1.25 + GameConfig.driftX) * ppu,
+          down(
+            island.baseTop -
+                core.bodyOf(island, core.world).depth -
+                GameConfig.driftY,
+          ),
+        ),
+    ];
+    final onHill = core.cameraBottom < _hillTop - 0.5;
+    _moonSky.plantFlag((size.x / _pixel).ceil(), height, onHill ? null : rocks);
+    if (!onHill) return;
+    _hillFlag ??= rasterizePixels(kazakhFlag());
+    // Not behind the ball either.
+    final ball = core.launchOrigin;
+    rocks.add(
+      Rect.fromCircle(
+        center: Offset(ball.x * ppu, down(ball.y)),
+        radius: (core.ballRadius + 0.1) * ppu,
+      ),
+    );
+    _hillFlagX = clearFlagSpot(
+      from: 3,
+      to: (4.6 * ppu).round() - kazakhFlagWidth,
+      near: (1.6 * ppu).round(),
+      topAt: (x) => (down(_hillAt(x)) - _hillFlag!.height + 3).round(),
+      rocks: rocks,
+    );
+  }
+
+  /// The cloth of the Moon's flag in screen pixels, wherever it stands.
+  @visibleForTesting
+  Rect? get flagCloth {
+    final pixel = _pixel;
+    final (x, top) = switch (_hillFlagX) {
+      final x? => (
+        x,
+        (_screenY(_hillAt(x)) / pixel).round() - _hillFlag!.height + 3,
+      ),
+      null => _moonSky.flagSpot(
+        ((core.cameraBottom - _arrivalCamera) * GameConfig.islandPixelsPerUnit),
+      ),
+    };
+    if (core.world != WorldId.moon || x < 0) return null;
+    return Rect.fromLTWH(
+      x * pixel,
+      top * pixel,
+      kazakhFlagWidth * pixel,
+      kazakhFlagCloth * pixel,
+    );
+  }
+
+  /// Height of the hill under a pole at art column [x].
+  double _hillAt(int x) =>
+      groundHeight(core.ground, (x + 1) / GameConfig.islandPixelsPerUnit);
 
   @override
   void update(double dt) {
@@ -358,6 +440,8 @@ class HoopFlickGame extends FlameGame {
     _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
+    _hillFlag?.dispose();
+    _hillFlag = null;
     _backdrop?.dispose();
     for (final sprite in _islandSprites.values) {
       sprite.dispose();
@@ -494,11 +578,23 @@ class HoopFlickGame extends FlameGame {
   void _paintFarGround(Canvas canvas) {
     const ppu = GameConfig.islandPixelsPerUnit;
     final pixel = _pixel;
-    final hillTop = core.ground.fold(
-      0.0,
-      (top, point) => math.max(top, point.y),
-    );
+    final hillTop = _hillTop;
     final top = (_screenY(hillTop) / pixel).round();
+    if (_hillFlagX case final x?) {
+      final flag = _hillFlag!;
+      final ground = (_screenY(_hillAt(x)) / pixel).round();
+      canvas.drawImageRect(
+        flag,
+        Rect.fromLTWH(0, 0, flag.width.toDouble(), flag.height.toDouble()),
+        Rect.fromLTWH(
+          x * pixel,
+          (ground - flag.height + 3) * pixel,
+          flag.width * pixel,
+          flag.height * pixel,
+        ),
+        _pixelArt,
+      );
+    }
     if (top * pixel >= size.y) return;
     final width = (size.x / pixel).ceil();
     final key = '${core.world.name}:$width';

@@ -78,6 +78,12 @@ abstract class WorldSky {
     return image;
   }
 
+  /// Lets go of an image kept by [keep].
+  void drop(Image image) {
+    _images.remove(image);
+    image.dispose();
+  }
+
   /// Draws [image] with its top left corner on art pixel ([x], [y]).
   void blit(Canvas canvas, Image image, int x, int y, double pixel) {
     canvas.drawImageRect(
@@ -494,6 +500,60 @@ class MoonSky extends WorldSky {
   static int earthFrame(double time) =>
       (time / earthTurn * earthFrames).floor() % earthFrames;
 
+  /// Height of the pole on a screen [height] art pixels tall.
+  static int _poleOn(int height) => math.max(26, (height * 0.07).round());
+
+  /// Plants the flag for a screen of [width] by [height] art pixels where
+  /// none of [rocks], in art pixels too, hides it; without any, or when they
+  /// leave no room, where it shows most. Null takes it away: it stands on
+  /// the hill then.
+  void plantFlag(int width, int height, List<Rect>? rocks) {
+    prepare(width, height);
+    if (rocks == null) {
+      _flagX = -1;
+      return;
+    }
+    final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
+    final top = height - _surfaceHeight - _poleOn(height) + 3;
+    final x = clearFlagSpot(
+      from: 3,
+      to: width - kazakhFlagWidth - 3,
+      near: (width * 0.2).round(),
+      topAt: (x) => top + _horizonAt(surface, x),
+      rocks: rocks,
+    );
+    if (x == _flagX) return;
+    drop(_surface);
+    _plant(surface, x);
+  }
+
+  /// The top left corner of the flag after a climb of [climb] art pixels.
+  (int, int) flagSpot(double climb) =>
+      (_flagX, _flagTop(_height - _surfaceHeight + (climb * 0.12).floor()));
+
+  int _flagTop(int surfaceTop) => surfaceTop + _flagGround - _flag.height + 1;
+
+  static int _horizonAt(PixelImage surface, int x) {
+    var ground = 0;
+    while (ground < surface.height - 1 && surface.at(x + 1, ground) == 0) {
+      ground++;
+    }
+    return ground;
+  }
+
+  /// Digs the flag in at [x] on the bare [surface], with prints around it.
+  void _plant(PixelImage surface, int x) {
+    _flagX = x;
+    _flagGround = _horizonAt(surface, x) + 3;
+    bootprints(surface, _flagX + 6, _flagGround + 2);
+    bootprints(surface, _flagX - 26, _flagGround + 5, count: 5);
+    // The pole's shadow across the dust.
+    for (var i = 0; i < 12; i++) {
+      surface.put(_flagX + 2 + i, _flagGround + 1, 0xFF50525D);
+    }
+    _surface = keep(surface);
+  }
+
   @override
   void build(int width, int height) {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 12);
@@ -507,21 +567,10 @@ class MoonSky extends WorldSky {
     _sky = keep(sky);
     _surfaceHeight = math.max(16, (height * 0.16).round());
     final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
-    // The flag stands on the near slope, left of the middle.
-    _flagX = (width * 0.2).round();
-    var ground = 0;
-    while (ground < surface.height - 1 && surface.at(_flagX + 1, ground) == 0) {
-      ground++;
-    }
-    _flagGround = ground + 3;
-    bootprints(surface, _flagX + 6, _flagGround + 2);
-    bootprints(surface, _flagX - 26, _flagGround + 5, count: 5);
-    // The pole's shadow across the dust.
-    for (var i = 0; i < 12; i++) {
-      surface.put(_flagX + 2 + i, _flagGround + 1, 0xFF50525D);
-    }
-    _surface = keep(surface);
-    _flag = keep(kazakhFlag(poleHeight: math.max(26, (height * 0.07).round())));
+    // The flag stands on the near slope, left of the middle, until
+    // [plantFlag] finds it a better place.
+    _plant(surface, (width * 0.2).round());
+    _flag = keep(kazakhFlag(poleHeight: _poleOn(height)));
   }
 
   /// A faint, clumpy band of dust and crowded stars from the upper left to
@@ -552,7 +601,9 @@ class MoonSky extends WorldSky {
     _earth(canvas, frame);
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
     if (y < frame.height) {
-      blit(canvas, _flag, _flagX, y + _flagGround - _flag.height + 1, pixel);
+      if (_flagX >= 0) {
+        blit(canvas, _flag, _flagX, _flagTop(y), pixel);
+      }
       blit(canvas, _surface, 0, y, pixel);
     }
   }

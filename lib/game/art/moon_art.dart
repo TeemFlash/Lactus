@@ -1,4 +1,42 @@
+import 'dart:ui' show Rect;
+
 import 'island_pixels.dart' show PixelImage;
+
+/// Art pixels across the flag with its pole, and down its cloth.
+const kazakhFlagWidth = 37;
+const kazakhFlagCloth = 20;
+
+/// Where to plant the flag: the column from [from] to [to] nearest to [near]
+/// where none of [rocks] covers it, or the one where they cover it least.
+/// [topAt] is the top of the flag planted at a column, all in art pixels.
+int clearFlagSpot({
+  required int from,
+  required int to,
+  required int near,
+  required int Function(int x) topAt,
+  required List<Rect> rocks,
+}) {
+  var best = near;
+  var least = double.infinity;
+  for (var x = from; x <= to; x += 2) {
+    final cloth = Rect.fromLTWH(
+      x - 2.0,
+      topAt(x) - 2.0,
+      kazakhFlagWidth + 4.0,
+      kazakhFlagCloth + 4.0,
+    );
+    var cost = (x - near).abs() * 0.001;
+    for (final rock in rocks) {
+      final over = cloth.intersect(rock);
+      if (over.width > 0 && over.height > 0) cost += over.width * over.height;
+    }
+    if (cost < least) {
+      least = cost;
+      best = x;
+    }
+  }
+  return best;
+}
 
 /// The flag of Kazakhstan planted on the Moon, the way flags have been left
 /// there: on a pole with a rod along the top that holds it out, since
