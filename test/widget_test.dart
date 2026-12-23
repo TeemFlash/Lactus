@@ -81,6 +81,10 @@ void main() {
     await tester.runAsync(() async {
       await game.toBeLoaded();
     });
+    // On the hill, where the first island is one hop away.
+    game.core
+      ..caveStart = false
+      ..reset();
     await tester.pump();
     Future<void> tap(String key) async {
       final control = find.byKey(Key(key));

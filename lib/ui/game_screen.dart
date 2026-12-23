@@ -636,6 +636,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       'Бросай мяч, а в воздухе бросай ещё',
       'Throw the ball, then again in mid-air',
     ),
+    GameState.idle || GameState.aiming when _game.core.inCave => _t(
+      'Потяни и отпусти: выпрыгни из пещеры направо',
+      'Drag and release: jump out of the cave to the right',
+    ),
     GameState.idle when _game.core.landings == 0 => _t(
       'Потяни и отпусти, чтобы прыгнуть на остров',
       'Drag and release to jump onto an island',

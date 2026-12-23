@@ -26,6 +26,9 @@ Future<HoopFlickGame> _open(WidgetTester tester, PlayerProfile profile) async {
       )
       .currentGame;
   await tester.runAsync(() async => game.toBeLoaded());
+  // On the hill, where the first island is one hop away.
+  game.core.caveStart = false;
+  if (profile.savedRound == null) game.core.reset();
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }

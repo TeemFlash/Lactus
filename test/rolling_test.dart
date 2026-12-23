@@ -49,6 +49,8 @@ void main() {
   });
 
   test('on a slope the ball rolls down, and off the cliff', () {
+    // The solid hill, as in the other worlds.
+    core.ground = [...pixelLandsGround];
     // Down on the slope above the cave, at rest.
     fling(const Vec2(5.4, 7.5), const Vec2(0, -0.5));
     while (core.state == GameState.flying) {
@@ -70,6 +72,8 @@ void main() {
   });
 
   test('rolling into the foot of the cliff, the ball turns back', () {
+    // The solid hill, as in the other worlds.
+    core.ground = [...pixelLandsGround];
     fling(const Vec2(7.9, 4.2), const Vec2(-8, -8));
     while (core.state == GameState.flying) {
       core.update(GameConfig.fixedDt);
@@ -86,7 +90,7 @@ void main() {
     }
     expect(turned, isTrue, reason: 'it bounced off the cliff');
     expect(core.rolling, isFalse, reason: 'it comes to rest');
-    expect(lowest, greaterThan(6.58), reason: 'never inside the cliff');
+    expect(lowest, greaterThan(6.7), reason: 'never inside the cliff');
     expect(core.ball.position.y, lessThan(4));
   });
 

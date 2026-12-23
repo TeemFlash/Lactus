@@ -4,7 +4,6 @@ import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
-import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/game/game_feedback.dart';
 import 'package:hoop_flick/game/hoop_flick_game.dart';
@@ -68,6 +67,10 @@ Future<HoopFlickGame> boot(
   await tester.runAsync(() async {
     await game.toBeLoaded();
   });
+  // On the hill, where the first island is one hop away.
+  game.core
+    ..caveStart = false
+    ..reset();
   await tester.pump();
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -299,10 +302,7 @@ void main() {
     core.releaseAim(const Vec2(0, 1));
     expect(core.state, GameState.flying);
     core.ball
-      ..position = Vec2(
-        core.ball.position.x,
-        core.cameraBottom - GameConfig.deathMargin - GameConfig.ballRadius - 1,
-      )
+      ..position = Vec2(core.ball.position.x, -20)
       ..velocity = const Vec2(0, -4);
     game.update(1 / 120);
     await tester.pump();

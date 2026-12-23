@@ -61,6 +61,10 @@ Future<HoopFlickGame> _startChallenge(
       )
       .currentGame;
   await tester.runAsync(() async => game.toBeLoaded());
+  // On the hill, where the first island is one hop away.
+  game.core
+    ..caveStart = false
+    ..reset();
   await tester.pump();
   await _tap(tester, 'open-challenges');
   await _tap(tester, 'challenge-$id');

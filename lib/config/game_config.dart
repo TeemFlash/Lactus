@@ -20,6 +20,9 @@ abstract final class GameConfig {
   static const perfectBonusMax = 3; // A perfect streak adds at most this.
   static const startX = 3.7;
 
+  /// Where the ball starts in the cave of Pixel Lands.
+  static const caveStartX = 4.75;
+
   // Floating islands. Difficulty ramps over [difficultyIslands] islands.
   static const islandHalfWidthMax = 1.45;
   static const islandHalfWidthMin = 0.9;

@@ -22,7 +22,7 @@ Ice Peak, the Moon and the Ember Lands have no pictures: their skies are drawn i
 
 ## How it moves
 
-The picture is fitted to the screen width with its bottom on the ground and slides down at half the camera's speed as the player climbs, so the sky feels far away. The ground layer stays locked to the world, so the ball lands on the hill exactly where it is drawn. The walkable line of the home hill is traced in `lib/game_core/terrain.dart`; a new ground layer needs its own line there.
+The picture is fitted to the screen width with its bottom on the ground and slides down at half the camera's speed as the player climbs, so the sky feels far away. The ground layer stays locked to the world, so the ball lands on the hill exactly where it is drawn, and in the cave its floor, back wall and roof are solid too (`pixelLandsCave` and `pixelLandsRoof` in `lib/game_core/terrain.dart`; vines and lanterns are not). The walkable line of the home hill is traced in `lib/game_core/terrain.dart`; a new ground layer needs its own line there.
 
 ## Islands
 

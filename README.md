@@ -18,7 +18,7 @@
   </p>
 </div>
 
-The ball rests on a pixel hill under a sky full of floating islands. Pull back, use the dotted arc to judge your jump, and release. Land on the next island to score, straight or off a side wall; land in its middle to keep your PERFECT streak going. Every round grows a new sky of islands, each one generated in the style of the Pixel Lands art.
+The ball rests in a lantern-lit cave under a pixel hill. Jump out to the right first: the sky outside is full of floating islands. Pull back, use the dotted arc to judge your jump, and release. Land on the next island to score, straight or off a side wall; land in its middle to keep your PERFECT streak going. Every round grows a new sky of islands, each one generated in the style of the Pixel Lands art.
 
 <table>
   <tr>
@@ -32,7 +32,7 @@ The ball rests on a pixel hill under a sky full of floating islands. Pull back, 
 
 | Step | Action | What happens |
 | --- | --- | --- |
-| Start | Tap anywhere outside the buttons on the main menu | Classic begins on the hill; a pulsing TAP TO PLAY replaces a Play button |
+| Start | Tap anywhere outside the buttons on the main menu | Classic begins in the cave; a pulsing TAP TO PLAY replaces a Play button |
 | Aim | Touch anywhere and pull back | The ball stays put; the dotted arc previews the jump, wall bounces included |
 | Jump | Release your finger | The ball flies the opposite way; drag distance sets the power |
 | Score | Come down on a higher island | The camera rises to it and new islands appear above |
@@ -52,7 +52,7 @@ BOUNCE     +1 added to the landing's score
 | Middle third of a new island | PERFECT: 2 for the first, 3 for the next in a row, then 4 and 5 |
 | Anywhere else on a new island | 1; the PERFECT streak resets |
 | After touching a side wall in flight | A +1 BOUNCE bonus, however many bounces |
-| The same island or the hill | 0; the streak resets |
+| The same island, the hill or the cave | 0; the streak resets |
 
 Jumping over an island scores only the island you land on; the ones you skipped no longer count. A PERFECT landing off the wall earns both, so the first one scores 3. Your best score and ten best completed rounds are saved on the device.
 
@@ -62,7 +62,7 @@ In a classic round every world is a road of 12 islands. The last one is wide and
 
 On rare landings (one in 20) a stray portal suddenly opens right beside the ball, leading somewhere at random. It closes after 7 seconds, so jump in at once or let it go.
 
-Lose in a world and you stay there: the next round starts from the foot of the hill in the same world. Going through the main menu starts from Pixel Lands again.
+Lose in a world and you stay there: the next round starts from the hill in the same world. Going through the main menu starts from Pixel Lands again.
 
 Islands are solid rock, pixel for pixel: a ball that hits one from below or from the side bounces off instead of passing through, and the jump preview bounces the same way. Some islands are cracked: they start to crumble when the ball lands and break into falling pixels about two seconds later, taking the ball with them. The first islands of a road and the last one never crack.
 
@@ -203,7 +203,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **217 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles with meteorites on the Moon, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, meteorites that float and carry the ball, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays and the Moon's shadows, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, balls that dart about, are hunted and are worth points or knock the ball away, the screen turning on its side and back, the chase of the wizards (closing in from both sides, a wind-up and a lunge, a catch, a jump that gets away, a bot that holds out to open the portal, a round saved mid-chase, and the clock, warning and game over card on screen), scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
+Both checks were run before publication: no analyzer issues and **223 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles with meteorites on the Moon, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, meteorites that float and carry the ball, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays and the Moon's shadows, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, balls that dart about, are hunted and are worth points or knock the ball away, the screen turning on its side and back, the chase of the wizards (closing in from both sides, a wind-up and a lunge, a catch, a jump that gets away, a bot that holds out to open the portal, a round saved mid-chase, and the clock, warning and game over card on screen), scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
 
 ### Build for Android
 

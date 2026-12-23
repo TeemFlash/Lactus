@@ -49,3 +49,7 @@ In the Ember Lands (`risingLava`) `lavaTop` starts `lavaLag` below `cameraBottom
 ## Time
 
 `simulationTime`, `landTime` and `awardTime` use simulation time, so pausing the game stops them. Local best scores live outside the core, in `PlayerProfile` in `../data/player_profile.dart`.
+
+## The hill and its cave
+
+At home the hill is hollow: above `pixelLandsLedge` the ball meets its top (`ground`), below it the floor of the cave and the low ground on the right (`pixelLandsCave`) and the roof (`pixelLandsRoof`). With `caveStart`, as in the app, rounds at home start at `caveStartX` in the cave (`inCave`), and the first island floats over the middle of the hill, where a throw from the low ground reaches it. Without it, as in most tests, they start on top at `startX`. In the other worlds the hill is solid and rounds start on top of it. `_hitHill` bounces the ball off any rock it flies into.

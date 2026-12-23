@@ -59,7 +59,7 @@ class HoopFlickGame extends FlameGame {
   }
 
   final bool debugInput;
-  final core = GameSession();
+  final core = GameSession(caveStart: true);
   final changes = ValueNotifier<int>(0);
   final pointerEvents = <String>[];
   int? activePointer;

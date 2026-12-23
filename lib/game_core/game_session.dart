@@ -118,16 +118,23 @@ typedef Touchdown = ({Island? island, double top, double x});
 class GameSession {
   /// A fixed [seed] gives the same islands every round (tests); without one
   /// every round is generated anew.
-  GameSession({this.seed, IslandBody Function(Island, WorldId)? bodyOf})
-    : bodyOf =
-          bodyOf ??
-          ((island, world) =>
-              islandBodyFromArt(island.seed, island.halfWidth, world)) {
+  GameSession({
+    this.seed,
+    this.caveStart = false,
+    IslandBody Function(Island, WorldId)? bodyOf,
+  }) : bodyOf =
+           bodyOf ??
+           ((island, world) =>
+               islandBodyFromArt(island.seed, island.halfWidth, world)) {
     _startRound();
   }
 
   /// The solid outline of an island as it looks in a world.
   final IslandBody Function(Island, WorldId) bodyOf;
+
+  /// Whether rounds at home start in the cave under the hill, as they do in
+  /// the app, instead of on top of it.
+  bool caveStart;
 
   /// Tests may pin this before [reset] to replay one layout.
   int? seed;
@@ -144,8 +151,33 @@ class GameSession {
     Vec2(GameConfig.arenaWidth + 1, GameConfig.arenaGround),
   ];
 
-  /// The ground of the world the ball is in: the hill, or the pitch.
-  List<Vec2> get _floor => _world.wide ? _pitch : ground;
+  /// The hill of Pixel Lands is hollow; elsewhere it is solid.
+  bool get _hasCave => _world.isHome && identical(ground, pixelLandsGround);
+
+  /// The ground under a ball at [at]: the pitch, the hill, or the floor of
+  /// the cave in it.
+  List<Vec2> _floorAt(Vec2 at) {
+    if (_world.wide) return _pitch;
+    return _hasCave && at.y < pixelLandsLedge ? pixelLandsCave : ground;
+  }
+
+  /// Whether the ball rests in the cave under the hill, and has to come out
+  /// before it can reach an island.
+  bool get inCave =>
+      _hasCave &&
+      standing == null &&
+      _launchOrigin.y < pixelLandsLedge &&
+      _launchOrigin.x < pixelLandsRoof.last.x;
+
+  /// Where a round starts, and the climb after the stadium.
+  Vec2 get _startSpot {
+    if (_hasCave && caveStart) {
+      const x = GameConfig.caveStartX;
+      return Vec2(x, groundRest(pixelLandsCave, x, ballRadius));
+    }
+    const x = GameConfig.startX;
+    return Vec2(x, groundRest(ground, x, ballRadius));
+  }
 
   /// How wide the world is, from wall to wall: the stadium is played with
   /// the phone on its side.
@@ -405,7 +437,8 @@ class GameSession {
   /// Height of the surface the ball rests on.
   double get standingTop =>
       standing?.top ??
-      groundRest(_floor, _launchOrigin.x, ballRadius) - ballRadius;
+      groundRest(_floorAt(_launchOrigin), _launchOrigin.x, ballRadius) -
+          ballRadius;
 
   void resize(double worldHeight) {
     if (!worldHeight.isFinite ||
@@ -607,7 +640,7 @@ class GameSession {
     final pieces = math.max(1, (travel.length / 0.06).ceil());
     for (var i = 1; i <= pieces; i++) {
       target.position = previous + travel * (i / pieces);
-      if (_hitIslands(target)) break;
+      if (_hitIslands(target) || _hitHill(target)) break;
     }
     onStep?.call(previous);
     return null;
@@ -685,6 +718,37 @@ class GameSession {
     return hit;
   }
 
+  /// Bounces the ball off the rock of the hill where it does not come down
+  /// on it: the cliff, a slope it flies into, and the walls and the roof of
+  /// the cave.
+  bool _hitHill(Ball target) {
+    if (_world.wide || ground.length < 2) return false;
+    final p = target.position;
+    final r = ballRadius;
+    if (p.y > _hillTop + r) return false;
+    var near = nearestOnLine(_floorAt(p), p);
+    if (_hasCave) {
+      final roof = nearestOnLine(pixelLandsRoof, p);
+      if ((p - roof).length < (p - near).length) near = roof;
+    }
+    final away = p - near;
+    final distance = away.length;
+    if (distance >= r - 1e-6 || distance < 1e-9) return false;
+    final normal = away * (1 / distance);
+    target.position = near + normal * r;
+    final into = target.velocity.dot(normal);
+    if (into < 0) {
+      final along = target.velocity - normal * into;
+      target.velocity =
+          along * GameConfig.bodyFriction -
+          normal * (into * GameConfig.bodyRestitution);
+    }
+    return true;
+  }
+
+  double get _hillTop =>
+      ground.fold(double.negativeInfinity, (top, p) => math.max(top, p.y));
+
   IslandBody _bodyOf(Island island) {
     if (island._bodyWorld != _world || island._body == null) {
       island._body = bodyOf(island, _world);
@@ -745,11 +809,16 @@ class GameSession {
       best = (island: island, top: top, x: x.toDouble());
     }
     // The hill: the ball's centre comes down onto where it would rest.
-    final rest = groundRest(_floor, target.position.x, r, ceiling: previous.y);
+    final low = _hasCave && previous.y < pixelLandsLedge;
+    // Never down inside the back wall of the cave.
+    final x = low
+        ? math.max(target.position.x, pixelLandsRoof.first.x + r)
+        : target.position.x;
+    final rest = groundRest(_floorAt(previous), x, r, ceiling: previous.y);
     if (previous.y >= rest &&
         target.position.y < rest &&
         (best == null || rest - r > best.top)) {
-      best = (island: null, top: rest - r, x: target.position.x);
+      best = (island: null, top: rest - r, x: x);
     }
     return best;
   }
@@ -827,7 +896,9 @@ class GameSession {
   double _rest(double x, {double ceiling = double.infinity}) {
     final r = ballRadius;
     final island = standing;
-    if (island == null) return groundRest(_floor, x, r, ceiling: ceiling);
+    if (island == null) {
+      return groundRest(_floorAt(ball.position), x, r, ceiling: ceiling);
+    }
     final out = (x - island.x).abs() - island.halfWidth;
     if (out <= 0) return island.top + r;
     if (out >= r) return double.negativeInfinity;
@@ -1382,10 +1453,7 @@ class GameSession {
     _restSince = _simulationTime;
     _portalIsland = null;
     standing = null;
-    _launchOrigin = Vec2(
-      GameConfig.startX,
-      groundRest(ground, GameConfig.startX, ballRadius),
-    );
+    _launchOrigin = _startSpot;
     ball.position = _launchOrigin;
     ball.velocity = const Vec2.zero();
     _spawnIslands();
@@ -1471,6 +1539,14 @@ class GameSession {
       // No room on either side at this distance: as far as it goes.
       x = fromX < GameConfig.worldWidth / 2 ? maxX : minX;
     }
+    var top = fromTop + gap;
+    if (previous == null && _hasCave && caveStart) {
+      // Out of the cave the ball stands on the low ground at the right: the
+      // first island floats over the middle of the hill, low enough and far
+      // enough from there that a throw comes down on it from above.
+      x = 4.3 + _random.nextDouble() * 0.8;
+      top = fromTop + 2.3 + _random.nextDouble() * 0.3;
+    }
     _islandCount += 1;
     final crackedShare =
         GameConfig.crackedShareMin +
@@ -1479,7 +1555,7 @@ class GameSession {
     final island = Island(
       id: _islandCount,
       x: x,
-      top: fromTop + gap,
+      top: top,
       // The last island of a road is a wide, safe place to jump from.
       halfWidth: end ? math.max(halfWidth, 1.2) : halfWidth,
       seed: _random.nextInt(1 << 30),
@@ -1816,15 +1892,17 @@ class GameSession {
       debris.clear();
       standing = null;
       _lastMade = null;
-      _launchOrigin = Vec2(
-        GameConfig.startX,
-        groundRest(ground, GameConfig.startX, ballRadius),
-      );
+      _launchOrigin = _startSpot;
       _spawnIslands();
       return;
     }
     // The islands left ahead of the ball belong to the old road.
     final from = standing;
+    if (from == null && !_hasCave) {
+      // No cave here: a ball that was in it comes out on top of the hill.
+      final x = _launchOrigin.x;
+      _launchOrigin = Vec2(x, groundRest(ground, x, ballRadius));
+    }
     from?.road = 0;
     islands.removeWhere(
       (island) => from != null && island.baseTop > from.baseTop,
@@ -2024,7 +2102,10 @@ class GameSession {
       final y = (save['ballY']! as num).toDouble();
       _launchOrigin = Vec2(x, standing == null ? y : standing!.top + 0.4);
       if (standing == null) {
-        _launchOrigin = Vec2(x, groundRest(ground, x, ballRadius));
+        _launchOrigin = Vec2(
+          x,
+          groundRest(_floorAt(Vec2(x, y)), x, ballRadius),
+        );
       } else {
         final rest = _rest(x);
         _launchOrigin = Vec2(
