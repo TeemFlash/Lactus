@@ -102,6 +102,9 @@ void main() {
         final where = '${style.name} seed $seed';
         expect(island.surfaceY, home.surfaceY, reason: where);
         expect(island.originX, home.originX, reason: where);
+        if (style != IslandStyle.moon) {
+          expect(island.solidBottom, home.solidBottom, reason: where);
+        }
         expect(island.image.width, home.image.width, reason: where);
         // The body under the middle is solid in every style.
         for (var y = island.surfaceY + 1; y < island.surfaceY + 6; y++) {
@@ -144,23 +147,40 @@ void main() {
     }
   });
 
-  test('on the Moon the islands are pale dust over cratered rock', () {
-    for (var seed = 0; seed < 20; seed++) {
-      final home = generateIsland(seed: seed, width: 50);
+  test('on the Moon the islands are pale dust over basalt columns', () {
+    final looks = <String>{};
+    for (var seed = 0; seed < 60; seed++) {
       final moon = generateIsland(
         seed: seed,
         width: 50,
         style: IslandStyle.moon,
       );
-      // The ball lands on the same flat top as at home.
-      expect(moon.solidTop, home.solidTop, reason: 'seed $seed');
-      expect(moon.solidBottom, home.solidBottom, reason: 'seed $seed');
-      // Light dust on top, dark rock with most of its tones below it.
-      final dust = moon.image.at(moon.originX, moon.surfaceY + 1);
-      expect(moonIslands.grass.take(2), contains(dust), reason: 'seed $seed');
+      final where = 'seed $seed';
+      // A level top all the way across, but for its rounded ends.
+      final tops = [
+        for (var x = 2; x < 48; x++) moon.solidTop[moon.originX - 25 + x],
+      ];
+      expect(tops.toSet(), {0}, reason: where);
+      // Columns of many lengths: neither a ball nor a single point.
+      final bottoms = [
+        for (var x = 4; x < 46; x++) moon.solidBottom[moon.originX - 25 + x],
+      ];
+      expect(bottoms.toSet().length, greaterThan(5), reason: where);
+      final deepest = bottoms.reduce((a, b) => a > b ? a : b);
+      expect(deepest, greaterThan(18), reason: where);
+      expect(bottoms.first, lessThan(deepest), reason: where);
+      expect(bottoms.last, lessThan(deepest), reason: where);
       final tones = moon.image.pixels.where(moonIslands.soil.contains).toSet();
-      expect(tones.length, greaterThanOrEqualTo(5), reason: 'seed $seed');
+      expect(tones.length, greaterThanOrEqualTo(5), reason: where);
+      final pixels = moon.image.pixels.toSet();
+      if (pixels.contains(0xFFFFE08A)) looks.add('base');
+      if (pixels.contains(0xFFF0BC4A)) looks.add('lander');
+      if (pixels.contains(0xFFA9E6FA)) looks.add('ice');
+      if (pixels.contains(0xFF2A1450) || pixels.contains(0xFF0C2B4A)) {
+        looks.add('geode');
+      }
     }
+    expect(looks, {'base', 'lander', 'ice', 'geode'});
   });
 
   test('islands of other worlds use their own colours', () {

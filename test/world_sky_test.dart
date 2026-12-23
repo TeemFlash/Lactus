@@ -1,12 +1,15 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show decodeImageFromList;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game/art/ice_art.dart';
+import 'package:hoop_flick/game/art/island_pixels.dart' show PixelImage;
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
+import 'package:hoop_flick/game/art/star_data.dart';
 import 'package:hoop_flick/game_core/arena_balls.dart';
 import 'package:hoop_flick/game_core/game_session.dart' show Vec2;
 import 'package:hoop_flick/game/art/world_skies.dart';
@@ -83,6 +86,63 @@ void main() {
     expect(top(135), lessThan(top(2)));
     expect(top(135), lessThan(top(267)));
     expect(horizon.at(135, top(135)), lunarSurface.first, reason: 'lit rim');
+  });
+
+  group('the stars over the Moon', () {
+    double apart(
+      (double, double, double, double) a,
+      (double, double, double, double) b,
+    ) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
+
+    final sirius = moonStars.first;
+    final rigel = moonStars.firstWhere((s) => (s.$3 - 0.18).abs() < 0.03);
+    final betelgeuse = moonStars.firstWhere((s) => s.$4 > 1.4 && s.$3 < 0.7);
+    final aldebaran = moonStars.firstWhere(
+      (s) => s.$4 > 1.4 && s.$3 > 0.7 && s.$3 < 1,
+    );
+
+    test('stand as far apart as in the real sky', () {
+      expect(sirius.$3, closeTo(-1.44, 0.05));
+      // Degrees between them, measured on the real sky; the flat map
+      // stretches them a little.
+      expect(apart(rigel, betelgeuse), closeTo(18.6, 1));
+      expect(apart(betelgeuse, aldebaran), closeTo(21.4, 1.2));
+      expect(apart(sirius, betelgeuse), closeTo(27.1, 2.5));
+    });
+
+    test('are not mirrored, and have their own colours', () {
+      // Orion upright: Betelgeuse is upper left of Rigel, Aldebaran is to
+      // the upper right of Betelgeuse and Sirius below them.
+      expect(betelgeuse.$1, lessThan(rigel.$1));
+      expect(betelgeuse.$2, lessThan(rigel.$2));
+      expect(aldebaran.$1, greaterThan(betelgeuse.$1));
+      expect(aldebaran.$2, lessThan(betelgeuse.$2));
+      expect(sirius.$2, greaterThan(rigel.$2));
+      expect(starColor(betelgeuse.$4), isNot(starColor(rigel.$4)));
+    });
+
+    test('are painted where the map puts them', () {
+      final map = StarMap(270, 585);
+      final sky = PixelImage(270, 585);
+      paintStars(sky, map);
+      for (final star in [sirius, rigel, betelgeuse, aldebaran]) {
+        final (x, y) = map.at(star.$1, star.$2);
+        expect(sky.at(x, y), 0xFFFFFFFF);
+      }
+    });
+
+    test('the best known figures light up in turn', () {
+      for (final name in MoonSky.litFigures) {
+        final lines = constellationFigure(name, StarMap(270, 585));
+        expect(lines.pixels.where((c) => c != 0), isNotEmpty, reason: name);
+      }
+      final seen = {
+        for (var t = 1.0; t < 30; t += MoonSky.figureTime)
+          MoonSky.litFigure(t).$1,
+      };
+      expect(seen.length, MoonSky.litFigures.length);
+      expect(MoonSky.litFigure(0).$2, 0);
+    });
   });
 
   test('craters pit the grey dust of the Moon', () {

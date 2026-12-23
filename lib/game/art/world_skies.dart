@@ -466,8 +466,9 @@ class IceSky extends WorldSky {
   }
 }
 
-/// Space over the Moon: a black and indigo sky with the Milky Way, stars
-/// that twinkle, the Earth turning slowly in the upper right and the grey
+/// Space over the Moon: a black and indigo sky with the real stars and
+/// constellations, the Milky Way where it runs among them, the Earth turning
+/// slowly in the upper right and the grey
 /// curve of the Moon below, which sinks away as the ball climbs.
 class MoonSky extends WorldSky {
   /// The turning Earth: [earthFrames] cells of [earthCell] pixels in
@@ -490,6 +491,7 @@ class MoonSky extends WorldSky {
   ];
 
   late Image _sky;
+  late List<Image> _figures;
   late Image _surface;
   late int _surfaceHeight;
   late Image _flag;
@@ -557,14 +559,14 @@ class MoonSky extends WorldSky {
   @override
   void build(int width, int height) {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 12);
-    _milkyWay(sky);
-    scatterStars(
-      sky,
-      count: width ~/ 2,
-      seed: 7,
-      colors: const [0xFF363C66, 0xFF555C8E, 0xFF8890C2],
-    );
+    final map = StarMap(width, height);
+    paintMilkyWay(sky, map);
+    paintFigures(sky, map);
+    paintStars(sky, map);
     _sky = keep(sky);
+    _figures = [
+      for (final name in litFigures) keep(constellationFigure(name, map)),
+    ];
     _surfaceHeight = math.max(16, (height * 0.16).round());
     final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
     // The flag stands on the near slope, left of the middle, until
@@ -573,31 +575,11 @@ class MoonSky extends WorldSky {
     _flag = keep(kazakhFlag(poleHeight: _poleOn(height)));
   }
 
-  /// A faint, clumpy band of dust and crowded stars from the upper left to
-  /// the lower right.
-  void _milkyWay(PixelImage sky) {
-    final width = sky.width;
-    final height = sky.height;
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final line = height * 0.08 + x / width * height * 0.62;
-        final d = (y - line).abs() / (height * 0.09);
-        if (d >= 1) continue;
-        final k = (1 - d) * (0.5 + 0.5 * hash01(x ~/ 6, y ~/ 6, 3));
-        final b = bayer(x, y);
-        if (b < k * 0.5) {
-          sky.put(x, y, k > 0.65 && b < k * 0.2 ? 0xFF2B2763 : 0xFF1A1945);
-        }
-        if (hash01(x, y, 4) < k * 0.03) sky.put(x, y, 0xFFB9B4EE);
-      }
-    }
-  }
-
   @override
   void draw(Canvas canvas, SkyFrame frame) {
     final pixel = frame.pixel;
     blit(canvas, _sky, 0, 0, pixel);
-    _stars(canvas, frame);
+    _constellation(canvas, frame);
     _earth(canvas, frame);
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
     if (y < frame.height) {
@@ -608,29 +590,25 @@ class MoonSky extends WorldSky {
     }
   }
 
-  void _stars(Canvas canvas, SkyFrame frame) {
-    final width = frame.width;
-    final height = frame.height;
-    final pixel = frame.pixel;
-    final count = (width * height / 3600).round();
-    const colors = [Color(0xFFFFFFFF), Color(0xFFFFF1C2), Color(0xFFBFD8FF)];
-    for (var i = 0; i < count; i++) {
-      final x = (hash01(i, 51) * width).floor();
-      final y = ((hash01(i, 52) * height + frame.climb * 0.04) % height)
-          .floor();
-      final twinkle =
-          0.5 +
-          0.5 * math.sin(frame.time * (1 + hash01(i, 53) * 2.5) + i * 1.7);
-      final color = colors[i % colors.length];
-      block(canvas, x, y, 1, 1, color, 0.45 + 0.55 * twinkle, pixel);
-      if (hash01(i, 54) > 0.72 && twinkle > 0.6) {
-        final alpha = (twinkle - 0.6) / 0.4 * 0.7;
-        block(canvas, x - 1, y, 1, 1, color, alpha, pixel);
-        block(canvas, x + 1, y, 1, 1, color, alpha, pixel);
-        block(canvas, x, y - 1, 1, 1, color, alpha, pixel);
-        block(canvas, x, y + 1, 1, 1, color, alpha, pixel);
-      }
-    }
+  /// The best known constellations, which light up one after another; the
+  /// lines of the others only show faintly.
+  static const litFigures = ['Ori', 'Tau', 'Per', 'CMa', 'Aur', 'Ari'];
+
+  /// Seconds each of them stays lit.
+  static const figureTime = 5.0;
+
+  /// Which of [litFigures] is lit at [time], and how strongly.
+  static (int, double) litFigure(double time) {
+    final turn = time / figureTime;
+    return (
+      turn.floor() % litFigures.length,
+      0.6 * math.sin((turn - turn.floor()) * math.pi),
+    );
+  }
+
+  void _constellation(Canvas canvas, SkyFrame frame) {
+    final (index, glow) = litFigure(frame.time);
+    blitFaded(canvas, _figures[index], 0, 0, frame.pixel, glow);
   }
 
   /// Far away, so it stays put on the screen while the ball climbs.
@@ -638,8 +616,9 @@ class MoonSky extends WorldSky {
     final image = earth;
     if (image == null) return;
     final index = earthFrame(frame.time);
-    final left = (frame.width * 0.74).round() - earthCell ~/ 2;
-    final top = (frame.height * 0.3).round() - earthCell ~/ 2;
+    final map = StarMap(frame.width, frame.height);
+    final left = map.earthX - earthCell ~/ 2;
+    final top = map.earthY - earthCell ~/ 2;
     const cell = earthCell * 1.0;
     canvas.drawImageRect(
       image,

@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'dart:ui' show Rect;
 
 import 'island_pixels.dart' show PixelImage;
+import 'noise.dart';
+import 'sky_pixels.dart' show bayer;
+import 'star_data.dart';
 
 /// Art pixels across the flag with its pole, and down its cloth.
 const kazakhFlagWidth = 37;
@@ -159,4 +164,151 @@ void bootprints(PixelImage ground, int x, int y, {int count = 7}) {
     ground.put(px, py, 0xFF62646F);
     ground.put(px + 1, py, 0xFF50525D);
   }
+}
+
+/// The real sky round the Earth on a screen of art pixels: where a point of
+/// `star_data.dart`, in degrees from the middle of the Earth, falls.
+class StarMap {
+  StarMap(this.width, this.height)
+    : scale = width / 60,
+      earthX = (width * 0.74).round(),
+      earthY = (height * 0.3).round();
+
+  final int width;
+  final int height;
+
+  /// Art pixels per degree: the screen is sixty degrees wide.
+  final double scale;
+
+  /// The middle of the Earth, which hangs on the ecliptic in Aries.
+  final int earthX;
+  final int earthY;
+
+  (int, int) at(double x, double y) =>
+      ((earthX + x * scale).round(), (earthY + y * scale).round());
+}
+
+/// Star colours, from blue-white to orange, by their B-V.
+int starColor(double bv) => switch (bv) {
+  < 0.0 => 0xFFBFD4FF,
+  < 0.3 => 0xFFE4ECFF,
+  < 0.7 => 0xFFFFFDF2,
+  < 1.2 => 0xFFFFE6B8,
+  _ => 0xFFFFB987,
+};
+
+/// Lays [color] over what is there, [alpha] strong.
+void _blend(PixelImage image, int x, int y, int color, double alpha) {
+  if (!image.contains(x, y)) return;
+  final under = image.at(x, y);
+  int mix(int shift) {
+    final a = under >> shift & 255;
+    final b = color >> shift & 255;
+    return (a + (b - a) * alpha).round() << shift;
+  }
+
+  image.put(x, y, 0xFF000000 | mix(16) | mix(8) | mix(0));
+}
+
+/// The glow of the Milky Way where it really runs: beside Orion, up through
+/// Auriga and Perseus. Two tones, dithered.
+void paintMilkyWay(PixelImage sky, StarMap map) {
+  double glow(int gx, int gy) =>
+      gy < 0 || gy >= milkyWay.length || gx < 0 || gx >= milkyWay.first.length
+      ? 0
+      : (milkyWay[gy].codeUnitAt(gx) - 48) / 9;
+  for (var y = 0; y < sky.height; y++) {
+    for (var x = 0; x < sky.width; x++) {
+      final gx = (x - map.earthX) / map.scale - milkyWayLeft - 0.5;
+      final gy = (y - map.earthY) / map.scale - milkyWayTop - 0.5;
+      final ix = gx.floor();
+      final iy = gy.floor();
+      final fx = gx - ix;
+      final fy = gy - iy;
+      final top = glow(ix, iy) * (1 - fx) + glow(ix + 1, iy) * fx;
+      final bottom = glow(ix, iy + 1) * (1 - fx) + glow(ix + 1, iy + 1) * fx;
+      final light = top * (1 - fy) + bottom * fy;
+      if (light < 0.02) continue;
+      // Clumps of dust and unresolved stars.
+      final k =
+          light * (0.7 + 1.1 * smoothNoise(x / 9, y / 9, period: 512, seed: 3));
+      final b = bayer(x, y);
+      if (b < k * 1.5) {
+        sky.put(x, y, b < k * 1.5 - 0.55 ? 0xFF2B2763 : 0xFF1A1945);
+      }
+      if (hash01(x, y, 4) < k * 0.03) sky.put(x, y, 0xFF555394);
+    }
+  }
+}
+
+/// The lines of every constellation, faintly.
+void paintFigures(PixelImage sky, StarMap map) {
+  for (final name in moonFigures.keys) {
+    final lines = constellationFigure(name, map);
+    for (var y = 0; y < sky.height; y++) {
+      for (var x = 0; x < sky.width; x++) {
+        final color = lines.at(x, y);
+        if (color != 0) _blend(sky, x, y, color, 0.24);
+      }
+    }
+  }
+}
+
+/// Every star the naked eye sees, in its place, as bright and as blue or
+/// orange as it is. They hold still: without air stars do not twinkle.
+void paintStars(PixelImage sky, StarMap map) {
+  // The brightest last, over their fainter neighbours.
+  for (final (sx, sy, mag, bv) in moonStars.reversed) {
+    final (x, y) = map.at(sx, sy);
+    final color = starColor(bv);
+    void ring(int r, double alpha) {
+      _blend(sky, x - r, y, color, alpha);
+      _blend(sky, x + r, y, color, alpha);
+      _blend(sky, x, y - r, color, alpha);
+      _blend(sky, x, y + r, color, alpha);
+    }
+
+    void corners(double alpha) {
+      for (final (dx, dy) in const [(-1, -1), (1, -1), (-1, 1), (1, 1)]) {
+        _blend(sky, x + dx, y + dy, color, alpha);
+      }
+    }
+
+    if (mag < 1.3) {
+      ring(1, 1);
+      corners(0.8);
+      ring(2, 0.75);
+      ring(3, mag < 0.6 ? 0.45 : 0.25);
+      if (mag < 0) ring(4, 0.35);
+    } else if (mag < 2.2) {
+      ring(1, 0.85);
+      corners(0.3);
+      ring(2, 0.2);
+    } else if (mag < 3.1) {
+      ring(1, 0.4);
+    }
+    final core = mag < 2.2 ? 0xFFFFFFFF : color;
+    _blend(sky, x, y, core, mag < 3.6 ? 1 : (1.45 - mag * 0.18).clamp(0.4, 1));
+  }
+}
+
+/// The lines of one constellation as rows of dots that stop short of the
+/// stars.
+PixelImage constellationFigure(String name, StarMap map) {
+  final image = PixelImage(map.width, map.height);
+  for (final (ax, ay, bx, by) in moonFigures[name]!) {
+    final (x0, y0) = map.at(ax, ay);
+    final (x1, y1) = map.at(bx, by);
+    final dx = x1 - x0;
+    final dy = y1 - y0;
+    final length = math.sqrt(dx * dx + dy * dy);
+    for (var d = 4.0; d <= length - 4; d += 2) {
+      image.put(
+        (x0 + dx * d / length).round(),
+        (y0 + dy * d / length).round(),
+        0xFF8FB4FF,
+      );
+    }
+  }
+  return image;
 }
