@@ -338,42 +338,4 @@ void main() {
     expect(core.ball.position.x, GameConfig.startX);
     expect(core.islands.every((island) => !island.visited), isTrue);
   });
-
-  test('the ball lies on the uneven rock of a meteorite, not above it', () {
-    var landed = 0;
-    for (var seed = 1; seed <= 25; seed++) {
-      final core = GameSession(seed: seed)
-        ..resize(20)
-        ..reset(world: WorldId.moon);
-      for (var hop = 0; hop < 4; hop++) {
-        final offset = const [0.0, 0.5, -0.5, 0.25][hop];
-        final target = core.nextIsland!;
-        jumpToNext(core, offset: offset);
-        expect(core.standing, same(target), reason: 'seed $seed hop $hop');
-        core.update(1);
-        expect(core.rolling, isFalse, reason: 'it comes to rest');
-        final body = core.bodyOf(target, core.world);
-        final at = core.ball.position - Vec2(target.x, target.top);
-        // The nearest rock is one radius away, give or take a pixel.
-        var near = double.infinity;
-        for (var i = 0; i < body.top.length; i++) {
-          if (body.top[i] < 0) continue;
-          final left = body.left(i);
-          final x = at.x.clamp(left, left + IslandBody.unit);
-          final rock = Vec2(x, -body.top[i] * IslandBody.unit);
-          near = math.min(near, (at - rock).length);
-        }
-        expect(
-          near,
-          inInclusiveRange(
-            GameConfig.ballRadius - 0.002,
-            GameConfig.ballRadius + 1.6 * IslandBody.unit,
-          ),
-          reason: 'seed $seed hop $hop',
-        );
-        landed++;
-      }
-    }
-    expect(landed, 100);
-  });
 }

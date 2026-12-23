@@ -1,9 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'noise.dart';
-import 'sky_pixels.dart' show bayer;
-
 /// A small ARGB raster measured in art pixels, not screen pixels. Pure Dart,
 /// so islands can be generated (and tested) without a Flutter engine.
 class PixelImage {
@@ -125,7 +122,7 @@ const iceIslands = IslandPalette(
   flowers: [(0xFF8FF0FF, 0xFFFFFFFF), (0xFFB8C8FF, 0xFFFFFFFF)],
 );
 
-/// Meteorites: dark, pitted stone of brown-grey crust under pale dust.
+/// Grey moon rock under pale dust, with glowing crystals.
 const moonIslands = IslandPalette(
   grassOutline: 0xFF1C1E26,
   grass: [
@@ -137,15 +134,15 @@ const moonIslands = IslandPalette(
     0xFF65676D,
   ],
   soil: [
-    0xFF948B84,
-    0xFF776E68,
-    0xFF5E5651,
-    0xFF4A4440,
-    0xFF3A3533,
-    0xFF2C2828,
-    0xFF201D1F,
+    0xFFA4A6AC,
+    0xFF83868E,
+    0xFF6B6E77,
+    0xFF585B64,
+    0xFF484A53,
+    0xFF3A3C45,
+    0xFF2C2E36,
   ],
-  soilOutline: 0xFF141215,
+  soilOutline: 0xFF14151B,
   rock: [0xFFCBCBC8, 0xFFA5A5A3, 0xFF808183, 0xFF5F6065],
   rockOutline: 0xFF22232A,
   root: [0xFF9C9EA4, 0xFF7C7E85, 0xFF585A61],
@@ -191,7 +188,6 @@ class IslandPixels {
     required this.surfaceY,
     List<int>? solidTop,
     List<int>? solidBottom,
-    this.crest,
   }) : solidTop = solidTop ?? List.filled(image.width, -1),
        solidBottom = solidBottom ?? List.filled(image.width, -1);
 
@@ -203,10 +199,6 @@ class IslandPixels {
   /// game bounces the ball off this outline, pixel for pixel.
   final List<int> solidTop;
   final List<int> solidBottom;
-
-  /// The uneven top of a meteorite, as corners from left to right: art
-  /// pixels from [originX] and below [surfaceY]. Null where the top is flat.
-  final List<(double, double)>? crest;
 
   /// Column under the island's centre.
   final int originX;
@@ -279,13 +271,8 @@ class _IslandBuilder {
       .round()
       .clamp(8, 28);
   late final PixelImage image = PixelImage(
-    w + 2 * side,
-    _top +
-        thickness +
-        bodyDepth +
-        30 +
-        // A meteorite is a round boulder, deeper than an island.
-        (style == IslandStyle.moon ? (w * 0.55).round() : 0),
+    w + 2 * _side,
+    _top + thickness + bodyDepth + 30,
   );
 
   /// Cap rows per column, relative to the walkable line (row 0).
@@ -299,20 +286,11 @@ class _IslandBuilder {
   int _kind(int x, int y) =>
       image.contains(x, y) ? kind[y * image.width + x] : 0;
 
-  /// Room beside the top: a meteorite bulges out wider than its top.
-  late final int side = style == IslandStyle.moon
-      ? _side + (w * 0.14).round()
-      : _side;
-
-  int get x0 => side;
+  int get x0 => _side;
   int get y0 => _top;
 
   IslandPixels build() {
-    if (style == IslandStyle.moon) {
-      _meteoriteShape();
-    } else {
-      _shape();
-    }
+    _shape();
     final solidTop = List.filled(image.width, -1);
     final solidBottom = List.filled(image.width, -1);
     for (var x = 0; x < image.width; x++) {
@@ -340,9 +318,11 @@ class _IslandBuilder {
         if (random.nextDouble() < 0.3) _rock();
         _snowTop();
       case IslandStyle.moon:
-        _paintMeteorite();
+        _paintSoil();
         _paintDust();
+        _craters();
         _pebbles();
+        if (random.nextDouble() < 0.6) _rock();
         _moonTop();
       case IslandStyle.fire:
         _paintSoil();
@@ -359,9 +339,6 @@ class _IslandBuilder {
       surfaceY: y0,
       solidTop: solidTop,
       solidBottom: solidBottom,
-      crest: style == IslandStyle.moon
-          ? [for (final (x, y) in crest) (x - w ~/ 2, y)]
-          : null,
     );
   }
 
@@ -376,14 +353,11 @@ class _IslandBuilder {
     final count = 2 + (w >= 44 ? 1 : 0);
     for (var i = 0; i < count; i++) {
       var x = x0 + ((i + 0.5) / count * w).round() + random.nextInt(5) - 2;
-      final start = style == IslandStyle.moon
-          ? y0 + capTop[(x - x0).clamp(0, w - 1)]
-          : y0;
-      var y = start;
+      var y = y0;
       var length = 0;
       final drift = random.nextBool() ? 1 : -1;
-      while (_kind(x, y) != 0 || y <= start + 1) {
-        if (_kind(x, y) == 0 && y > start + 1) break;
+      while (_kind(x, y) != 0 || y <= y0 + 1) {
+        if (_kind(x, y) == 0 && y > y0 + 1) break;
         image.put(x, y, dark);
         if (_kind(x + 1, y) != 0 && image.at(x + 1, y) != dark) {
           image.put(x + 1, y, lip);
@@ -1106,384 +1080,7 @@ class _IslandBuilder {
 
   // ── Moon ────────────────────────────────────────────────────────────────
 
-  /// The corners of a meteorite's top: columns from its left end, and rows
-  /// below the highest point.
-  final crest = <(double, double)>[];
-
-  /// A meteorite: a shard of dark, pitted stone, broken all round. Its top
-  /// is uneven, a dip, a ridge or a slab in ledges, but nowhere too steep for
-  /// the ball to lie on; below that straight breaks run from corner to
-  /// corner down to a blunt, crooked point.
-  void _meteoriteShape() {
-    double pick(double min, double max) =>
-        min + random.nextDouble() * (max - min);
-    final high = (w * 0.12).clamp(3.0, 9.0);
-    // From the left end: where each corner is, as a share of the width, and
-    // how far down, as a share of [high].
-    final shape = switch (random.nextInt(3)) {
-      // A dip between two knuckles.
-      0 => [
-        (0.0, pick(0.45, 0.8)),
-        (pick(0.16, 0.24), 0.0),
-        (pick(0.40, 0.48), pick(0.5, 0.75)),
-        (pick(0.55, 0.62), pick(0.55, 0.8)),
-        (pick(0.80, 0.86), pick(0.1, 0.3)),
-        (1.0, pick(0.4, 0.6)),
-      ],
-      // One low ridge, broken off to both sides.
-      1 => [
-        (0.0, pick(0.7, 0.95)),
-        (pick(0.12, 0.2), pick(0.4, 0.6)),
-        (pick(0.36, 0.46), 0.0),
-        (pick(0.58, 0.68), pick(0.15, 0.4)),
-        (pick(0.82, 0.88), pick(0.5, 0.7)),
-        (1.0, pick(0.75, 1.0)),
-      ],
-      // A slab that sinks to one end in ledges.
-      _ => [
-        (0.0, pick(0.3, 0.5)),
-        (pick(0.1, 0.16), 0.0),
-        (pick(0.3, 0.38), pick(0.1, 0.3)),
-        (pick(0.5, 0.58), pick(0.5, 0.65)),
-        (pick(0.76, 0.84), pick(0.5, 0.75)),
-        (1.0, pick(0.8, 1.1)),
-      ],
-    };
-    final turned = random.nextBool();
-    final corner = [
-      for (final (at, down) in turned ? shape.reversed : shape)
-        ((turned ? 1 - at : at) * w, down * high),
-    ];
-    // Nowhere steeper than the ball's grip on the stone.
-    const steepest = 0.28;
-    crest.addAll([
-      for (final (x, _) in corner)
-        (
-          x,
-          corner
-              .map((other) => other.$2 + steepest * (other.$1 - x).abs())
-              .reduce(math.min),
-        ),
-    ]);
-    double crestAt(double x) {
-      for (var i = 1; i < crest.length; i++) {
-        final (bx, by) = crest[i];
-        if (x > bx) continue;
-        final (ax, ay) = crest[i - 1];
-        return ay + (by - ay) * (x - ax) / (bx - ax);
-      }
-      return crest.last.$2;
-    }
-
-    for (var x = 0; x < w; x++) {
-      // Never higher than the line the ball rests on.
-      capTop[x] = (math.max(crestAt(x * 1.0), crestAt(x + 1.0)) - 1e-6).ceil();
-      // Dust lies in patches, deepest in the dip.
-      final dust = hash01(x ~/ 4, w, 77) + (capTop[x] > high * 0.5 ? 0.3 : 0);
-      capBottom[x] = capTop[x] + (dust > 0.55 ? 2 : 1);
-    }
-
-    final half = w / 2;
-    final bulge = (w * 0.14).round().clamp(2, side - 2);
-    final room = image.height - y0 - 9.0;
-    final deep = math.min(w * pick(0.62, 0.82), room);
-    final lean = pick(-0.14, 0.14) * w;
-    // The corners below the top, clockwise from the right end of it.
-    final corners = <(double, double)>[
-      (w + bulge * pick(0.35, 1), deep * pick(0.18, 0.34)),
-      (w * pick(0.93, 1.04), deep * pick(0.5, 0.68)),
-      (w * pick(0.74, 0.88) + lean * 0.4, deep * pick(0.8, 0.94)),
-      (half + lean + w * 0.08, deep),
-      (half + lean - w * pick(0.08, 0.18), deep * pick(0.88, 0.97)),
-      (w * pick(0.12, 0.26) + lean * 0.4, deep * pick(0.74, 0.92)),
-      (w * pick(-0.04, 0.07), deep * pick(0.46, 0.66)),
-      (-bulge * pick(0.35, 1), deep * pick(0.14, 0.32)),
-    ];
-    // Smaller breaks between them, knocked in or left standing.
-    final outline = <(double, double)>[...crest];
-    var last = crest.last;
-    for (final corner in [...corners, crest.first]) {
-      final dx = corner.$1 - last.$1;
-      final dy = corner.$2 - last.$2;
-      if (dx * dx + dy * dy > 60) {
-        final at = pick(0.3, 0.7);
-        final out = pick(-0.09, 0.07);
-        outline.add((
-          last.$1 + dx * at + dy * out,
-          last.$2 + dy * at - dx * out,
-        ));
-      }
-      if (corner != crest.first) outline.add(corner);
-      last = corner;
-    }
-    bool inside(double px, double py) {
-      var odd = false;
-      for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-        final (ax, ay) = outline[i];
-        final (bx, by) = outline[j];
-        if ((ay > py) != (by > py) &&
-            px < (bx - ax) * (py - ay) / (by - ay) + ax) {
-          odd = !odd;
-        }
-      }
-      return odd;
-    }
-
-    for (var y = y0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        final cx = x - x0;
-        final row = y - y0;
-        final top = cx >= 0 && cx < w;
-        if (top && row < capTop[cx]) continue;
-        // The walkable top always reaches down into the rock.
-        final held = top && row < capBottom[cx] + 3;
-        if (!held && !inside(cx + 0.5, row + 0.5)) continue;
-        kind[y * image.width + x] = top && row < capBottom[cx] ? 1 : 2;
-        if (top) bodyBottom[cx] = math.max(bodyBottom[cx], row + 1);
-      }
-    }
-  }
-
-  /// The rock of a meteorite, lit like a real boulder. Every pixel gets a
-  /// height: flat breaks that meet in sharp edges, grit on them, and
-  /// shallow pits and cracks. The slope of that relief, lit from the upper
-  /// left, picks the tone, so every face, pit and edge catches the light
-  /// or lies in shade.
-  void _paintMeteorite() {
-    final width = image.width;
-    final height = image.height;
-    final solid = [for (final k in kind) k != 0];
-    final facets = _facets(width, height);
-    // How far each pixel is from the air: a chamfer distance.
-    final far = List<double>.filled(width * height, 0);
-    for (var i = 0; i < far.length; i++) {
-      far[i] = solid[i] ? 1e9 : 0;
-    }
-    void relax(int i, int j, double step) {
-      if (far[j] + step < far[i]) far[i] = far[j] + step;
-    }
-
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final i = y * width + x;
-        if (!solid[i]) continue;
-        if (x == 0 || y == 0) {
-          far[i] = 1;
-          continue;
-        }
-        relax(i, i - 1, 1);
-        relax(i, i - width, 1);
-        relax(i, i - width - 1, 1.41);
-        if (x < width - 1) relax(i, i - width + 1, 1.41);
-      }
-    }
-    for (var y = height - 1; y >= 0; y--) {
-      for (var x = width - 1; x >= 0; x--) {
-        final i = y * width + x;
-        if (!solid[i]) continue;
-        if (x == width - 1 || y == height - 1) {
-          far[i] = 1;
-          continue;
-        }
-        relax(i, i + 1, 1);
-        relax(i, i + width, 1);
-        relax(i, i + width + 1, 1.41);
-        if (x > 0) relax(i, i + width - 1, 1.41);
-      }
-    }
-    // Soft value noise for the lumps.
-    final seed = random.nextInt(1 << 20);
-    double noise(double x, double y, int salt) {
-      final ix = x.floor();
-      final iy = y.floor();
-      final fx = x - ix;
-      final fy = y - iy;
-      double s(double k) => k * k * (3 - 2 * k);
-      final a = hash01(ix, iy, seed + salt);
-      final b = hash01(ix + 1, iy, seed + salt);
-      final c = hash01(ix, iy + 1, seed + salt);
-      final d = hash01(ix + 1, iy + 1, seed + salt);
-      final top = a + (b - a) * s(fx);
-      final bottom = c + (d - c) * s(fx);
-      return top + (bottom - top) * s(fy);
-    }
-
-    final relief = List<double>.filled(width * height, -9);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final i = y * width + x;
-        if (!solid[i]) continue;
-        relief[i] =
-            math.min(facets[i], far[i] * 1.3) +
-            (noise(x / 7, y / 7, 1) - 0.5) * 1.8 +
-            (noise(x / 3, y / 3, 2) - 0.5) * 1.5 +
-            (hash01(x, y, seed + 3) - 0.5) * 0.6;
-      }
-    }
-    // Thumbprint pits, each with a slightly raised lip.
-    final pits = <(double, double, double)>[];
-    final count = 3 + w ~/ 7;
-    for (var tries = 0; tries < count * 8 && pits.length < count; tries++) {
-      final r = 1.4 + random.nextDouble() * 2.2;
-      final px = random.nextInt(width);
-      final py = y0 + 4 + random.nextInt(math.max(1, height - y0 - 4));
-      final i = py * width + px;
-      if (!solid[i] || far[i] < r + 1.5) continue;
-      if (pits.any((q) => (q.$1 - px).abs() + (q.$2 - py).abs() < q.$3 + r)) {
-        continue;
-      }
-      pits.add((px + 0.5, py + 0.5, r));
-      final depth = r * (0.55 + random.nextDouble() * 0.35);
-      for (var y = (py - r - 1).floor(); y <= py + r + 1; y++) {
-        for (var x = (px - r - 1).floor(); x <= px + r + 1; x++) {
-          if (!image.contains(x, y) || !solid[y * width + x]) continue;
-          final d = math.sqrt(
-            math.pow(x + 0.5 - px - 0.5, 2) + math.pow(y + 0.5 - py - 0.5, 2),
-          );
-          if (d < r) {
-            relief[y * width + x] -= depth * (1 - (d / r) * (d / r));
-          } else if (d < r + 1) {
-            relief[y * width + x] += 0.35;
-          }
-        }
-      }
-    }
-    double at(int x, int y, double fallback) {
-      if (!image.contains(x, y)) return fallback;
-      final v = relief[y * width + x];
-      return v < -8 ? fallback : v;
-    }
-
-    // Light from the upper left and a little in front.
-    const lx = -0.6, ly = -0.52, lz = 0.6;
-    final tones = p.soil;
-    // The rock as a whole is a ball: its far side, lower right, is in
-    // shadow whatever the lumps do.
-    var top = height;
-    var bottom = 0;
-    for (var i = 0; i < solid.length; i++) {
-      if (!solid[i]) continue;
-      top = math.min(top, i ~/ width);
-      bottom = math.max(bottom, i ~/ width);
-    }
-    final middleX = x0 + w / 2;
-    final middleY = (top + bottom) / 2;
-    final spanX = w / 2 + side - x0 + 1.0;
-    final spanY = math.max(1.0, (bottom - top) / 2);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final i = y * width + x;
-        if (kind[i] != 2) continue;
-        final h = relief[i];
-        final gx = (at(x + 1, y, h - 2.5) - at(x - 1, y, h - 2.5)) / 2;
-        final gy = (at(x, y + 1, h - 2.5) - at(x, y - 1, h - 2.5)) / 2;
-        final len = math.sqrt(gx * gx + gy * gy + 1);
-        final nx = -gx / len;
-        final ny = -gy / len;
-        final nz = 1 / len;
-        final lambert = math.max(0.0, nx * lx + ny * ly + nz * lz);
-        // Folds and pits hold shadow.
-        final around =
-            (at(x + 1, y, h) +
-                at(x - 1, y, h) +
-                at(x, y + 1, h) +
-                at(x, y - 1, h)) /
-            4;
-        final hollow = (around - h).clamp(0.0, 2.0);
-        final ball =
-            ((x - middleX) / spanX * 0.75 + (y - middleY) / spanY * 0.9).clamp(
-              -1.0,
-              1.3,
-            );
-        var shade =
-            (1 - lambert) * 5.4 +
-            ball * 0.8 +
-            0.5 +
-            hollow * 0.9 +
-            (bayer(x, y) - 0.5) * 0.7 +
-            // Grain in the stone, dark flecks and pale ones.
-            (hash01(x, y, seed + 9) > 0.93 ? 1.1 : 0) -
-            (hash01(x, y, seed + 10) > 0.95 ? 1.1 : 0);
-        // Light thrown back from the ground below catches the underside.
-        if (ny > 0.5 && far[i] < 3) shade -= 1.2;
-        var tone = shade.round().clamp(0, tones.length - 1);
-        final edge = far[i] < 1.2;
-        if (edge) {
-          // A dark rim, softer on the lit shoulder.
-          tone = lambert > 0.55 ? math.max(tone, 4) : -1;
-        }
-        image.put(x, y, tone < 0 ? p.soilOutline : tones[tone]);
-      }
-    }
-    // Some are still warm from their fall: a dull glow deep in the pits on
-    // the lower right.
-    if (random.nextDouble() < 0.45) {
-      for (final (px, py, r) in pits) {
-        if (px < x0 + w * 0.45 || r < 2) continue;
-        final x = px.floor();
-        final y = py.floor();
-        image.put(x, y, 0xFFB8461E);
-        image.put(x + 1, y, 0xFF7A2C1A);
-        image.put(x, y + 1, 0xFF7A2C1A);
-      }
-    }
-  }
-
-  /// The front of a rock as a cut stone: a height for every pixel, the
-  /// lowest of a handful of tilted planes, so that flat faces of all sizes
-  /// meet in straight edges.
-  List<double> _facets(int width, int height) {
-    final middle = x0 + w / 2;
-    final rows = [
-      for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-          if (_kind(x, y) != 0) y,
-    ];
-    final top = rows.reduce(math.min);
-    final bottom = rows.reduce(math.max);
-    final centre = (top + bottom) / 2;
-    final a = w / 2 + 2;
-    final b = (bottom - top) / 2 + 1;
-    final planes = <(double, double, double)>[];
-    void face(double angle, double out, double tilt) {
-      planes.add((math.cos(angle) * tilt / a, math.sin(angle) * tilt / b, out));
-    }
-
-    // Steep faces round the outside, gentler ones towards the middle.
-    final turn = random.nextDouble() * math.pi * 2;
-    final outer = 8 + random.nextInt(3);
-    for (var i = 0; i < outer; i++) {
-      final angle =
-          turn + (i + random.nextDouble() * 0.7) / outer * 2 * math.pi;
-      face(angle, 1.35 + random.nextDouble() * 0.3, 1.5);
-    }
-    final inner = 4 + random.nextInt(2);
-    for (var i = 0; i < inner; i++) {
-      final angle =
-          -turn + (i + random.nextDouble() * 0.8) / inner * 2 * math.pi;
-      face(
-        angle,
-        0.9 + random.nextDouble() * 0.12,
-        0.45 + random.nextDouble() * 0.35,
-      );
-    }
-    final rise = math.min(a, b) * 0.62;
-    return [
-      for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-          rise *
-              planes.fold(
-                2.0,
-                (least, plane) => math.min(
-                  least,
-                  plane.$3 - plane.$1 * (x - middle) - plane.$2 * (y - centre),
-                ),
-              ),
-    ];
-  }
-
-  /// Grey dust settled in patches on the uneven top, with bare, lit rock
-  /// between them.
+  /// Pale dust over the rock: a crisp outline and soft grey layers.
   void _paintDust() {
     final g = p.grass;
     for (var cx = 0; cx < w; cx++) {
@@ -1492,35 +1089,68 @@ class _IslandBuilder {
       final bottom = y0 + capBottom[cx];
       for (var y = top; y < bottom; y++) {
         final row = y - top;
-        final air =
-            _kind(x, y - 1) == 0 ||
-            _kind(x - 1, y) == 0 ||
-            _kind(x + 1, y) == 0 ||
-            _kind(x, y + 1) == 0;
+        final fromBottom = bottom - 1 - y;
+        final airAbove = _kind(x, y - 1) == 0;
+        final airSide = _kind(x - 1, y) == 0 || _kind(x + 1, y) == 0;
+        final airBelow = _kind(x, y + 1) == 0;
         int color;
-        if (style == IslandStyle.moon) {
-          // The edge against the sky catches the light.
-          color = bottom - top < 2
-              ? (random.nextDouble() < 0.3 ? p.soil[1] : p.soil[0])
-              : row == 0
-              ? (random.nextDouble() < 0.3 ? g[3] : g[2])
-              : g[4];
-        } else if (air) {
+        if (airAbove || airSide || airBelow) {
           color = p.grassOutline;
         } else if (row == 1) {
-          color = random.nextDouble() < 0.2 ? g[1] : g[2];
+          color = random.nextDouble() < 0.25 ? g[0] : g[1];
+        } else if (fromBottom <= 1) {
+          color = fromBottom == 0 ? g[5] : g[4];
         } else {
-          color = random.nextDouble() < 0.3 ? g[4] : g[3];
+          final r = random.nextDouble();
+          color = r < 0.2 ? g[1] : (r < 0.5 ? g[3] : g[2]);
         }
         image.put(x, y, color);
       }
-      // Dust trickles a pixel or two down into the rock.
-      final spill = random.nextDouble() < 0.35 ? _range(1, 2) : 0;
-      for (var k = 0; k < spill; k++) {
-        final y = bottom + k;
-        if (_kind(x, y) != 2 || _kind(x, y + 1) == 0) break;
-        image.put(x, y, k == 0 ? g[4] : g[5]);
+    }
+  }
+
+  /// Craters pit the rock: a dark bowl, shaded on the side towards the
+  /// light and lit on the far rim, with dark grains of regolith around them.
+  void _craters() {
+    final count = _range(2, 3 + w ~/ 10);
+    for (var i = 0; i < count; i++) {
+      final cx = _range(3, w - 4);
+      final depth = bodyBottom[cx] - capBottom[cx];
+      final r = _range(2, math.max(2, math.min(5, depth ~/ 3)));
+      if (depth < 2 * r + 2) continue;
+      final x = x0 + cx;
+      final y =
+          y0 + capBottom[cx] + _range(r + 1, math.max(r + 1, depth - r - 2));
+      for (var dy = -r - 1; dy <= r + 1; dy++) {
+        for (var dx = -r - 1; dx <= r + 1; dx++) {
+          final px = x + dx;
+          final py = y + dy;
+          if (_kind(px, py) != 2 || image.at(px, py) == p.soilOutline) {
+            continue;
+          }
+          final d = math.sqrt(dx * dx + dy * dy * 1.4);
+          if (d <= r - 0.4) {
+            // The bowl: in shadow under the near (upper left) rim.
+            image.put(px, py, dx + dy < 0 ? p.soil[6] : p.soil[3]);
+          } else if (d <= r + 0.7) {
+            if (dx + dy > 0) image.put(px, py, p.soil[0]);
+            if (dx + dy < -1) image.put(px, py, p.soil[5]);
+          }
+        }
       }
+    }
+    // Dark grains scattered over the rock.
+    final grains = w * 2;
+    for (var i = 0; i < grains; i++) {
+      final cx = _range(1, w - 2);
+      final depth = bodyBottom[cx] - capBottom[cx];
+      if (depth < 3) continue;
+      final px = x0 + cx;
+      final py = y0 + capBottom[cx] + _range(1, depth - 2);
+      final here = image.at(px, py);
+      if (_kind(px, py) != 2 || here == p.soilOutline) continue;
+      if (here == p.soil[0] || here == p.soil[6]) continue;
+      image.put(px, py, random.nextBool() ? p.soil[5] : p.soil[1]);
     }
   }
 
@@ -1547,6 +1177,10 @@ class _IslandBuilder {
   void _moonTop() {
     var cx = _range(1, 6);
     while (cx < w - 1) {
+      if (capTop[cx] != 0) {
+        cx++;
+        continue;
+      }
       final roll = random.nextDouble();
       if (roll < 0.09) {
         final size = _range(2, 3);
@@ -1555,14 +1189,17 @@ class _IslandBuilder {
             final edge = dy == size - 1 || dx == 0 || dx == size;
             image.under(
               x0 + cx + dx,
-              y0 + capTop[cx] - 1 - dy,
+              y0 - 1 - dy,
               edge ? p.rockOutline : (dx < size / 2 ? p.rock[0] : p.rock[2]),
             );
           }
         }
         cx += size + _range(3, 6);
+      } else if (roll < 0.13 && w >= 30) {
+        _crystal(x0 + cx, y0 - 1);
+        cx += _range(4, 7);
       } else if (roll < 0.3) {
-        image.under(x0 + cx, y0 + capTop[cx] - 1, p.grass[3]);
+        image.under(x0 + cx, y0 - 1, p.grass[3]);
         cx += _range(2, 4);
       } else {
         cx += _range(1, 3);

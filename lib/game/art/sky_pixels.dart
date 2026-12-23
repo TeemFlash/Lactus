@@ -192,16 +192,8 @@ const lunarSurface = [
   0xFF50525D,
 ];
 
-/// The curve of the Moon under the ball, [height] pixels tall at the middle,
-/// seen low across the ground: rolling grey dust with craters squashed by
-/// perspective, larger nearer the viewer, low rugged highlands on the far
-/// curve and boulders strewn about.
-///
-/// Every pixel gets a height, and the sun low on the left lights its slope:
-/// the far walls of the craters and the faces of the hills turned to the
-/// sun are bright, the walls turned away are dark, and the rims cast long
-/// shadows into the bowls. Darker seas of old lava lie in patches, and a
-/// young crater throws bright rays over the dust.
+/// The curve of the Moon under the ball, [height] pixels tall at the middle:
+/// grey dust with low hills and craters squashed by perspective.
 PixelImage lunarHorizon({
   required int width,
   required int height,
@@ -217,17 +209,7 @@ PixelImage lunarHorizon({
         rise: 3 + random.nextDouble() * 6,
       ),
   ];
-  // Rugged highlands on the far curve.
-  final peaks = [
-    for (var i = 0; i < 3 + width ~/ 70; i++)
-      (
-        x: random.nextDouble() * width,
-        rise: 2 + random.nextDouble() * 5,
-        slope: 0.35 + random.nextDouble() * 0.4,
-      ),
-  ];
-  final skyline = List<int>.filled(width, height);
-  final ridge = List<double>.filled(width, 0);
+  final tops = List<int>.filled(width, 0);
   for (var x = 0; x < width; x++) {
     final u = x / math.max(1, width - 1) - 0.5;
     var top = height * 0.72 - u * u * height * 0.9;
@@ -235,170 +217,46 @@ PixelImage lunarHorizon({
       final d = (x - hill.x) / hill.width;
       if (d.abs() < 1) top += hill.rise * (1 - d * d);
     }
-    var peak = 0.0;
-    for (final p in peaks) {
-      peak = math.max(peak, p.rise - (x - p.x).abs() * p.slope);
-    }
-    peak += (hash01(x ~/ 2, seed, 9) - 0.5) * 1.2 * math.min(1, peak);
-    ridge[x] = peak;
-    final rows = (top + math.max(0, peak)).round().clamp(1, height);
-    skyline[x] = height - rows;
-  }
-
-  // The height of the ground: rolling dust, highlands and craters.
-  final relief = List<double>.filled(width * height, 0);
-  double near(int y) => (y / height).clamp(0.0, 1.0);
-  for (var y = 0; y < height; y++) {
-    final s = 0.35 + 0.65 * near(y);
-    for (var x = 0; x < width; x++) {
-      if (y < skyline[x]) continue;
-      final roll = smoothNoise(
-        x / (16 * s),
-        y / (5 * s),
-        period: 4096,
-        seed: seed + 1,
-      );
-      final grit = smoothNoise(x / 1.6, y / 1.2, period: 4096, seed: seed + 2);
-      // The highlands stand up from the far curve.
-      final rise = math.max(0.0, ridge[x] - (y - skyline[x]) * 0.6);
-      relief[y * width + x] = roll * 3 * s + grit * 0.5 + rise * 1.4;
-    }
-  }
-  final craters = <({double x, double y, double r, double squash})>[];
-  for (var i = 0; i < 9 + width ~/ 30; i++) {
-    final x = random.nextDouble() * width;
-    final cx = x.floor().clamp(0, width - 1);
-    final room = height - 1 - skyline[cx];
-    if (room < 8) continue;
-    final y = skyline[cx] + 3 + random.nextDouble() * (room - 4);
-    final k = near(y.round());
-    final r = (2.5 + k * 11) * (0.6 + random.nextDouble() * 0.8);
-    craters.add((x: x, y: y, r: r, squash: 0.26 + 0.16 * k));
-  }
-  for (final c in craters) {
-    final ry = c.r * c.squash;
-    for (var y = (c.y - ry * 1.8).floor(); y <= (c.y + ry * 1.8).ceil(); y++) {
-      for (
-        var x = (c.x - c.r * 1.8).floor();
-        x <= (c.x + c.r * 1.8).ceil();
-        x++
-      ) {
-        if (x < 0 || x >= width || y < 0 || y >= height) continue;
-        if (y < skyline[x]) continue;
-        final dx = (x - c.x) / c.r;
-        final dy = (y - c.y) / ry;
-        final d = math.sqrt(dx * dx + dy * dy);
-        var h = 0.0;
-        if (d < 1) h -= c.r * 0.45 * (1 - d * d);
-        h += c.r * 0.28 * math.exp(-math.pow((d - 1) / 0.2, 2));
-        relief[y * width + x] += h;
-      }
-    }
-  }
-  double at(int x, int y) {
-    final cx = x.clamp(0, width - 1);
-    final cy = y.clamp(0, height - 1);
-    if (cy < skyline[cx]) return relief[(skyline[cx]) * width + cx];
-    return relief[cy * width + cx];
-  }
-
-  // Seas of old lava: broad, darker patches.
-  double sea(int x, int y) {
-    final s = 0.35 + 0.65 * near(y);
-    final n = smoothNoise(x / (40 * s), y / (12 * s), period: 4096, seed: seed);
-    return ((n - 0.55) * 3).clamp(0.0, 1.0);
-  }
-
-  const lx = -0.82;
-  const ly = -0.2;
-  const lz = 0.54;
-  const tanSun = 0.85;
-  const shadow = 0xFF3C3E48;
-  for (var y = 0; y < height; y++) {
-    final k = near(y);
-    // Perspective squashes the ground: a row is worth several columns.
-    final squash = 1 / (0.26 + 0.16 * k);
-    for (var x = 0; x < width; x++) {
-      if (y < skyline[x]) continue;
-      final h = at(x, y);
-      final gx = (at(x + 1, y) - at(x - 1, y)) / 2;
-      final gy = (at(x, y + 1) - at(x, y - 1)) / 2 / squash;
-      final length = math.sqrt(gx * gx + gy * gy + 1);
-      var light = (-gx * lx - gy * ly + lz) / length;
-      // Long shadows from whatever stands between this pixel and the sun.
-      var shade = false;
-      for (var step = 1; step <= 16; step++) {
-        if (at(x - step, y) > h + step * tanSun) {
-          shade = true;
-          break;
-        }
-      }
-      light -= sea(x, y) * 0.14 + k * 0.1;
-      light += (hash01(x, y, seed + 5) - 0.5) * 0.08;
-      int color;
-      if (shade) {
-        color = light > 0.5 ? lunarSurface[5] : shadow;
-      } else {
-        final t = light + (bayer(x, y) - 0.5) * 0.05;
-        color = t > 0.78
-            ? lunarSurface[0]
-            : (t > 0.64
-                  ? lunarSurface[1]
-                  : (t > 0.52
-                        ? lunarSurface[2]
-                        : (t > 0.42
-                              ? lunarSurface[3]
-                              : (t > 0.32
-                                    ? lunarSurface[4]
-                                    : lunarSurface[5]))));
-      }
+    tops[x] = top.round().clamp(1, height);
+    for (var up = 0; up < tops[x]; up++) {
+      final depth = tops[x] - 1 - up;
+      final y = height - 1 - up;
+      final color = switch (depth) {
+        0 => lunarSurface[0],
+        1 || 2 => lunarSurface[1],
+        _ =>
+          lunarSurface[(2 + depth / height * 6 + bayer(x, y) * 1.2)
+              .floor()
+              .clamp(2, lunarSurface.length - 1)],
+      };
       image.put(x, y, color);
     }
   }
-  // A young crater throws bright rays over the dust.
-  if (craters.isNotEmpty) {
-    final young = craters.reduce(
-      (a, b) => a.r > b.r && a.y < height * 0.8 ? a : b,
-    );
-    final rays = 7 + random.nextInt(4);
-    for (var i = 0; i < rays; i++) {
-      final angle = i / rays * math.pi * 2 + random.nextDouble() * 0.4;
-      final reach = young.r * (2.2 + random.nextDouble() * 2.4);
-      for (var d = young.r * 1.2; d < reach; d += 0.7) {
-        final x = (young.x + math.cos(angle) * d).round();
-        final y = (young.y + math.sin(angle) * d * young.squash).round();
-        if (x < 0 || x >= width || y < 0 || y >= height) continue;
-        if (y <= skyline[x]) continue;
-        if (bayer(x, y) > 1 - (d - young.r) / reach * 0.9) continue;
-        final c = image.at(x, y);
-        if (c == shadow) continue;
-        image.put(x, y, c == lunarSurface[0] ? c : lunarSurface[1]);
-      }
-    }
-  }
-  // Boulders, each with a lit top and a shadow trailing away from the sun.
-  for (var i = 0; i < 10 + width ~/ 25; i++) {
-    final x = random.nextInt(width);
-    final room = height - 1 - skyline[x];
-    if (room < 4) continue;
-    final y = skyline[x] + 2 + random.nextInt(room - 2);
-    final size = 1 + (near(y) * 2.5 * random.nextDouble()).round();
-    for (var dy = 0; dy < size; dy++) {
-      for (var dx = 0; dx < size + 1; dx++) {
-        image.put(
-          x + dx,
-          y - dy,
-          dy == size - 1 && dx < size ? lunarSurface[0] : lunarSurface[2],
+  // Craters, larger nearer the viewer.
+  for (var i = 0; i < 9; i++) {
+    final cx = random.nextInt(width);
+    final depthFromTop = 4 + random.nextDouble() * (tops[cx] - 8);
+    if (tops[cx] < 10) continue;
+    final cy = height - tops[cx] + depthFromTop.round();
+    final near = depthFromTop / tops[cx];
+    final rx = (3 + near * 9 + random.nextDouble() * 3).round();
+    final ry = math.max(1, (rx * 0.32).round());
+    for (var dy = -ry - 1; dy <= ry + 1; dy++) {
+      for (var dx = -rx - 1; dx <= rx + 1; dx++) {
+        final px = cx + dx;
+        final py = cy + dy;
+        if (image.at(px, py) == 0) continue;
+        final d = math.sqrt(
+          math.pow(dx / (rx + 0.5), 2) + math.pow(dy / (ry + 0.5), 2),
         );
+        if (d <= 0.78) {
+          // The bowl: its far wall faces the light, the near one is dark.
+          image.put(px, py, dy <= 0 ? lunarSurface[3] : lunarSurface[5]);
+        } else if (d <= 1.12) {
+          image.put(px, py, dy > 0 ? lunarSurface[1] : lunarSurface[4]);
+        }
       }
     }
-    for (var k = 0; k < size * 2 + 1; k++) {
-      image.put(x + size + 1 + k, y, shadow);
-    }
-  }
-  // The far rim catches the sun.
-  for (var x = 0; x < width; x++) {
-    if (skyline[x] < height) image.put(x, skyline[x], lunarSurface[0]);
   }
   return image;
 }

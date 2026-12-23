@@ -553,7 +553,7 @@ class GameSession {
   /// Where a throw with [drag] would come down, flown with the real
   /// physics against the islands as they are now; null if it falls off the
   /// screen first. Tests and the bot use it to plan throws.
-  ({Touchdown touch, Vec2 velocity, double along})? predictLanding(Vec2 drag) {
+  ({Touchdown touch, Vec2 velocity})? predictLanding(Vec2 drag) {
     final ball = Ball(
       position: _throwOrigin,
       velocity: drag * (-launchSpeed / GameConfig.maxDrag),
@@ -562,11 +562,7 @@ class GameSession {
       for (var tick = 1; tick <= 1200; tick++) {
         advance(tick);
         if (_flightTick(ball) case final touch?) {
-          return (
-            touch: touch,
-            velocity: ball.velocity,
-            along: touch.x - (touch.island?.x ?? 0),
-          );
+          return (touch: touch, velocity: ball.velocity);
         }
         if (ball.position.y < cameraBottom - 2 && ball.velocity.y < 0) break;
       }
@@ -799,24 +795,6 @@ class GameSession {
       final top = island.top;
       // A floating island may have risen to meet the ball this tick.
       final was = math.min(island.lastTop, top);
-      if (_bodyOf(island).crest case final crest?) {
-        // An uneven top: the ball's centre comes down to where it rests.
-        final x = target.position.x;
-        final rest = island.top + lineRest(crest, x - island.x, r);
-        if (!rest.isFinite || target.position.y >= rest) continue;
-        if ((x - island.x).abs() >
-            island.halfWidth + r * GameConfig.landSlack) {
-          continue;
-        }
-        final before = (previous.x - island.x).abs() <= island.halfWidth
-            ? lineRest(crest, previous.x - island.x, r)
-            : double.infinity;
-        final line = math.min(rest, island.top + before) - (top - was);
-        if (previous.y < line - 1e-6) continue;
-        if (best != null && rest - r <= best.top) continue;
-        best = (island: island, top: rest - r, x: x);
-        continue;
-      }
       if (from < was || to >= top) continue;
       if (best != null && top <= best.top) continue;
       final x = from == to
@@ -911,7 +889,7 @@ class GameSession {
   }
 
   /// Height of the ball's centre resting at [x] on what it stands on: an
-  /// island's top, its corners rounded by the ball, or the hill. Minus
+  /// island's flat top, its corners rounded by the ball, or the hill. Minus
   /// infinity past an island's corner, where nothing holds it up.
   /// On the hill, ground higher than [ceiling] is left out: it is a wall
   /// beside the ball, not ground under it.
@@ -920,9 +898,6 @@ class GameSession {
     final island = standing;
     if (island == null) {
       return groundRest(_floorAt(ball.position), x, r, ceiling: ceiling);
-    }
-    if (_bodyOf(island).crest case final crest?) {
-      return island.top + lineRest(crest, x - island.x, r);
     }
     final out = (x - island.x).abs() - island.halfWidth;
     if (out <= 0) return island.top + r;
@@ -984,11 +959,7 @@ class GameSession {
     final y0 = ball.position.y;
     final slope = _restSlope(x0);
     final norm = math.sqrt(1 + slope * slope);
-    // The rough stone of a meteorite holds the ball: it rolls on there as it
-    // would on the level, until it is past the edge.
-    final grips =
-        standing != null && _bodyOf(standing!).crest != null && !_pastEdge(x0);
-    final pull = grips ? 0.0 : -gravity * GameConfig.rollInertia * slope / norm;
+    final pull = -gravity * GameConfig.rollInertia * slope / norm;
     // On an island's corner nothing holds the ball: friction lets go.
     final friction = _pastEdge(x0) ? 0.0 : rollFriction;
     final before = _rollSpeed;
@@ -1541,15 +1512,10 @@ class GameSession {
     final maxX = GameConfig.worldWidth - minX;
     // Wherever the ball stops on this island, it must be able to rise past
     // the side of the next one, not straight into its rock: the two never
-    // overlap. A meteorite bulges out wider than its top.
-    final bulge = _world == WorldId.moon ? 1.3 : 1.0;
+    // overlap.
     final shiftMin = math.max(
       GameConfig.islandShiftMin,
-      halfWidth * bulge +
-          (previous?.halfWidth ?? 0) +
-          ballRadius +
-          0.3 +
-          2 * drift,
+      halfWidth + (previous?.halfWidth ?? 0) + ballRadius + 0.3 + 2 * drift,
     );
     final shift =
         shiftMin +

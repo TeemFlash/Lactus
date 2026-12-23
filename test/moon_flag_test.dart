@@ -7,7 +7,7 @@ import 'input_widget_test.dart' show bootGame;
 import 'island_helpers.dart';
 
 void main() {
-  /// Share of the flag's cloth that meteorites and the ball cover.
+  /// Share of the flag's cloth that islands and the ball cover.
   double covered(HoopFlickGame game) {
     final core = game.core;
     final cloth = game.flagCloth!;
@@ -65,7 +65,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('meteorites leave the flag in view on the way to the Moon', (
+  testWidgets('islands leave the flag in view on the way to the Moon', (
     tester,
   ) async {
     final game = await bootGame(tester, debugInput: false);

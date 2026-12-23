@@ -12,7 +12,7 @@ enum WorldId {
   ice(scoreMultiplier: 2, slides: true, freezes: true),
 
   /// The Moon: low gravity gives slow, floaty arcs that reach a little
-  /// further for the same drag, and the meteorites float about.
+  /// further for the same drag, and the islands float about.
   moon(scoreMultiplier: 2, gravityScale: 0.4, reachScale: 1.15, drifts: true),
 
   /// The Ember Lands: lava rises from below and catches a ball that waits

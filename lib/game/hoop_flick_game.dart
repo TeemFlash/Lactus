@@ -281,7 +281,7 @@ class HoopFlickGame extends FlameGame {
   double get _hillTop =>
       core.ground.fold(0.0, (top, point) => math.max(top, point.y));
 
-  /// Finds the flag of the Moon a place where no meteorite hides it as the
+  /// Finds the flag of the Moon a place where no island hides it as the
   /// ball arrives: on the starting hill while that is in view, otherwise on
   /// the horizon.
   void _plantFlag() {

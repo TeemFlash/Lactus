@@ -1,6 +1,5 @@
 import '../config/game_config.dart';
 import '../game/art/island_pixels.dart';
-import 'game_session.dart' show Vec2;
 import 'worlds.dart';
 
 /// The solid outline of an island, pixel for pixel as it is drawn: for each
@@ -8,21 +7,11 @@ import 'worlds.dart';
 /// the walkable line, or -1 where the column is air. Column [origin] starts
 /// at the island's middle.
 class IslandBody {
-  IslandBody({
-    required this.top,
-    required this.bottom,
-    required this.origin,
-    this.crest,
-  });
+  IslandBody({required this.top, required this.bottom, required this.origin});
 
   final List<int> top;
   final List<int> bottom;
   final int origin;
-
-  /// The uneven top of a meteorite, as corners from left to right relative
-  /// to the island's middle and its walkable line, which is its highest
-  /// point. Null where the top is flat.
-  final List<Vec2>? crest;
 
   static const unit = 1 / GameConfig.islandPixelsPerUnit;
 
@@ -62,12 +51,5 @@ IslandBody islandBodyFromArt(int seed, double halfWidth, WorldId world) {
     top: art.solidTop,
     bottom: art.solidBottom,
     origin: art.originX,
-    crest: switch (art.crest) {
-      null => null,
-      final crest => [
-        for (final (x, y) in crest)
-          Vec2(x * IslandBody.unit, -y * IslandBody.unit),
-      ],
-    },
   );
 }

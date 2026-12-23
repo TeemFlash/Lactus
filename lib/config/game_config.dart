@@ -59,7 +59,7 @@ abstract final class GameConfig {
   static const frostTime = 7.0;
   static const frostWeakest = 0.35;
 
-  // The Moon: meteorites float [driftX] u to each side and [driftY] u up
+  // The Moon: islands float [driftX] u to each side and [driftY] u up
   // and down.
   static const driftX = 0.35;
   static const driftY = 0.22;

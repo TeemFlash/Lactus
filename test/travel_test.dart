@@ -113,7 +113,7 @@ void main() {
     expect(core.frost, 0);
   });
 
-  test('on the Moon the meteorites float and carry the ball along', () {
+  test('on the Moon the islands float and carry the ball along', () {
     final core = roundIn(WorldId.moon);
     jumpToNext(core);
     final island = core.standing!;
@@ -135,7 +135,7 @@ void main() {
       expect((island.top - island.baseTop).abs(), lessThanOrEqualTo(0.221));
     }
     expect(moved, greaterThan(0.1));
-    // The planned throw meets the meteorite where it will be.
+    // The planned throw meets the island where it will be.
     for (var hop = 0; hop < 8; hop++) {
       final target = core.nextIsland!;
       jumpToNext(core);
