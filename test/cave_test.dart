@@ -127,7 +127,7 @@ void main() {
     }
   });
 
-  testWidgets('the app starts in the cave and says how to get out', (
+  testWidgets('the app starts in the cave, without a word on the screen', (
     tester,
   ) async {
     final game = await bootGame(tester, debugInput: false);
@@ -135,12 +135,10 @@ void main() {
     game.restart();
     await tester.pump(const Duration(milliseconds: 16));
     expect(game.core.inCave, isTrue);
-    const hint = 'Потяни и отпусти: выпрыгни из пещеры направо';
-    expect(find.text(hint), findsOneWidget);
+    expect(find.textContaining('Потяни'), findsNothing);
     leave(game.core);
     await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(find.text(hint), findsNothing);
+    expect(game.core.inCave, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

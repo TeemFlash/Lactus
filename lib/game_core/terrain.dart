@@ -160,3 +160,26 @@ double groundRest(
   }
   return best;
 }
+
+/// Height of the centre of a ball of radius [r] resting on an open [line]
+/// at [x], round its ends too; minus infinity past them, where nothing holds
+/// it up.
+double lineRest(List<Vec2> line, double x, double r) {
+  var best = double.negativeInfinity;
+  void hold(double at, double height) {
+    final dx = at - x;
+    if (dx.abs() >= r) return;
+    best = math.max(best, height + math.sqrt(r * r - dx * dx));
+  }
+
+  const samples = 16;
+  for (var i = 0; i <= samples; i++) {
+    final p = x - r + 2 * r * i / samples;
+    if (p < line.first.x || p > line.last.x) continue;
+    hold(p, groundHeight(line, p));
+  }
+  for (final corner in line) {
+    hold(corner.x, corner.y);
+  }
+  return best;
+}

@@ -58,18 +58,18 @@ void main() {
     expect(game.turning, isFalse);
     await frames(60);
     expect(core.state, GameState.idle);
-    // The clock of the chase, and what to do.
+    // The clock of the chase.
     final clock = find.byKey(const Key('chase-clock'));
     expect(find.byKey(const Key('chase-badge')), findsOneWidget);
     expect(tester.widget<Text>(clock).data, contains('0:'));
     expect(find.textContaining('30'), findsWidgets);
-    // A wizard takes aim: the hint says to jump.
+    // A wizard takes aim: the game knows, but no text tells.
     for (var i = 0; i < 600 && !game.diveWarning; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(game.diveWarning, isTrue);
     await tester.pump(const Duration(milliseconds: 16));
-    expect(find.textContaining('прыгай'), findsOneWidget);
+    expect(find.textContaining('прыгай'), findsNothing);
     // Left where it is, the ball is caught. The wizard flies off with it
     // first; then the card says what happened.
     for (var i = 0; i < 600 && core.state != GameState.gameOver; i++) {

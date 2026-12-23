@@ -179,10 +179,7 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('game-score'))).dy,
         greaterThanOrEqualTo(44),
       );
-      expect(
-        tester.getBottomRight(find.byKey(const Key('game-hint'))).dy,
-        lessThanOrEqualTo(size.height - 34),
-      );
+      expect(find.byKey(const Key('game-hint')), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -59,8 +59,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The first-hop hint goes away once the ball has landed on an island.
-    expect(find.byKey(const Key('game-hint')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

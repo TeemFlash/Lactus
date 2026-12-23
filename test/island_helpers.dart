@@ -50,6 +50,8 @@ Vec2 dragOnto(
         final drag = velocity * (-GameConfig.maxDrag / top);
         final landing = core.predictLanding(drag);
         if (landing == null || landing.touch.island != target) continue;
+        // Clipping a corner kills the roll, or turns it outwards.
+        if (landing.along.abs() > target.halfWidth) continue;
         // Where the roll after it ends, roughly.
         final along = landing.velocity.x * core.rollKeep;
         final rolled = along.abs() <= GameConfig.rollStopSpeed

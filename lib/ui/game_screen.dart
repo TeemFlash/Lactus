@@ -564,120 +564,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         : null,
   );
 
-  Widget _hint(String text, bool light) {
-    final label = Text(
-      text,
-      key: const Key('game-hint'),
-      textAlign: TextAlign.center,
-      style: _hudTextStyle(light),
-    );
-    final world = _game.core.world;
-    if (world != WorldId.fire && !world.wide) return label;
-    // Over the lava or the busy stands a dark chip keeps it readable.
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: world.wide ? const Color(0xB31A2348) : const Color(0xB33A0E0A),
-        shape: const PixelBorder(unit: 2),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: label,
-      ),
-    );
-  }
-
-  String? get _instruction => switch (_game.core.state) {
-    // The lava warnings come first: they are the ones that cannot wait.
-    GameState.idle || GameState.aiming when _game.eruptionWarning => _t(
-      'Извержение! Лава поднимается быстрее',
-      'Eruption! The lava rises faster',
-    ),
-    GameState.idle || GameState.aiming when _game.lavaWarning => _t(
-      'Лава поднимается, прыгай выше!',
-      'The lava is rising: jump higher!',
-    ),
-    GameState.idle || GameState.aiming when _game.diveWarning => _t(
-      'Волшебник рядом, прыгай!',
-      'A wizard is close: jump!',
-    ),
-    GameState.idle || GameState.aiming when _game.crumbleWarning => _t(
-      'Остров рассыпается, прыгай!',
-      'The island is crumbling: jump!',
-    ),
-    GameState.idle || GameState.aiming when _game.frostWarning => _t(
-      'Мяч замерзает, прыгай скорее!',
-      'The ball is freezing: jump soon!',
-    ),
-    GameState.idle || GameState.aiming
-        when _game.core.chaseWon && _game.core.portal != null =>
-      _t('Ты выстоял! Прыгни в портал', 'You held out! Jump into the portal'),
-    GameState.idle
-        when (_game.core.chaseLeft ?? 0) > GameConfig.chaseTime - 4 =>
-      _t(
-        'Волшебники ловят мяч! Продержись '
-            '${GameConfig.chaseTime.round()} секунд',
-        'Wizards are after the ball! Hold out for '
-            '${GameConfig.chaseTime.round()} seconds',
-      ),
-    GameState.idle ||
-    GameState.aiming when _game.core.strayPortal != null => _t(
-      'Рядом открылся портал, успей прыгнуть!',
-      'A portal opened beside you: jump in before it closes!',
-    ),
-    // At the end of the road the only way on is the portal.
-    GameState.idle
-        when _game.core.portal != null && _game.core.nextIsland == null =>
-      _portalHint(_game.core.portal!.destination),
-    GameState.aiming when _game.core.rolling => _t(
-      'Мяч катится: прыжок слабее',
-      'The ball is rolling: a weaker jump',
-    ),
-    GameState.idle when _game.core.world.wide => _t(
-      'Бросай мяч, а в воздухе бросай ещё',
-      'Throw the ball, then again in mid-air',
-    ),
-    GameState.idle || GameState.aiming when _game.core.inCave => _t(
-      'Потяни и отпусти: выпрыгни из пещеры направо',
-      'Drag and release: jump out of the cave to the right',
-    ),
-    GameState.idle when _game.core.landings == 0 => _t(
-      'Потяни и отпусти, чтобы прыгнуть на остров',
-      'Drag and release to jump onto an island',
-    ),
-    GameState.gameOver when _game.core.catcher != null => _t(
-      'Мяч поймали! Коснись, чтобы начать заново',
-      'The ball was caught! Tap to play again',
-    ),
-    GameState.gameOver => _t(
-      'Потяни, чтобы начать заново',
-      'Drag to play again',
-    ),
-    _ => null,
-  };
-
-  String _portalHint(WorldId destination) => switch (destination) {
-    WorldId.home => _t(
-      'Портал с домиком ведёт домой',
-      'The portal with the house leads home',
-    ),
-    WorldId.ice => _t(
-      'Залети в портал: он ведёт на Ледяной пик',
-      'Fly into the portal to reach Ice Peak',
-    ),
-    WorldId.moon => _t(
-      'Залети в портал: он ведёт на Луну',
-      'Fly into the portal to reach the Moon',
-    ),
-    WorldId.fire => _t(
-      'Залети в портал: он ведёт в Огненные земли',
-      'Fly into the portal to reach the Ember Lands',
-    ),
-    WorldId.stadium => _t(
-      'Залети в портал: он ведёт на Стадион чародеев',
-      'Fly into the portal to reach the Wizard Stadium',
-    ),
-  };
-
   String? get _challengeLabel => _challenge == null
       ? null
       : '${_challenge!.definition.playerNameFor(_profile.language)}\n${_challenge!.labelFor(_profile.language)}';
@@ -798,14 +684,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                     ),
                                     _worldBadge(),
                                   ],
-                                  // The ball starts at the bottom there, so
-                                  // the hint goes to the top.
-                                  if (_game.core.world.wide)
-                                    if (_instruction case final instruction?)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: _hint(instruction, night),
-                                      ),
                                   if (_challengeLabel case final label?)
                                     Text(
                                       label,
@@ -813,8 +691,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                       textAlign: TextAlign.center,
                                       style: _hudTextStyle(night),
                                     ),
-                                  // Diagnostics get the room that is left and
-                                  // never push the hint off a small screen.
+                                  // Diagnostics get the room that is left.
                                   Expanded(
                                     child: widget.debugInput
                                         ? Align(
@@ -834,9 +711,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                           )
                                         : const SizedBox.shrink(),
                                   ),
-                                  if (!_game.core.world.wide)
-                                    if (_instruction case final instruction?)
-                                      _hint(instruction, night),
                                 ],
                               ),
                       ),
@@ -908,7 +782,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               rules: _worldRules(_game.core.world),
                               ink: _worldInk(_game.core.world),
                               accent: _worldAccent(_game.core.world),
-                              // Clear of the clock and the hint at the top.
+                              // Clear of the clock at the top.
                               lower: _game.core.world.chases,
                             ),
                     ),

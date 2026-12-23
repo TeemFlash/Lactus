@@ -608,9 +608,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a stray portal is drawn, hinted at and can be ridden', (
-    tester,
-  ) async {
+  testWidgets('a stray portal is drawn and can be ridden', (tester) async {
     final game = await bootGame(tester, debugInput: false);
     final core = game.core;
     core
@@ -621,7 +619,8 @@ void main() {
     for (var frame = 0; frame < 70; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.text('Рядом открылся портал, успей прыгнуть!'), findsOneWidget);
+    // The ring of sparks says it all: there are no hints on the screen.
+    expect(find.textContaining('портал'), findsNothing);
     core.beginAim(const Vec2.zero());
     core.releaseAim(const Vec2(0, -3));
     core.ball.position = Vec2(stray.x, stray.y - 0.3);
@@ -681,44 +680,15 @@ void main() {
     expect(find.text('Очки ×3 · снизу поднимается лава'), findsOneWidget);
     expect(find.text('ОГНЕННЫЕ ЗЕМЛИ  ×3'), findsOneWidget);
     expect(core.lavaTop, isNotNull);
-    // Wait until the lava shows on screen: the hint warns about it.
+    // Wait until the lava shows on screen.
     for (var frame = 0; frame < 120 && !game.lavaWarning; frame++) {
       await tester.pump(const Duration(milliseconds: 33));
     }
     expect(game.lavaWarning, isTrue);
-    expect(find.text('Лава поднимается, прыгай выше!'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await ride(WorldId.home);
     expect(find.text('СНОВА ДОМА!'), findsOneWidget);
     expect(find.byKey(const Key('world-badge')), findsNothing);
     expect(core.lavaTop, isNull);
-  });
-
-  testWidgets('at the end of a road the hint points to the portal', (
-    tester,
-  ) async {
-    final game = await bootGame(tester, debugInput: false);
-    final core = game.core;
-    expect(find.text('Залети в портал: он ведёт на Ледяной пик'), findsNothing);
-    while (core.nextIsland != null) {
-      core.beginAim(const Vec2.zero());
-      core.releaseAim(dragOnto(core, core.nextIsland!));
-      for (
-        var i = 0;
-        i < 400 && (core.state == GameState.flying || core.rolling);
-        i++
-      ) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await tester.pump(const Duration(milliseconds: 500));
-    }
-    expect(core.standing!.end, isTrue);
-    core.openPortal(destination: WorldId.ice);
-    await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(
-      find.text('Залети в портал: он ведёт на Ледяной пик'),
-      findsOneWidget,
-    );
   });
 }
