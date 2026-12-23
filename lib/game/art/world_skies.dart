@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'island_pixels.dart' show PixelImage;
@@ -491,7 +492,11 @@ class MoonSky extends WorldSky {
   ];
 
   late Image _sky;
-  late List<Image> _figures;
+  Float32List? _lines;
+  var _linesPixel = 0.0;
+  final _line = Paint()
+    ..color = const Color(0x249DB4E8)
+    ..strokeCap = StrokeCap.round;
   late Image _surface;
   late int _surfaceHeight;
   late Image _flag;
@@ -561,12 +566,9 @@ class MoonSky extends WorldSky {
     final sky = bandedSky(width, height, _stops, seam: height ~/ 12);
     final map = StarMap(width, height);
     paintMilkyWay(sky, map);
-    paintFigures(sky, map);
     paintStars(sky, map);
     _sky = keep(sky);
-    _figures = [
-      for (final name in litFigures) keep(constellationFigure(name, map)),
-    ];
+    _lines = null;
     _surfaceHeight = math.max(16, (height * 0.16).round());
     final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
     // The flag stands on the near slope, left of the middle, until
@@ -579,7 +581,7 @@ class MoonSky extends WorldSky {
   void draw(Canvas canvas, SkyFrame frame) {
     final pixel = frame.pixel;
     blit(canvas, _sky, 0, 0, pixel);
-    _constellation(canvas, frame);
+    _constellations(canvas, frame);
     _earth(canvas, frame);
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
     if (y < frame.height) {
@@ -590,25 +592,15 @@ class MoonSky extends WorldSky {
     }
   }
 
-  /// The best known constellations, which light up one after another; the
-  /// lines of the others only show faintly.
-  static const litFigures = ['Ori', 'Tau', 'Per', 'CMa', 'Aur', 'Ari'];
-
-  /// Seconds each of them stays lit.
-  static const figureTime = 5.0;
-
-  /// Which of [litFigures] is lit at [time], and how strongly.
-  static (int, double) litFigure(double time) {
-    final turn = time / figureTime;
-    return (
-      turn.floor() % litFigures.length,
-      0.6 * math.sin((turn - turn.floor()) * math.pi),
-    );
-  }
-
-  void _constellation(Canvas canvas, SkyFrame frame) {
-    final (index, glow) = litFigure(frame.time);
-    blitFaded(canvas, _figures[index], 0, 0, frame.pixel, glow);
+  /// Thin, straight and barely there: seen by whoever looks for them.
+  void _constellations(Canvas canvas, SkyFrame frame) {
+    final pixel = frame.pixel;
+    if (_lines == null || _linesPixel != pixel) {
+      _lines = figureLines(StarMap(frame.width, frame.height), pixel);
+      _linesPixel = pixel;
+    }
+    _line.strokeWidth = pixel * 0.3;
+    canvas.drawRawPoints(PointMode.lines, _lines!, _line);
   }
 
   /// Far away, so it stays put on the screen while the ball climbs.

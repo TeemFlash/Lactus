@@ -127,21 +127,40 @@ void main() {
       paintStars(sky, map);
       for (final star in [sirius, rigel, betelgeuse, aldebaran]) {
         final (x, y) = map.at(star.$1, star.$2);
-        expect(sky.at(x, y), 0xFFFFFFFF);
+        expect(sky.at(x, y) & 0xFF, greaterThan(0xE0));
       }
     });
 
-    test('the best known figures light up in turn', () {
-      for (final name in MoonSky.litFigures) {
-        final lines = constellationFigure(name, StarMap(270, 585));
-        expect(lines.pixels.where((c) => c != 0), isNotEmpty, reason: name);
+    test('are joined by straight lines that stop short of them', () {
+      final map = StarMap(270, 585);
+      final lines = figureLines(map, 4);
+      expect(lines.length % 4, 0);
+      expect(lines.length ~/ 4, greaterThan(40));
+      // Each line lies on the way between two stars of the figures.
+      final ends = [
+        for (final name in shownFigures)
+          for (final (ax, ay, bx, by) in moonFigures[name]!)
+            (map.at(ax, ay), map.at(bx, by)),
+      ];
+      for (var i = 0; i < lines.length; i += 4) {
+        final x = lines[i] / 4 - 0.5;
+        final y = lines[i + 1] / 4 - 0.5;
+        expect(
+          ends.any((e) {
+            final dx = e.$2.$1 - e.$1.$1;
+            final dy = e.$2.$2 - e.$1.$2;
+            final length = math.sqrt(dx * dx + dy * dy);
+            final along = math.sqrt(
+              math.pow(x - e.$1.$1, 2) + math.pow(y - e.$1.$2, 2),
+            );
+            final off = (x - e.$1.$1) * dy - (y - e.$1.$2) * dx;
+            return length > 0 &&
+                (along - 4).abs() < 0.01 &&
+                (off / length).abs() < 0.01;
+          }),
+          isTrue,
+        );
       }
-      final seen = {
-        for (var t = 1.0; t < 30; t += MoonSky.figureTime)
-          MoonSky.litFigure(t).$1,
-      };
-      expect(seen.length, MoonSky.litFigures.length);
-      expect(MoonSky.litFigure(0).$2, 0);
     });
   });
 

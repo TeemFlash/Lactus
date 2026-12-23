@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'dart:ui' show Rect;
 
@@ -241,17 +242,45 @@ void paintMilkyWay(PixelImage sky, StarMap map) {
   }
 }
 
-/// The lines of every constellation, faintly.
-void paintFigures(PixelImage sky, StarMap map) {
-  for (final name in moonFigures.keys) {
-    final lines = constellationFigure(name, map);
-    for (var y = 0; y < sky.height; y++) {
-      for (var x = 0; x < sky.width; x++) {
-        final color = lines.at(x, y);
-        if (color != 0) _blend(sky, x, y, color, 0.24);
-      }
+/// The constellations whose lines are drawn: those that show whole, or
+/// nearly, on a phone.
+const shownFigures = [
+  'Ori',
+  'Tau',
+  'Per',
+  'CMa',
+  'Aur',
+  'Ari',
+  'Lep',
+  'And',
+  'Tri',
+];
+
+/// The lines of [shownFigures] as pairs of points, x and y, for
+/// `Canvas.drawRawPoints`: straight from star to star, short of each by a
+/// little, [pixel] screen pixels to an art pixel. They are not pixel art on
+/// purpose: a slanting line one art pixel thick would climb in steps.
+Float32List figureLines(StarMap map, double pixel) {
+  const gap = 4.0;
+  final points = <double>[];
+  for (final name in shownFigures) {
+    for (final (ax, ay, bx, by) in moonFigures[name]!) {
+      final (x0, y0) = map.at(ax, ay);
+      final (x1, y1) = map.at(bx, by);
+      final dx = (x1 - x0).toDouble();
+      final dy = (y1 - y0).toDouble();
+      final length = math.sqrt(dx * dx + dy * dy);
+      if (length <= gap * 2 + 1) continue;
+      final k = gap / length;
+      points.addAll([
+        (x0 + 0.5 + dx * k) * pixel,
+        (y0 + 0.5 + dy * k) * pixel,
+        (x1 + 0.5 - dx * k) * pixel,
+        (y1 + 0.5 - dy * k) * pixel,
+      ]);
     }
   }
+  return Float32List.fromList(points);
 }
 
 /// Every star the naked eye sees, in its place, as bright and as blue or
@@ -275,40 +304,15 @@ void paintStars(PixelImage sky, StarMap map) {
     }
 
     if (mag < 1.3) {
-      ring(1, 1);
-      corners(0.8);
-      ring(2, 0.75);
-      ring(3, mag < 0.6 ? 0.45 : 0.25);
-      if (mag < 0) ring(4, 0.35);
+      ring(1, 0.7);
+      corners(0.25);
+      ring(2, 0.25);
     } else if (mag < 2.2) {
-      ring(1, 0.85);
-      corners(0.3);
-      ring(2, 0.2);
-    } else if (mag < 3.1) {
       ring(1, 0.4);
+    } else if (mag < 3.1) {
+      ring(1, 0.15);
     }
     final core = mag < 2.2 ? 0xFFFFFFFF : color;
-    _blend(sky, x, y, core, mag < 3.6 ? 1 : (1.45 - mag * 0.18).clamp(0.4, 1));
+    _blend(sky, x, y, core, (1.25 - mag * 0.17).clamp(0.3, 1));
   }
-}
-
-/// The lines of one constellation as rows of dots that stop short of the
-/// stars.
-PixelImage constellationFigure(String name, StarMap map) {
-  final image = PixelImage(map.width, map.height);
-  for (final (ax, ay, bx, by) in moonFigures[name]!) {
-    final (x0, y0) = map.at(ax, ay);
-    final (x1, y1) = map.at(bx, by);
-    final dx = x1 - x0;
-    final dy = y1 - y0;
-    final length = math.sqrt(dx * dx + dy * dy);
-    for (var d = 4.0; d <= length - 4; d += 2) {
-      image.put(
-        (x0 + dx * d / length).round(),
-        (y0 + dy * d / length).round(),
-        0xFF8FB4FF,
-      );
-    }
-  }
-  return image;
 }
