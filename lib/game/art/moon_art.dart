@@ -157,16 +157,6 @@ PixelImage kazakhFlag({int poleHeight = 38}) {
   return image;
 }
 
-/// Bootprints in the dust: rows of little dark ovals.
-void bootprints(PixelImage ground, int x, int y, {int count = 7}) {
-  for (var i = 0; i < count; i++) {
-    final px = x + i * 4;
-    final py = y + (i.isEven ? 0 : 1);
-    ground.put(px, py, 0xFF62646F);
-    ground.put(px + 1, py, 0xFF50525D);
-  }
-}
-
 /// The real sky round the Earth on a screen of art pixels: where a point of
 /// `star_data.dart`, in degrees from the middle of the Earth, falls.
 class StarMap {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'island_pixels.dart' show PixelImage;
+import 'moon_ground.dart';
 import 'noise.dart';
 
 /// Pure Dart pixel art for the far layers of Ice Peak and the Moon: skies,
@@ -182,84 +183,47 @@ PixelImage mountainRange({
   return image;
 }
 
-/// Colours of the lunar horizon, lit rim first.
-const lunarSurface = [
-  0xFFD6D7DE,
-  0xFFA9ABB4,
-  0xFF8E909A,
-  0xFF767883,
-  0xFF62646F,
-  0xFF50525D,
-];
-
-/// The curve of the Moon under the ball, [height] pixels tall at the middle:
-/// grey dust with low hills and craters squashed by perspective.
-PixelImage lunarHorizon({
+/// The skyline of the Moon below the ball, column by column: a curve with
+/// low hills, leaving room above it for what grows there.
+List<int> lunarSkyline({
   required int width,
   required int height,
   required int seed,
 }) {
-  final image = PixelImage(width, height);
   final random = math.Random(seed);
   final hills = [
     for (var i = 0; i < 4; i++)
       (
         x: random.nextDouble() * width,
         width: 30 + random.nextDouble() * 50,
-        rise: 3 + random.nextDouble() * 6,
+        rise: 2 + random.nextDouble() * 5,
       ),
   ];
-  final tops = List<int>.filled(width, 0);
-  for (var x = 0; x < width; x++) {
-    final u = x / math.max(1, width - 1) - 0.5;
-    var top = height * 0.72 - u * u * height * 0.9;
-    for (final hill in hills) {
-      final d = (x - hill.x) / hill.width;
-      if (d.abs() < 1) top += hill.rise * (1 - d * d);
-    }
-    tops[x] = top.round().clamp(1, height);
-    for (var up = 0; up < tops[x]; up++) {
-      final depth = tops[x] - 1 - up;
-      final y = height - 1 - up;
-      final color = switch (depth) {
-        0 => lunarSurface[0],
-        1 || 2 => lunarSurface[1],
-        _ =>
-          lunarSurface[(2 + depth / height * 6 + bayer(x, y) * 1.2)
-              .floor()
-              .clamp(2, lunarSurface.length - 1)],
-      };
-      image.put(x, y, color);
-    }
-  }
-  // Craters, larger nearer the viewer.
-  for (var i = 0; i < 9; i++) {
-    final cx = random.nextInt(width);
-    final depthFromTop = 4 + random.nextDouble() * (tops[cx] - 8);
-    if (tops[cx] < 10) continue;
-    final cy = height - tops[cx] + depthFromTop.round();
-    final near = depthFromTop / tops[cx];
-    final rx = (3 + near * 9 + random.nextDouble() * 3).round();
-    final ry = math.max(1, (rx * 0.32).round());
-    for (var dy = -ry - 1; dy <= ry + 1; dy++) {
-      for (var dx = -rx - 1; dx <= rx + 1; dx++) {
-        final px = cx + dx;
-        final py = cy + dy;
-        if (image.at(px, py) == 0) continue;
-        final d = math.sqrt(
-          math.pow(dx / (rx + 0.5), 2) + math.pow(dy / (ry + 0.5), 2),
-        );
-        if (d <= 0.78) {
-          // The bowl: its far wall faces the light, the near one is dark.
-          image.put(px, py, dy <= 0 ? lunarSurface[3] : lunarSurface[5]);
-        } else if (d <= 1.12) {
-          image.put(px, py, dy > 0 ? lunarSurface[1] : lunarSurface[4]);
+  return [
+    for (var x = 0; x < width; x++)
+      () {
+        final u = x / math.max(1, width - 1) - 0.5;
+        var top = height * 0.66 - u * u * height * 0.8;
+        for (final hill in hills) {
+          final d = (x - hill.x) / hill.width;
+          if (d.abs() < 1) top += hill.rise * (1 - d * d) * (1 - d * d);
         }
-      }
-    }
-  }
-  return image;
+        return height - top.round().clamp(1, height);
+      }(),
+  ];
 }
+
+/// The ground of the Moon far below the ball, [height] pixels tall.
+PixelImage lunarHorizon({
+  required int width,
+  required int height,
+  required int seed,
+}) => moonGround(
+  height: height,
+  tops: lunarSkyline(width: width, height: height, seed: seed),
+  seed: seed,
+  far: true,
+);
 
 /// Snow over ice, lightest first: the start hill on Ice Peak.
 const snowGround = [
@@ -273,13 +237,12 @@ const snowGround = [
 
 /// Solid ground under a surface line: column x starts at row [tops][x] and
 /// goes down to the bottom edge, with a lit rim and darker dithered layers
-/// deeper down. [craters] pits it like the Moon; otherwise it glints.
+/// deeper down, and glints in it.
 PixelImage groundFill({
   required int height,
   required List<int> tops,
   required List<int> colors,
   required int seed,
-  bool craters = false,
 }) {
   final width = tops.length;
   final image = PixelImage(width, height);
@@ -300,34 +263,10 @@ PixelImage groundFill({
     }
   }
   final random = math.Random(seed);
-  if (craters) {
-    for (var i = 0; i < width ~/ 14; i++) {
-      final cx = random.nextInt(width);
-      final cy = tops[cx] + 5 + random.nextInt(math.max(1, height - tops[cx]));
-      final rx = 2 + random.nextInt(5);
-      final ry = math.max(1, (rx * 0.45).round());
-      for (var dy = -ry - 1; dy <= ry + 1; dy++) {
-        for (var dx = -rx - 1; dx <= rx + 1; dx++) {
-          final px = cx + dx;
-          final py = cy + dy;
-          if (px < 0 || px >= width || py < tops[px] + 3) continue;
-          final d = math.sqrt(
-            math.pow(dx / (rx + 0.5), 2) + math.pow(dy / (ry + 0.5), 2),
-          );
-          if (d <= 0.78) {
-            image.put(px, py, dy <= 0 ? colors[3] : colors[colors.length - 1]);
-          } else if (d <= 1.12) {
-            image.put(px, py, dy > 0 ? colors[1] : colors[4]);
-          }
-        }
-      }
-    }
-  } else {
-    for (var i = 0; i < width ~/ 3; i++) {
-      final x = random.nextInt(width);
-      final y = tops[x] + 2 + random.nextInt(14);
-      if (y < height) image.put(x, y, colors[0]);
-    }
+  for (var i = 0; i < width ~/ 3; i++) {
+    final x = random.nextInt(width);
+    final y = tops[x] + 2 + random.nextInt(14);
+    if (y < height) image.put(x, y, colors[0]);
   }
   return image;
 }

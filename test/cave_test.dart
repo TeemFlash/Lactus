@@ -127,6 +127,23 @@ void main() {
     }
   });
 
+  test('in the other worlds the hill rolls gently, without a cliff', () {
+    for (final world in WorldId.values.where((w) => !w.isHome && !w.wide)) {
+      final core = GameSession()..reset(world: world);
+      for (var x = 0.0; x < 10; x += 0.1) {
+        final step =
+            groundHeight(core.ground, x + 0.1) - groundHeight(core.ground, x);
+        expect(step.abs(), lessThan(0.05), reason: '$world at $x');
+      }
+      // The ball lies still where the round starts.
+      final start = core.ball.position;
+      for (var i = 0; i < 240; i++) {
+        core.update(1 / 120);
+      }
+      expect((core.ball.position - start).length, lessThan(1e-6));
+    }
+  });
+
   testWidgets('the app starts in the cave, without a word on the screen', (
     tester,
   ) async {

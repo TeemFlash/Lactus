@@ -142,8 +142,12 @@ class GameSession {
   late math.Random _random;
   late int roundSeed;
 
-  /// The walkable line of the starting hill.
-  List<Vec2> ground = pixelLandsGround;
+  /// The walkable line of the starting hill of this world. Tests may lay
+  /// another one.
+  List<Vec2> get ground =>
+      _ground ?? (_world.isHome ? pixelLandsGround : farGround);
+  set ground(List<Vec2> line) => _ground = line;
+  List<Vec2>? _ground;
 
   /// The pitch of the Wizard Stadium, level from wall to wall.
   static const _pitch = [

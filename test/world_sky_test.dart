@@ -8,6 +8,7 @@ import 'package:hoop_flick/game/art/ice_art.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart' show PixelImage;
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
+import 'package:hoop_flick/game/art/moon_ground.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/star_data.dart';
 import 'package:hoop_flick/game_core/arena_balls.dart';
@@ -85,7 +86,6 @@ void main() {
 
     expect(top(135), lessThan(top(2)));
     expect(top(135), lessThan(top(267)));
-    expect(horizon.at(135, top(135)), lunarSurface.first, reason: 'lit rim');
   });
 
   group('the stars over the Moon', () {
@@ -164,22 +164,38 @@ void main() {
     });
   });
 
-  test('craters pit the grey dust of the Moon', () {
-    final horizon = lunarHorizon(width: 270, height: 90, seed: 5);
-    final painted = horizon.pixels.where((c) => c != 0).toList();
-    // Every tone of the dust shows somewhere, and nothing else.
-    expect(painted.toSet(), lunarSurface.toSet());
+  test('the ground of the Moon is dust on rock with glowing hollows', () {
+    const room = 80;
+    final tops = [for (var x = 0; x < 270; x++) room + x ~/ 20];
+    final ground = moonGround(height: 280, tops: tops, seed: 3);
+    for (var x = 0; x < tops.length; x++) {
+      expect(ground.at(x, tops[x]), isNot(0), reason: 'surface at $x');
+      expect(ground.at(x, 279), isNot(0), reason: 'solid at $x');
+    }
+    int count(int from, int to, List<int> tones) => [
+      for (var y = from; y < to; y++)
+        for (var x = 0; x < 270; x++)
+          if (tones.contains(ground.at(x, y))) 1,
+    ].length;
+    // Mushrooms over the ground, and light in the hollows under it.
+    expect(count(0, room, mushroomCap), greaterThan(300));
+    expect(count(room + 25, room + 90, moonGlow), greaterThan(60));
+    // Deep down it is as good as black.
+    for (var x = 0; x < 270; x++) {
+      final c = ground.at(x, 279);
+      expect(c >> 16 & 255, lessThan(24));
+      expect(c >> 8 & 255, lessThan(24));
+    }
   });
 
   test('ground starts on its surface line with a lit rim', () {
     final tops = [for (var x = 0; x < 60; x++) 10 + x ~/ 6];
-    for (final craters in [false, true]) {
+    for (final colors in [snowGround, fireGround]) {
       final ground = groundFill(
         height: 40,
         tops: tops,
-        colors: craters ? lunarSurface : snowGround,
+        colors: colors,
         seed: 2,
-        craters: craters,
       );
       for (var x = 0; x < tops.length; x++) {
         expect(ground.at(x, tops[x] - 1), 0, reason: 'air above column $x');

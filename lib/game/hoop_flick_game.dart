@@ -12,6 +12,7 @@ import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/moon_art.dart';
+import 'art/moon_ground.dart';
 import 'art/sky_pixels.dart';
 import 'art/spark_portal.dart';
 import 'art/world_skies.dart';
@@ -93,6 +94,7 @@ class HoopFlickGame extends FlameGame {
   bool _lastCarry = false;
 
   Image? _groundImage;
+  var _groundRoom = 0;
   String? _groundKey;
 
   /// The world drawn last frame, and where the camera was when the ball
@@ -595,28 +597,30 @@ class HoopFlickGame extends FlameGame {
         _pixelArt,
       );
     }
-    if (top * pixel >= size.y) return;
+    if ((top - _groundRoom) * pixel >= size.y) return;
     final width = (size.x / pixel).ceil();
     final key = '${core.world.name}:$width';
     if (_groundKey != key) {
       _groundImage?.dispose();
-      final rows = (hillTop * ppu).ceil() + 2;
-      _groundImage = rasterizePixels(
-        groundFill(
-          height: rows,
-          tops: [
-            for (var x = 0; x < width; x++)
+      final moon = core.world == WorldId.moon;
+      // Room for what grows on the Moon.
+      _groundRoom = moon ? 80 : 0;
+      final rows = (hillTop * ppu).ceil() + 2 + _groundRoom;
+      final tops = [
+        for (var x = 0; x < width; x++)
+          _groundRoom +
               ((hillTop - groundHeight(core.ground, (x + 0.5) / ppu)) * ppu)
                   .round(),
-          ],
-          colors: switch (core.world) {
-            WorldId.ice => snowGround,
-            WorldId.fire => fireGround,
-            _ => lunarSurface,
-          },
-          seed: 3,
-          craters: core.world == WorldId.moon,
-        ),
+      ];
+      _groundImage = rasterizePixels(
+        moon
+            ? moonGround(height: rows, tops: tops, seed: 3)
+            : groundFill(
+                height: rows,
+                tops: tops,
+                colors: core.world == WorldId.ice ? snowGround : fireGround,
+                seed: 3,
+              ),
       );
       _groundKey = key;
     }
@@ -624,7 +628,12 @@ class HoopFlickGame extends FlameGame {
     canvas.drawImageRect(
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      Rect.fromLTWH(0, top * pixel, image.width * pixel, image.height * pixel),
+      Rect.fromLTWH(
+        0,
+        (top - _groundRoom) * pixel,
+        image.width * pixel,
+        image.height * pixel,
+      ),
       _pixelArt,
     );
   }

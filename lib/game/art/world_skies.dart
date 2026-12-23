@@ -499,6 +499,7 @@ class MoonSky extends WorldSky {
     ..strokeCap = StrokeCap.round;
   late Image _surface;
   late int _surfaceHeight;
+  late List<int> _skyline;
   late Image _flag;
   var _flagX = 0;
   var _flagGround = 0;
@@ -520,18 +521,15 @@ class MoonSky extends WorldSky {
       _flagX = -1;
       return;
     }
-    final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
     final top = height - _surfaceHeight - _poleOn(height) + 3;
     final x = clearFlagSpot(
       from: 3,
       to: width - kazakhFlagWidth - 3,
       near: (width * 0.2).round(),
-      topAt: (x) => top + _horizonAt(surface, x),
+      topAt: (x) => top + _skyline[x + 1],
       rocks: rocks,
     );
-    if (x == _flagX) return;
-    drop(_surface);
-    _plant(surface, x);
+    _plant(x);
   }
 
   /// The top left corner of the flag after a climb of [climb] art pixels.
@@ -540,25 +538,10 @@ class MoonSky extends WorldSky {
 
   int _flagTop(int surfaceTop) => surfaceTop + _flagGround - _flag.height + 1;
 
-  static int _horizonAt(PixelImage surface, int x) {
-    var ground = 0;
-    while (ground < surface.height - 1 && surface.at(x + 1, ground) == 0) {
-      ground++;
-    }
-    return ground;
-  }
-
-  /// Digs the flag in at [x] on the bare [surface], with prints around it.
-  void _plant(PixelImage surface, int x) {
+  /// Digs the flag in at column [x].
+  void _plant(int x) {
     _flagX = x;
-    _flagGround = _horizonAt(surface, x) + 3;
-    bootprints(surface, _flagX + 6, _flagGround + 2);
-    bootprints(surface, _flagX - 26, _flagGround + 5, count: 5);
-    // The pole's shadow across the dust.
-    for (var i = 0; i < 12; i++) {
-      surface.put(_flagX + 2 + i, _flagGround + 1, 0xFF50525D);
-    }
-    _surface = keep(surface);
+    _flagGround = _skyline[x + 1] + 3;
   }
 
   @override
@@ -569,11 +552,14 @@ class MoonSky extends WorldSky {
     paintStars(sky, map);
     _sky = keep(sky);
     _lines = null;
-    _surfaceHeight = math.max(16, (height * 0.16).round());
-    final surface = lunarHorizon(width: width, height: _surfaceHeight, seed: 5);
+    _surfaceHeight = math.max(16, (height * 0.19).round());
+    _skyline = lunarSkyline(width: width, height: _surfaceHeight, seed: 5);
+    _surface = keep(
+      lunarHorizon(width: width, height: _surfaceHeight, seed: 5),
+    );
     // The flag stands on the near slope, left of the middle, until
     // [plantFlag] finds it a better place.
-    _plant(surface, (width * 0.2).round());
+    _plant((width * 0.2).round());
     _flag = keep(kazakhFlag(poleHeight: _poleOn(height)));
   }
 

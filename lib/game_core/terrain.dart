@@ -6,7 +6,7 @@ import 'game_session.dart' show Vec2;
 /// bright top edge of its grass, traced from the owner's Gemini picture (x
 /// across the 10 u court, y up from the picture's bottom). A mound on the
 /// left, a flat, a slope down to the cliff over the cave, and low ground on
-/// the right. In the other worlds the same hill has no cave.
+/// the right.
 const pixelLandsGround = <Vec2>[
   Vec2(0, 6.05),
   Vec2(1.22, 6.05),
@@ -38,6 +38,30 @@ const pixelLandsGround = <Vec2>[
   Vec2(7.28, 3.09),
   Vec2(7.38, 3.20),
   Vec2(10, 3.20),
+];
+
+/// Where a round starts in the other worlds: a low mound on the left, a flat
+/// under the ball, and from there an easy slope down to the right that a
+/// ball can lie on. No cave, so no cliff either.
+const farGround = <Vec2>[
+  Vec2(0, 6.05),
+  Vec2(0.80, 6.08),
+  Vec2(1.20, 6.17),
+  Vec2(1.60, 6.27),
+  Vec2(2.10, 6.31),
+  Vec2(2.50, 6.27),
+  Vec2(2.85, 6.14),
+  Vec2(3.15, 6.05),
+  Vec2(4.70, 6.05),
+  Vec2(5.20, 6.00),
+  Vec2(5.80, 5.88),
+  Vec2(6.40, 5.73),
+  Vec2(7.00, 5.59),
+  Vec2(7.60, 5.50),
+  Vec2(8.20, 5.47),
+  Vec2(8.80, 5.51),
+  Vec2(9.40, 5.60),
+  Vec2(10, 5.66),
 ];
 
 /// The floor of the cave under the hill, from its back wall out to the low

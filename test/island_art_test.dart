@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart';
+import 'package:hoop_flick/game/art/moon_ground.dart';
 
 void main() {
   bool same(PixelImage a, PixelImage b) {
@@ -102,9 +103,7 @@ void main() {
         final where = '${style.name} seed $seed';
         expect(island.surfaceY, home.surfaceY, reason: where);
         expect(island.originX, home.originX, reason: where);
-        if (style != IslandStyle.moon) {
-          expect(island.solidBottom, home.solidBottom, reason: where);
-        }
+        expect(island.solidBottom, home.solidBottom, reason: where);
         expect(island.image.width, home.image.width, reason: where);
         // The body under the middle is solid in every style.
         for (var y = island.surfaceY + 1; y < island.surfaceY + 6; y++) {
@@ -147,8 +146,10 @@ void main() {
     }
   });
 
-  test('on the Moon the islands are pale dust over basalt columns', () {
-    final looks = <String>{};
+  test('on the Moon the islands are dust over rock with glowing life', () {
+    var ore = 0;
+    var mushrooms = 0;
+    var glowing = 0;
     for (var seed = 0; seed < 60; seed++) {
       final moon = generateIsland(
         seed: seed,
@@ -156,31 +157,23 @@ void main() {
         style: IslandStyle.moon,
       );
       final where = 'seed $seed';
-      // A level top all the way across, but for its rounded ends.
-      final tops = [
-        for (var x = 2; x < 48; x++) moon.solidTop[moon.originX - 25 + x],
-      ];
-      expect(tops.toSet(), {0}, reason: where);
-      // Columns of many lengths: neither a ball nor a single point.
-      final bottoms = [
-        for (var x = 4; x < 46; x++) moon.solidBottom[moon.originX - 25 + x],
-      ];
-      expect(bottoms.toSet().length, greaterThan(5), reason: where);
-      final deepest = bottoms.reduce((a, b) => a > b ? a : b);
-      expect(deepest, greaterThan(18), reason: where);
-      expect(bottoms.first, lessThan(deepest), reason: where);
-      expect(bottoms.last, lessThan(deepest), reason: where);
-      final tones = moon.image.pixels.where(moonIslands.soil.contains).toSet();
-      expect(tones.length, greaterThanOrEqualTo(5), reason: where);
       final pixels = moon.image.pixels.toSet();
-      if (pixels.contains(0xFFFFE08A)) looks.add('base');
-      if (pixels.contains(0xFFF0BC4A)) looks.add('lander');
-      if (pixels.contains(0xFFA9E6FA)) looks.add('ice');
-      if (pixels.contains(0xFF2A1450) || pixels.contains(0xFF0C2B4A)) {
-        looks.add('geode');
+      expect(
+        moonIslands.soil.where(pixels.contains).length,
+        greaterThanOrEqualTo(5),
+        reason: where,
+      );
+      // A level crust of dust that a ball can rest on.
+      for (var x = 4; x < 46; x++) {
+        expect(moon.solidTop[moon.originX - 25 + x], inInclusiveRange(0, 1));
       }
+      if (pixels.contains(0xFF4FD6D2) || pixels.contains(0xFFE3A94B)) ore++;
+      if (pixels.contains(mushroomCap[3])) mushrooms++;
+      if (pixels.contains(moonGlow[0])) glowing++;
     }
-    expect(looks, {'base', 'lander', 'ice', 'geode'});
+    expect(ore, greaterThan(50));
+    expect(mushrooms, greaterThan(40));
+    expect(glowing, greaterThan(50));
   });
 
   test('islands of other worlds use their own colours', () {
