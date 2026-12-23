@@ -12,6 +12,7 @@ import '../data/customization_catalog.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/sky_pixels.dart';
+import 'art/spark_portal.dart';
 import 'art/world_skies.dart';
 import 'stadium_picture.dart';
 import 'world_art.dart';
@@ -45,9 +46,12 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  void restart() {
-    core.reset();
+  /// A new round, in [world].
+  void restart({WorldId world = WorldId.home}) {
+    core.reset(world: world);
+    _portalSeen.clear();
     _followWorld();
+    _arrivalCamera = core.cameraBottom;
     _ballRotation = 0;
     activePointer = null;
     _preview = const [];
@@ -62,6 +66,7 @@ class HoopFlickGame extends FlameGame {
   List<Vec2> _preview = const [];
   GameState _lastState = GameState.idle;
   int? _lastPortal;
+  int? _lastStray;
   int _lastTouchdowns = 0;
   bool _lastFeedbackVisible = false;
   final _ballSheets = <String, Image>{};
@@ -69,7 +74,6 @@ class HoopFlickGame extends FlameGame {
   /// The red ball that any ball turns into in the Wizard Stadium.
   Image? _arenaBall;
   final _wingSheets = <String, Image>{};
-  final _portalSheets = <WorldId, Image>{};
   final _portalMarks = <WorldId, Image>{};
   WorldPicture? _backdrop;
   final _iceSky = IceSky();
@@ -123,8 +127,6 @@ class HoopFlickGame extends FlameGame {
           _load(style.wings).then((image) => _wingSheets[style.id] = image),
       ],
       for (final world in WorldId.values) ...[
-        _load('assets/images/portals/${world.name}.png')
-            .then((image) => _portalSheets[world] = image),
         _load('assets/images/portals/${world.name}_mark.png')
             .then((image) => _portalMarks[world] = image),
       ],
@@ -174,15 +176,8 @@ class HoopFlickGame extends FlameGame {
     if (activePointer == null && !paused && isLoaded && !turning) {
       if (core.state == GameState.gameOver) {
         final previousCamera = core.cameraBottom;
-        final turned = core.world.wide;
-        core.reset();
-        _ballRotation = 0;
-        if (turned) {
-          // The phone turns back upright first; this touch only starts over.
-          _followWorld();
-          _notePointer('down', pointer, position, false);
-          return;
-        }
+        // Lost in a world, the ball tries again in the same one.
+        restart(world: core.world);
         // The Listener converted this point before resetting the camera.
         position = Vec2(position.x, position.y - previousCamera);
       }
@@ -310,6 +305,7 @@ class HoopFlickGame extends FlameGame {
           core.state != _lastState ||
           core.state == GameState.warping ||
           core.portal?.id != _lastPortal ||
+          core.strayPortal?.id != _lastStray ||
           core.touchdowns != _lastTouchdowns ||
           lavaWarning != _lastLavaWarning ||
           core.rolling != _lastRolling ||
@@ -326,6 +322,7 @@ class HoopFlickGame extends FlameGame {
       _lastClockSecond = core.simulationTime.floor();
       _lastState = core.state;
       _lastPortal = core.portal?.id;
+      _lastStray = core.strayPortal?.id;
       _lastTouchdowns = core.touchdowns;
       _lastLavaWarning = lavaWarning;
       _lastRolling = core.rolling;
@@ -347,9 +344,10 @@ class HoopFlickGame extends FlameGame {
     for (final image in [..._ballSheets.values, ..._wingSheets.values]) {
       image.dispose();
     }
-    for (final image in [..._portalSheets.values, ..._portalMarks.values]) {
+    for (final image in _portalMarks.values) {
       image.dispose();
     }
+    _dropPortalViews();
     _moonSky.earth?.dispose();
     _moonSky.earth = null;
     _iceSky.dispose();
@@ -665,11 +663,12 @@ class HoopFlickGame extends FlameGame {
       _drawAimDot(canvas, _preview[i], 1 - i / GameConfig.previewDots);
     }
     if (core.portal case final portal?) {
-      _drawPortal(canvas, portal, age: core.portalAge);
+      _drawPortal(canvas, portal);
     }
+    if (core.strayPortal case final portal?) _drawPortal(canvas, portal);
     if (core.warpPortal case final warp?
         when core.warpProgress < GameConfig.warpSwitch) {
-      _drawPortal(canvas, warp, age: GameConfig.portalAppearTime);
+      _drawPortal(canvas, warp);
     }
     _drawDust(canvas);
     _drawChasers(canvas);
@@ -991,41 +990,50 @@ class HoopFlickGame extends FlameGame {
     canvas.drawRect(outer.deflate(_pixel), _dot);
   }
 
-  static const _portalCell = 56;
-  static const _portalLoop = 12;
-  static const _portalOpening = 6;
+  final _sparkPortal = SparkPortal();
 
-  void _drawPortal(Canvas canvas, Portal portal, {required double age}) {
-    final sheet = _portalSheets[portal.destination];
-    if (sheet == null) return;
+  /// The worlds beyond the portals on the screen, as small pictures.
+  final _portalViews = <WorldId, Image>{};
+  Size _viewsFor = Size.zero;
+
+  /// When each open portal was first seen: the one at the end of the road
+  /// opens only once the ball has climbed up to it.
+  final _portalSeen = <int, double>{};
+
+  void _drawPortal(Canvas canvas, Portal portal) {
     final pixel = _pixel;
-    final opening = age < GameConfig.portalAppearTime;
-    final index = opening
-        ? (age / GameConfig.portalAppearTime * _portalOpening).floor().clamp(
-            0,
-            _portalOpening - 1,
-          )
-        : (core.simulationTime * 12).floor() % _portalLoop;
-    const cell = _portalCell * 1.0;
-    final side = cell * pixel;
     final center = Offset(_screenX(portal.x), _screenY(portal.y));
-    final rect = Rect.fromLTWH(
-      (center.dx - side / 2).roundToDouble(),
-      (center.dy - side / 2).roundToDouble(),
-      side,
-      side,
-    );
-    canvas.drawImageRect(
-      sheet,
-      Rect.fromLTWH(index * cell, opening ? cell : 0, cell, cell),
-      rect,
-      _pixelArt,
+    if (center.dy < -SparkPortal.radius * pixel) return;
+    final time = core.simulationTime;
+    final riding = core.state == GameState.warping;
+    if (!_portalSeen.containsKey(portal.id)) {
+      _portalSeen
+        ..removeWhere((id, _) => id < portal.id - 2)
+        ..[portal.id] = time;
+    }
+    final age = time - _portalSeen[portal.id]!;
+    final left = riding || portal.closesAt == null
+        ? double.infinity
+        : portal.closesAt! - time;
+    _sparkPortal.paint(
+      canvas,
+      center: center,
+      pixel: pixel,
+      time: time,
+      age: age,
+      left: left,
+      view: _viewOf(portal.destination),
     );
     // Its mark bobs above it: a house for the way home, a snowflake for Ice
     // Peak, a crescent for the Moon.
     final mark = _portalMarks[portal.destination];
-    if (opening || mark == null || core.state == GameState.warping) return;
-    final bob = (math.sin(core.simulationTime * 5) * 1.5).roundToDouble();
+    if (age < GameConfig.portalAppearTime ||
+        left < GameConfig.portalCloseTime ||
+        mark == null ||
+        riding) {
+      return;
+    }
+    final bob = (math.sin(time * 5) * 1.5).roundToDouble();
     final width = mark.width * pixel;
     final height = mark.height * pixel;
     canvas.drawImageRect(
@@ -1033,12 +1041,80 @@ class HoopFlickGame extends FlameGame {
       Rect.fromLTWH(0, 0, mark.width.toDouble(), mark.height.toDouble()),
       Rect.fromLTWH(
         (center.dx - width / 2).roundToDouble(),
-        (rect.top + (2 - bob) * pixel - height).roundToDouble(),
+        (center.dy - (SparkPortal.radius + 5 + bob) * pixel - height)
+            .roundToDouble(),
         width,
         height,
       ),
       _pixelArt,
     );
+  }
+
+  /// A small picture of [world] to see through a portal; null until its art
+  /// has loaded.
+  Image? _viewOf(WorldId world) {
+    final screen = Size(size.x, size.y);
+    if (_viewsFor != screen) {
+      _dropPortalViews();
+      _viewsFor = screen;
+    }
+    if (_portalViews[world] case final view?) return view;
+    final recorder = PictureRecorder();
+    const side = SparkPortal.viewSize;
+    final canvas = Canvas(recorder)
+      ..clipRect(Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()));
+    // The square of the scene that fills the view: its middle and its width.
+    void frame(Offset middle, double width) => canvas
+      ..scale(side / width)
+      ..translate(width / 2 - middle.dx, width / 2 - middle.dy);
+    switch (_skyOf(world)) {
+      case final sky?:
+        final tall = Size(
+          math.min(screen.width, screen.height),
+          math.max(screen.width, screen.height),
+        );
+        final (x, y, across) = switch (world) {
+          WorldId.ice => (0.45, 0.72, 0.9),
+          WorldId.moon => (0.66, 0.3, 0.62),
+          _ => (0.45, 0.36, 0.9),
+        };
+        frame(Offset(tall.width * x, tall.height * y), tall.width * across);
+        sky.paint(
+          canvas,
+          SkyFrame(size: tall, pixel: tall.width / 270, climb: 0, time: 0),
+        );
+      case null when world.wide:
+        final stadium = _stadium;
+        if (stadium == null) return null;
+        final picture = Size(
+          stadium.width.toDouble(),
+          stadium.height.toDouble(),
+        );
+        frame(Offset(picture.width / 2, picture.height * 0.62), 620);
+        stadium.paint(canvas, picture, scale: 1);
+      case null:
+        final backdrop = _backdrop;
+        if (backdrop == null) return null;
+        frame(const Offset(500, 1000), 1000);
+        paintWorldPicture(
+          canvas,
+          const Size(1000, 1778),
+          backdrop,
+          camera: 0,
+          unit: 100,
+        );
+    }
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(side, side);
+    picture.dispose();
+    return _portalViews[world] = image;
+  }
+
+  void _dropPortalViews() {
+    for (final view in _portalViews.values) {
+      view.dispose();
+    }
+    _portalViews.clear();
   }
 
   // The ball sheets of tool/pixel_balls.py.

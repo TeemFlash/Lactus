@@ -160,6 +160,11 @@ class GameSession {
   /// Challenges stay at home on an endless road.
   bool portalsEnabled = false;
   Portal? _portal;
+  Portal? _strayPortal;
+
+  /// Share of the landings on new islands that open a stray portal beside
+  /// the ball. Tests that climb a road undisturbed set it to 0.
+  double strayPortalChance = GameConfig.strayPortalChance;
   int _portalCount = 0;
   Portal? _warpPortal;
   double _warpStart = 0;
@@ -271,6 +276,9 @@ class GameSession {
 
   GameState get state => _state;
   Portal? get portal => _portal;
+
+  /// The rare portal that opened beside the ball, until it closes.
+  Portal? get strayPortal => _strayPortal;
 
   /// The world the round is in now.
   WorldId get world => _world;
@@ -386,8 +394,6 @@ class GameSession {
   double get warpProgress => _state == GameState.warping
       ? ((_simulationTime - _warpStart) / GameConfig.warpTime).clamp(0, 1)
       : 0;
-  double get portalAge =>
-      _portal == null ? 0 : _simulationTime - _portal!.spawnTime;
   Vec2 get launchOrigin => _launchOrigin;
   Vec2 get drag => _drag;
   double get dragLength => _dragLength;
@@ -546,6 +552,10 @@ class GameSession {
       _moveIslands();
       _crumble();
       if (_lavaTop != null) _riseLava();
+      if (_strayPortal?.closesAt case final closes?
+          when closes <= _simulationTime) {
+        _strayPortal = null;
+      }
       if (airborne) {
         _fly();
         if (_world.wide && airborne) _touchArenaBalls();
@@ -798,6 +808,7 @@ class GameSession {
       wallBounces: wallBounces,
       multiplier: _world.scoreMultiplier,
     );
+    _maybeStrayPortal(island);
     awardTime = _simulationTime;
     _cameraFrom = cameraBottom;
     _cameraTo = math.max(
@@ -1486,7 +1497,7 @@ class GameSession {
     _portalCount += 1;
     _portal = Portal(
       id: _portalCount,
-      destination: _world.next,
+      destination: _randomWorld(),
       x: island.x,
       y: island.top + GameConfig.endPortalRise,
       spawnTime: _simulationTime,
@@ -1505,7 +1516,9 @@ class GameSession {
 
   // ── round control ───────────────────────────────────────────────────────
 
-  void reset() {
+  /// A new round, from the foot of the hill in [world]: a player who lost in
+  /// another world tries again there.
+  void reset({WorldId world = WorldId.home}) {
     _state = GameState.idle;
     _dropAim();
     _airThrows = 0;
@@ -1526,16 +1539,23 @@ class GameSession {
     lastAward = null;
     awardTime = double.negativeInfinity;
     _portal = null;
+    _strayPortal = null;
     _warpPortal = null;
     _warpSwitched = false;
-    _world = WorldId.home;
-    _warpFrom = WorldId.home;
+    _world = world;
+    _warpFrom = world;
     worldVisits = 0;
     _rollSpeed = 0;
-    _lavaTop = null;
+    _lavaTop = world.risingLava ? -GameConfig.lavaLag : null;
+    _lavaSince = _simulationTime;
     _stopChase();
     _lastMade = null;
     _startRound();
+    if (world.wide) {
+      _enterArena();
+      ball.position = _launchOrigin;
+      if (world.chases && chasesEnabled) _startChase(GameConfig.chaseTime);
+    }
   }
 
   // ── portals ─────────────────────────────────────────────────────────────
@@ -1569,10 +1589,10 @@ class GameSession {
 
   /// Opens a portal now, wherever the road is: in the air beside the next
   /// island, off the path of a plain hop so that it takes a deliberate jump.
-  /// It leads to [destination], or to the next world. For tests and
+  /// It leads to [destination], or to a random world. For tests and
   /// debugging, so it always finds a place.
   Portal openPortal({WorldId? destination}) {
-    final target = destination ?? _world.next;
+    final target = destination ?? _randomWorld();
     _portalCount += 1;
     if (_world.wide) {
       return _portal = Portal(
@@ -1613,9 +1633,106 @@ class GameSession {
     );
   }
 
+  /// Where the next portal leads: any world but this one and the one the
+  /// ball came from. The same for a round and its save.
+  WorldId _randomWorld([int salt = 0]) {
+    final worlds = [
+      for (final world in WorldId.values)
+        if (world != _world && world != _warpFrom) world,
+    ];
+    final random = math.Random(hash(roundSeed + worldVisits * 7717 + salt));
+    return worlds[random.nextInt(worlds.length)];
+  }
+
+  /// After a landing on a new island, now and then opens a stray portal.
+  void _maybeStrayPortal(Island island) {
+    if (!portalsEnabled || island.end || _strayPortal != null) return;
+    final random = math.Random(hash(roundSeed + island.id * 3571));
+    if (random.nextDouble() >= strayPortalChance) return;
+    openStrayPortal();
+  }
+
+  /// Opens a portal right beside the resting ball that soon closes again:
+  /// clear of the islands and, where there is room, of the hop to the next
+  /// one. Null when there is no room for it.
+  Portal? openStrayPortal({WorldId? destination}) {
+    if (_world.wide) return null;
+    final random = math.Random(hash(roundSeed + _portalCount * 977 + 5));
+    final from = ball.position;
+    const radius = GameConfig.portalRadius;
+    final hop = _hopToNext();
+    final clear = <Vec2>[];
+    Vec2? best;
+    var bestRoom = 0.0;
+    for (var degrees = 10; degrees <= 170; degrees += 10) {
+      final a = degrees * math.pi / 180;
+      final far =
+          GameConfig.strayPortalNear +
+          random.nextDouble() *
+              (GameConfig.strayPortalFar - GameConfig.strayPortalNear);
+      final at = from + Vec2(math.cos(a), math.sin(a)) * far;
+      if (at.x < _portalEdge || at.x > worldWidth - _portalEdge) continue;
+      if (islands.any(
+        (island) =>
+            (at.x - island.x).abs() < island.halfWidth + radius &&
+            at.y > island.top - 1.6 - radius &&
+            at.y < island.top + radius,
+      )) {
+        continue;
+      }
+      if (at.y < groundHeight(ground, at.x) + radius) continue;
+      final room = hop.fold(
+        double.infinity,
+        (least, point) => math.min(least, (point - at).length),
+      );
+      if (room > radius + ballRadius + 0.15) clear.add(at);
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = at;
+      }
+    }
+    final at = clear.isEmpty ? best : clear[random.nextInt(clear.length)];
+    if (at == null) return null;
+    _portalCount += 1;
+    return _strayPortal = Portal(
+      id: _portalCount,
+      destination: destination ?? _randomWorld(_portalCount),
+      x: at.x,
+      y: at.y,
+      spawnTime: _simulationTime,
+      closesAt: _simulationTime + GameConfig.strayPortalTime,
+    );
+  }
+
+  /// Points along a plain hop from the ball to the next island.
+  List<Vec2> _hopToNext() {
+    final next = nextIsland;
+    if (next == null) return const [];
+    final from = ball.position;
+    final to = Vec2(next.x, next.top + ballRadius);
+    final rise = math.max(0.5, to.y - from.y) + 1.0;
+    final up = math.sqrt(2 * rise / gravity);
+    final down = math.sqrt(2 * (from.y + rise - to.y) / gravity);
+    final time = up + down;
+    final vy = gravity * up;
+    return [
+      for (var i = 0; i <= 24; i++)
+        Vec2(
+          from.x + (to.x - from.x) * i / 24,
+          from.y +
+              vy * time * i / 24 -
+              gravity * time * time * i * i / (2 * 24 * 24),
+        ),
+    ];
+  }
+
   void _checkPortal(Vec2 previous) {
-    final portal = _portal;
-    if (portal == null || !airborne) return;
+    if (_portal case final portal?) _tryPortal(portal, previous);
+    if (_strayPortal case final portal?) _tryPortal(portal, previous);
+  }
+
+  void _tryPortal(Portal portal, Vec2 previous) {
+    if (!airborne) return;
     // Swept test: a fast ball must not skip through the ring between ticks.
     final center = Vec2(portal.x, portal.y);
     final travel = ball.position - previous;
@@ -1631,6 +1748,7 @@ class GameSession {
     _warpBallStart = closest;
     _warpSwitched = false;
     _portal = null;
+    _strayPortal = null;
     ball.position = closest;
     ball.velocity = const Vec2.zero();
     _dropAim();
@@ -1858,7 +1976,12 @@ class GameSession {
           final left =
               (save['chase'] as num?)?.toDouble() ?? GameConfig.chaseTime;
           _startChase(left.clamp(0.0, GameConfig.chaseTime));
-          if (left <= 0) _winChase();
+          if (left <= 0) {
+            _winChase();
+            if (save['portalTo'] case final String to when portalsEnabled) {
+              openPortal(destination: WorldId.values.byName(to));
+            }
+          }
         }
         return true;
       }

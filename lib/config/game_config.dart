@@ -52,8 +52,8 @@ abstract final class GameConfig {
 
   // Ice Peak: a ball that stands still for [frostDelay] s starts to freeze;
   // [frostTime] s later its throw is down to [frostWeakest] of full speed.
-  static const frostDelay = 1.2;
-  static const frostTime = 3.0;
+  static const frostDelay = 2.5;
+  static const frostTime = 7.0;
   static const frostWeakest = 0.35;
 
   // The Moon: meteorites float [driftX] u to each side and [driftY] u up
@@ -138,7 +138,16 @@ abstract final class GameConfig {
   static const endPortalRise = 2.6;
   static const warpTime = 1.1;
   static const warpSwitch = 0.5;
-  static const portalAppearTime = 0.45;
+  static const portalAppearTime = 0.9;
+  static const portalCloseTime = 0.5;
+
+  // Now and then a stray portal opens right beside the ball as it lands on a
+  // new island ([strayPortalChance] of the landings) and closes again after
+  // [strayPortalTime] s. It hangs [strayPortalNear]..[strayPortalFar] u away.
+  static const strayPortalChance = 0.05;
+  static const strayPortalTime = 7.0;
+  static const strayPortalNear = 2.1;
+  static const strayPortalFar = 2.7;
 
   // A landing ball keeps [rollKeep] of its speed along the ground and rolls
   // on until friction (u/s² at home gravity) stops it. Slopes pull it down

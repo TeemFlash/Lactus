@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 
-/// The worlds a round travels through, in this order: each one is a stretch
-/// of road that ends at a portal into the next, and after the last the
-/// climb goes on at home. [home] is Pixel Lands, where every round starts;
-/// each of the others changes the rules of the game.
+/// The worlds a round travels through: each one is a stretch of road that
+/// ends at a portal into another, picked at random. [home] is Pixel Lands,
+/// where the game starts; each of the others changes its rules.
 enum WorldId {
   home,
 
@@ -70,9 +69,6 @@ enum WorldId {
   final bool wide;
 
   bool get isHome => this == WorldId.home;
-
-  /// The world the portal at the end of this one leads to.
-  WorldId get next => values[(index + 1) % values.length];
 
   /// Launch speed of the same drag relative to home. The square root of
   /// gravity times reach keeps the shape of every arc and stretches it by

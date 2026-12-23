@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game/hoop_flick_game.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 
@@ -82,14 +83,25 @@ void main() {
     await frames((HoopFlickGame.catchShow / 0.016).ceil() + 2);
     expect(game.carryingOff, isFalse);
     expect(find.byKey(const Key('game-over-caught')), findsOneWidget);
-    // A touch starts a new round at home, and the screen stands up again.
+    // A touch starts a new round in the same place, still on its side; the
+    // main menu stands the screen up again.
     final touch = await tester.startGesture(
       tester.getCenter(find.byType(Overlay).first) + const Offset(0, 60),
     );
     await touch.up();
     await frames(3);
-    expect(core.world, WorldId.home);
+    expect(core.world, WorldId.stadium);
     expect(core.state, GameState.idle);
+    expect(core.catcher, isNull);
+    expect(core.chasers, hasLength(GameConfig.chasers));
+    expect(turns.last, isNot(['DeviceOrientation.portraitUp']));
+    await tester.tap(find.byKey(const Key('pause-game')));
+    await frames(20);
+    final home = find.byKey(const Key('go-home'));
+    await tester.ensureVisible(home);
+    await tester.tap(home);
+    await frames(3);
+    expect(core.world, WorldId.home);
     expect(turns.last, ['DeviceOrientation.portraitUp']);
     expect(tester.takeException(), isNull);
   });

@@ -67,6 +67,7 @@ class StadiumPicture {
   final _dot = Paint()..isAntiAlias = false;
 
   int get width => _image.width;
+  int get height => _image.height;
 
   /// Fills [size] with the stadium at [scale] screen pixels to one of the
   /// picture's, on the bottom edge and in the middle. On a longer screen the

@@ -13,7 +13,9 @@ void main() {
   late GameSession game;
 
   setUp(() {
-    game = GameSession(seed: 17)..resize(20);
+    game = GameSession(seed: 17)
+      ..resize(20)
+      ..strayPortalChance = 0;
   });
 
   /// Hops onto the next island and lets the camera catch up.
@@ -125,17 +127,19 @@ void main() {
     expect(game.islands.where((island) => island.top > end.top), isEmpty);
     expect(game.islandsLeft, 0);
     final portal = game.portal!;
-    expect(portal.destination, WorldId.ice);
+    expect(portal.destination, isNot(WorldId.home));
+    expect(portal.closesAt, isNull);
     expect(portal.x, end.x);
     expect(portal.y, closeTo(end.top + GameConfig.endPortalRise, 1e-9));
     expect(end.cracked, isFalse, reason: 'the end of a road never crumbles');
   });
 
-  test('the portals lead through every world in turn and back home', () {
+  test('the portals lead from world to world at random', () {
     game.portalsEnabled = true;
     game.reset();
-    final order = <WorldId>[];
-    for (var world = 0; world < WorldId.values.length; world++) {
+    const rides = 8;
+    final order = <WorldId>[WorldId.home];
+    for (var ride = 0; ride < rides; ride++) {
       climbToEnd(game);
       final portal = game.portal!;
       final drag = dragThrough(game, Vec2(portal.x, portal.y));
@@ -158,8 +162,19 @@ void main() {
         expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
       }
     }
-    expect(order, [...WorldId.values.skip(1), WorldId.home]);
-    expect(game.worldVisits, WorldId.values.length);
+    // Never the world it is in, nor straight back to the last one.
+    for (var i = 1; i < order.length; i++) {
+      expect(order[i], isNot(order[i - 1]));
+      if (i > 1) expect(order[i], isNot(order[i - 2]));
+    }
+    expect(game.worldVisits, rides);
+    // Every world comes first in some round.
+    final first = <WorldId>{};
+    for (var seed = 0; seed < 60; seed++) {
+      final core = GameSession(seed: seed)..resize(20);
+      first.add(core.openPortal().destination);
+    }
+    expect(first, WorldId.values.skip(1).toSet());
   });
 
   test(
@@ -454,8 +469,6 @@ void main() {
     expect(game.worldVisits, 0);
     expect(game.gravity, GameConfig.gravity);
     expect(game.maxLaunchSpeed, GameConfig.vMax);
-    // Only the portal at the end of the first road, far above.
-    expect(game.portal?.destination ?? WorldId.ice, WorldId.ice);
     expect(game.score, 0);
     expect(game.standing, isNull);
     expect(game.rolling, isFalse);
@@ -471,6 +484,153 @@ void main() {
     game.ball.velocity = const Vec2(0, 500);
     game.update(GameConfig.fixedDt);
     expect(game.state, GameState.warping);
+  });
+
+  test('now and then a stray portal opens beside the ball and closes', () {
+    var landings = 0;
+    var opened = 0;
+    for (var seed = 1; seed <= 60; seed++) {
+      final core = GameSession(seed: seed)
+        ..resize(20)
+        ..portalsEnabled = true;
+      core.reset();
+      expect(core.strayPortalChance, GameConfig.strayPortalChance);
+      for (var hop = 0; hop < 8; hop++) {
+        jumpToNext(core);
+        landings++;
+        final stray = core.strayPortal;
+        if (stray == null) continue;
+        opened++;
+        expect(stray.destination, isNot(core.world));
+        core.update(GameConfig.strayPortalTime + 0.1);
+        expect(core.strayPortal, isNull, reason: 'it closes');
+        expect(core.state, isNot(GameState.warping));
+        break;
+      }
+    }
+    expect(opened / landings, inInclusiveRange(0.02, 0.09));
+  });
+
+  test('a stray portal hangs near the ball, in reach and clear of rock', () {
+    var checked = 0;
+    for (final world in WorldId.values.where((world) => !world.wide)) {
+      for (var seed = 1; seed <= 12; seed++) {
+        final core = GameSession(seed: seed)
+          ..resize(20)
+          ..reset(world: world);
+        jumpToNext(core);
+        final stray = core.openStrayPortal();
+        if (stray == null) continue;
+        checked++;
+        final at = Vec2(stray.x, stray.y);
+        expect((at - core.ball.position).length, inInclusiveRange(2.0, 2.8));
+        expect(stray.x, inInclusiveRange(1, GameConfig.worldWidth - 1));
+        // Straight at it, with the drop on the way made up for.
+        final off = at - core.ball.position;
+        final speed = core.launchSpeed * 0.9;
+        final time = off.length / speed;
+        final velocity = off * (1 / time) + Vec2(0, core.gravity * time / 2);
+        final drag = velocity * (-GameConfig.maxDrag / core.launchSpeed);
+        core.beginAim(const Vec2.zero());
+        core.releaseAim(drag);
+        settle(core, limit: 240);
+        expect(core.state, GameState.warping, reason: '$world $seed');
+        core.update(GameConfig.warpTime + 0.1);
+        expect(core.world, stray.destination);
+        expect(core.strayPortal, isNull);
+      }
+    }
+    expect(checked, greaterThan(40));
+  });
+
+  test('a stray portal leaves the hop to the next island free', () {
+    var hijacked = 0;
+    for (var seed = 1; seed <= 40; seed++) {
+      final core = GameSession(seed: seed)
+        ..resize(20)
+        ..strayPortalChance = 0;
+      jumpToNext(core);
+      if (core.openStrayPortal() == null) continue;
+      jumpToNext(core);
+      if (core.state == GameState.warping) hijacked++;
+    }
+    expect(hijacked, lessThan(5));
+  });
+
+  test('a round lost in a world starts again in the same world', () {
+    for (final world in WorldId.values) {
+      game.portalsEnabled = true;
+      game.reset(world: world);
+      expect(game.world, world);
+      expect(game.state, GameState.idle);
+      expect(game.score, 0);
+      expect(game.lavaTop, world.risingLava ? isNotNull : isNull);
+      if (world.wide) {
+        expect(game.chasers, hasLength(GameConfig.chasers));
+        expect(game.looseBalls, isNotEmpty);
+        expect(game.ball.position.x, GameConfig.arenaWidth / 2);
+      } else {
+        expect(game.chasers, isEmpty);
+        for (var hop = 0; hop < 3; hop++) {
+          land();
+        }
+        expect(game.score, greaterThanOrEqualTo(3 * world.scoreMultiplier));
+      }
+    }
+  });
+
+  testWidgets('after a fall a drag tries again in the same world', (
+    tester,
+  ) async {
+    final game = await bootGame(tester, debugInput: false);
+    final core = game.core;
+    core.reset(world: WorldId.ice);
+    await tester.pump(const Duration(milliseconds: 16));
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -3));
+    core.ball.position = const Vec2(5, -20);
+    core.ball.velocity = const Vec2(0, -5);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(core.state, GameState.gameOver);
+    final drag = await tester.startGesture(const Offset(180, 500));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(core.world, WorldId.ice);
+    expect(core.state, GameState.aiming);
+    await drag.cancel();
+    await tester.pump(const Duration(milliseconds: 16));
+    // Pause and restart keep it too; the main menu leads back to the start.
+    await tester.tap(find.byKey(const Key('pause-game')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('restart-game')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(core.world, WorldId.ice);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a stray portal is drawn, hinted at and can be ridden', (
+    tester,
+  ) async {
+    final game = await bootGame(tester, debugInput: false);
+    final core = game.core;
+    core
+      ..seed = 7
+      ..reset();
+    jumpToNext(core);
+    final stray = core.openStrayPortal(destination: WorldId.moon)!;
+    for (var frame = 0; frame < 70; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.text('Рядом открылся портал, успей прыгнуть!'), findsOneWidget);
+    core.beginAim(const Vec2.zero());
+    core.releaseAim(const Vec2(0, -3));
+    core.ball.position = Vec2(stray.x, stray.y - 0.3);
+    core.ball.velocity = const Vec2(0, 5);
+    for (var frame = 0; frame < 90; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(core.world, WorldId.moon);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('portal rides draw every world with its title and badge', (
@@ -553,6 +713,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
     expect(core.standing!.end, isTrue);
+    core.openPortal(destination: WorldId.ice);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
     expect(
       find.text('Залети в портал: он ведёт на Ледяной пик'),
       findsOneWidget,

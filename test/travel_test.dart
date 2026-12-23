@@ -5,11 +5,13 @@ import 'package:hoop_flick/game_core/game_session.dart';
 import 'island_helpers.dart';
 
 void main() {
-  /// A classic round, climbed to [world] by riding the end portals.
+  /// A classic round that rode the portal at the end of its first road, here
+  /// one to [world].
   GameSession roundIn(WorldId world, {int seed = 17, bool chase = true}) {
     final core = GameSession(seed: seed)
       ..resize(20)
       ..portalsEnabled = true
+      ..strayPortalChance = 0
       ..chasesEnabled = chase;
     core.reset();
     while (core.world != world) {
@@ -17,7 +19,7 @@ void main() {
         jumpToNext(core);
         core.update(GameConfig.cameraTime + 0.05);
       }
-      final portal = core.portal!;
+      final portal = core.openPortal(destination: world);
       core.beginAim(const Vec2.zero());
       core.releaseAim(const Vec2(0, -3));
       core.ball.position = Vec2(portal.x, portal.y - 1);
@@ -208,6 +210,7 @@ void main() {
     final save = core.snapshot()!;
     final copy = GameSession()..resize(20);
     copy.portalsEnabled = true;
+    copy.strayPortalChance = 0;
     expect(copy.restore(save), isTrue);
     expect(copy.world, WorldId.moon);
     expect(copy.score, core.score);

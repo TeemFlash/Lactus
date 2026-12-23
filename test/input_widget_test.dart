@@ -48,6 +48,8 @@ Future<HoopFlickGame> bootGame(
   await tester.runAsync(() async {
     await game.toBeLoaded();
   });
+  // No stray portals in the way of a planned hop.
+  game.core.strayPortalChance = 0;
   await tester.pump();
   await startClassic(tester);
   expect(game.core.state, GameState.idle);

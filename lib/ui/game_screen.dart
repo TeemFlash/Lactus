@@ -51,6 +51,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _seenLandings = 0;
   int _seenTouchdowns = 0;
   int _seenMisses = 0;
+  int? _seenStray;
   ChallengeProgress? _challenge;
   bool _challengeResult = false;
   GameState _observedState = GameState.idle;
@@ -181,6 +182,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _observedState != GameState.warping) {
       unawaited(_feedback.playPortal());
     }
+    if (core.strayPortal case final stray? when stray.id != _seenStray) {
+      _seenStray = stray.id;
+      unawaited(_feedback.playPortal());
+    }
     _observedState = core.state;
     if (core.world != _observedWorld) {
       // The HUD and the system bars follow the world's colours.
@@ -252,7 +257,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _savedLandings = -1;
     _challenge = null;
     _challengeResult = false;
-    _game.restart();
+    // A classic round starts again in the world it was in; from the main
+    // menu that is Pixel Lands.
+    _game.restart(world: challenge == null ? _game.core.world : WorldId.home);
     _roundRecorded = false;
     _bestBefore = _profile.bestScore;
     _seenLandings = 0;
@@ -612,6 +619,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         'Wizards are after the ball! Hold out for '
             '${GameConfig.chaseTime.round()} seconds',
       ),
+    GameState.idle ||
+    GameState.aiming when _game.core.strayPortal != null => _t(
+      'Рядом открылся портал, успей прыгнуть!',
+      'A portal opened beside you: jump in before it closes!',
+    ),
     // At the end of the road the only way on is the portal.
     GameState.idle
         when _game.core.portal != null && _game.core.nextIsland == null =>

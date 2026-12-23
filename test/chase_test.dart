@@ -13,6 +13,7 @@ void main() {
     final core = GameSession(seed: seed)
       ..resize(20)
       ..portalsEnabled = true
+      ..strayPortalChance = 0
       ..chasesEnabled = chase;
     core.reset();
     jumpToNext(core);
@@ -356,7 +357,7 @@ void main() {
   });
 
   test('a ball that keeps jumping away can hold out: the wizards leave, a '
-      'portal opens, and the climb goes on at home', () {
+      'portal opens, and the climb goes on in another world', () {
     // The chase is hard, not hopeless: a bot that jumps when a wizard is
     // on it holds out now and then, and always well beyond a ball that
     // waits.
@@ -378,7 +379,7 @@ void main() {
     expect(core.chaseAim, closeTo(GameConfig.chaseAimEnd, 1e-9));
     expect(core.diveComing, isFalse);
     final portal = core.portal!;
-    expect(portal.destination, WorldId.home);
+    expect(portal.destination, isNot(WorldId.stadium));
     expect(portal.x, closeTo(core.worldWidth / 2, 1e-6));
     for (final chaser in core.chasers) {
       expect(chaser.mode, ChaserMode.leaving);
@@ -389,10 +390,11 @@ void main() {
     expect(core.state, GameState.idle);
     final again = GameSession(seed: 17)
       ..resize(8.2)
-      ..portalsEnabled = true;
+      ..portalsEnabled = true
+      ..strayPortalChance = 0;
     expect(again.restore(core.snapshot()!), isTrue);
     expect(again.chaseWon, isTrue);
-    expect(again.portal, isNotNull);
+    expect(again.portal!.destination, portal.destination);
     // Through the portal the screen stands up again, and the climb starts
     // from the hill with the score it had.
     final score = core.score;
@@ -402,7 +404,7 @@ void main() {
     core.ball.velocity = const Vec2(0, 8);
     core.update(GameConfig.warpTime + 0.3);
     core.resize(20);
-    expect(core.world, WorldId.home);
+    expect(core.world, portal.destination);
     expect(core.worldWidth, GameConfig.worldWidth);
     expect(core.state, GameState.idle);
     expect(core.score, score);
@@ -422,7 +424,8 @@ void main() {
     expect(save['chase'], left);
     final again = GameSession(seed: 17)
       ..resize(8.2)
-      ..portalsEnabled = true;
+      ..portalsEnabled = true
+      ..strayPortalChance = 0;
     expect(again.restore(save), isTrue);
     expect(again.world, WorldId.stadium);
     expect(again.worldWidth, GameConfig.arenaWidth);
@@ -436,7 +439,8 @@ void main() {
     expect(calm.chaseLeft, isNull);
     final core = GameSession(seed: 17)
       ..resize(20)
-      ..portalsEnabled = true;
+      ..portalsEnabled = true
+      ..strayPortalChance = 0;
     core.reset();
     expect(core.chaseLeft, isNull);
     expect(core.chasers, isEmpty);
