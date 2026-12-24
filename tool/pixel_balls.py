@@ -19,11 +19,7 @@ The golden skin is made here from scratch: a gold ball with the seams of the
 classic one, and a second sheet, golden_wings.png, with four flaps of its
 feathered wings.
 
-The arena skin is made here too: a red leather ball with a round panel and
-three seams to the rim, like the ones painted in the Wizard Stadium. The ball turns
-into it there, whatever skin is chosen, so it has no icon.
-
-Every other skin also gets <id>_icon.png, an 8x enlargement for the menu.
+Every skin also gets <id>_icon.png, an 8x enlargement for the menu.
 
 Run from the repository root:  python3 tool/pixel_balls.py [skin ...]
 """
@@ -42,9 +38,6 @@ FRAMES = 16
 CELL_W, CELL_H = 26, 22
 # Ellipse sizes for the squash rows: resting, half and full squash.
 SQUASH = [(22, 22), (24, 19), (26, 16)]
-# The arena ball has the size of the balls in the stadium's picture.
-ARENA_CELL = (34, 28)
-ARENA_SQUASH = [(28, 28), (31, 24), (34, 20)]
 SS = 5  # supersamples per pixel and axis
 ICON_SCALE = 8
 
@@ -60,7 +53,6 @@ class Skin:
                  drawn=(0.42, 0.7), turned=False, glow=False, metal=None,
                  seam_glow=False, flat_color=False, stars=0,
                  shine=(1.0, 0.93, 0.7), pattern=None, wings=False,
-                 leather=False, icon=True,
                  cell=(CELL_W, CELL_H), squash=SQUASH):
         self.source = source  # master path, or None for the golden ball
         self.colors = colors  # palette size of the surface
@@ -76,8 +68,6 @@ class Skin:
         self.shine = shine  # colour of the specular halo
         self.pattern = pattern  # 'scales' or 'holes', too fine for the master
         self.wings = wings
-        self.leather = leather  # a round panel with three seams
-        self.icon = icon  # whether the menu shows it
         self.cell = cell  # width and height of a cell
         self.squash = squash  # ellipse sizes of the three rows
 
@@ -87,9 +77,6 @@ CHROME = ((0.93, 0.97, 1.0), (0.58, 0.72, 0.92), (0.16, 0.17, 0.22),
           (0.46, 0.45, 0.47), (0.24, 0.24, 0.27))
 GOLD = ((1.0, 0.95, 0.62), (1.0, 0.8, 0.3), (0.42, 0.2, 0.04),
         (0.85, 0.55, 0.14), (0.58, 0.32, 0.06))
-
-# The middle of the leather ball's round panel.
-LEATHER_AT = np.array([0.08, -0.05])
 
 SKINS = {
     'classic': Skin('assets/images/basketball.png', 6, curve=(0.19, 0.95),
@@ -116,9 +103,6 @@ SKINS = {
                   drawn=(0.13, 0.8), seam=(0.2, 0.11, 0.07)),
     'golden': Skin(None, 6, turned=True, metal=GOLD,
                    seam=(0.45, 0.24, 0.04), wings=True),
-    'arena': Skin(None, 7, seam=(0.3, 0.03, 0.06), leather=True, icon=False,
-                  shine=(1.0, 0.72, 0.66), cell=ARENA_CELL,
-                  squash=ARENA_SQUASH),
 }
 
 
@@ -150,20 +134,6 @@ def seam_lines(skin: Skin, drawn: bool = True) -> list[np.ndarray]:
     """The seams of an eight-panel ball seen from the front, in unit disc
     coordinates: a vertical and a horizontal line and two side curves."""
     t = np.linspace(-1, 1, 600)
-    if skin.leather:
-        # A round panel a little off the middle, and a seam from each of its
-        # three corners to the rim.
-        turn = np.linspace(0, 2 * math.pi, 600)
-        radius = 0.56 + 0.06 * np.cos(3 * turn)
-        panel = np.stack([radius * np.cos(turn), radius * np.sin(turn)], 1)
-        lines = [panel]
-        for i in range(3):
-            angle = i * 2 * math.pi / 3
-            out = np.linspace(0.62, 1.2, 200)
-            bend = angle + (out - 0.62) * 0.5
-            lines.append(np.stack([out * np.cos(bend), out * np.sin(bend)], 1))
-        lines = [line + LEATHER_AT for line in lines]
-        return [line[(line ** 2).sum(1) <= 1] for line in lines]
     lines = [np.stack([np.zeros_like(t), t], 1), np.stack([t, np.zeros_like(t)], 1)]
     a, b = skin.drawn if drawn else skin.curve
     for side in (-1, 1):
@@ -245,20 +215,6 @@ def golden_master(skin: Skin, size: int = 256) -> np.ndarray:
     rgb = gold[None, None, :] * (1 + ripple[..., None])
     u = xx * 2 - 1
     v = yy * 2 - 1
-    alpha = (u * u + v * v <= 1).astype(np.float64)
-    return np.dstack([np.clip(rgb, 0, 1), alpha])
-
-
-def leather_master(skin: Skin, size: int = 256) -> np.ndarray:
-    """Red leather with a faint grain."""
-    yy, xx = np.mgrid[0:size, 0:size] / size
-    u = xx * 2 - 1
-    v = yy * 2 - 1
-    tone = 1 + 0.05 * np.sin(xx * 37 + yy * 11) * np.sin(yy * 29 - xx * 7)
-    # The panel in the middle bulges towards the light.
-    away = np.hypot(u - LEATHER_AT[0], v - LEATHER_AT[1])
-    tone += np.clip((0.6 - away) * 0.5, -0.04, 0.12)
-    rgb = np.array([0.74, 0.2, 0.22])[None, None, :] * tone[..., None]
     alpha = (u * u + v * v <= 1).astype(np.float64)
     return np.dstack([np.clip(rgb, 0, 1), alpha])
 
@@ -614,9 +570,7 @@ def render_wings(flap: float) -> np.ndarray:
 
 def build(name: str) -> None:
     skin = SKINS[name]
-    if skin.leather:
-        master = leather_master(skin)
-    elif skin.source is None:
+    if skin.source is None:
         master = golden_master(skin)
     else:
         master = load_master(skin)
@@ -645,8 +599,6 @@ def build(name: str) -> None:
         sheet.paste(to_image(cell), ((i % FRAMES) * cell_w, (i // FRAMES) * cell_h))
     sheet.save(os.path.join(OUT, f'{name}.png'), optimize=True)
 
-    if not skin.icon:
-        return
     icon = to_image(cells[0])
     if skin.wings:
         wings = [render_wings(flap) for flap in WING_FLAPS]

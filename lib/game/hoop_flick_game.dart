@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
+import 'arena_picture.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/castaway.dart';
@@ -17,7 +18,7 @@ import 'art/moon_ground.dart';
 import 'art/sky_pixels.dart';
 import 'art/spark_portal.dart';
 import 'art/world_skies.dart';
-import 'stadium_picture.dart';
+
 import 'world_art.dart';
 
 class HoopFlickGame extends FlameGame {
@@ -75,7 +76,7 @@ class HoopFlickGame extends FlameGame {
   int _lastTouchdowns = 0;
   final _ballSheets = <String, Image>{};
 
-  /// The red ball that any ball turns into in the Wizard Stadium.
+  /// The crimson ball that any ball turns into in the Sky Arena.
   Image? _arenaBall;
   final _wingSheets = <String, Image>{};
   final _portalMarks = <WorldId, Image>{};
@@ -83,16 +84,15 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
-  StadiumPicture? _stadium;
+  ArenaPicture? _arena;
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
   bool _lastFrost = false;
   bool _lastCrumble = false;
   bool _lastEruption = false;
-  int? _lastChaseSecond;
-  bool _lastDive = false;
-  bool _lastCarry = false;
+  int? _lastPoints;
+  bool _lastEnding = false;
 
   Image? _groundImage;
   var _groundRoom = 0;
@@ -144,7 +144,7 @@ class HoopFlickGame extends FlameGame {
           .then((image) => _moonSky.impact = image),
       _load('assets/images/shards.png')
           .then((image) => _moonSky.shards = image),
-      StadiumPicture.load(_load).then((picture) => _stadium = picture),
+      ArenaPicture.load(_load).then((picture) => _arena = picture),
     ]);
   }
 
@@ -262,7 +262,7 @@ class HoopFlickGame extends FlameGame {
   }
 
   /// How long the round waits for the phone to turn on the way into the
-  /// Wizard Stadium and out of it; a screen that cannot turn plays on as it
+  /// Sky Arena and out of it; a screen that cannot turn plays on as it
   /// is after that.
   static const turnWait = 1.0;
   double _turnLeft = 0;
@@ -407,9 +407,8 @@ class HoopFlickGame extends FlameGame {
           frostWarning != _lastFrost ||
           crumbleWarning != _lastCrumble ||
           eruptionWarning != _lastEruption ||
-          core.chaseLeft?.ceil() != _lastChaseSecond ||
-          diveWarning != _lastDive ||
-          carryingOff != _lastCarry ||
+          _matchPoints != _lastPoints ||
+          matchEnding != _lastEnding ||
           (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
       }
@@ -423,9 +422,8 @@ class HoopFlickGame extends FlameGame {
       _lastFrost = frostWarning;
       _lastCrumble = crumbleWarning;
       _lastEruption = eruptionWarning;
-      _lastChaseSecond = core.chaseLeft?.ceil();
-      _lastDive = diveWarning;
-      _lastCarry = carryingOff;
+      _lastPoints = _matchPoints;
+      _lastEnding = matchEnding;
     }
   }
 
@@ -456,8 +454,8 @@ class HoopFlickGame extends FlameGame {
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
-    _stadium?.dispose();
-    _stadium = null;
+    _arena?.dispose();
+    _arena = null;
     _lava.dispose();
     _groundImage?.dispose();
     _groundImage = null;
@@ -478,7 +476,7 @@ class HoopFlickGame extends FlameGame {
 
   // ── rendering ───────────────────────────────────────────────────────────
 
-  /// Screen pixels per world unit. The stadium is shown whole: on a phone
+  /// Screen pixels per world unit. The arena is shown whole: on a phone
   /// longer than its picture the height sets the scale.
   double get unit {
     final across = size.x / core.worldWidth;
@@ -489,7 +487,7 @@ class HoopFlickGame extends FlameGame {
 
   double get _unit => unit;
 
-  /// Screen pixels left of the world: the stadium stands in the middle.
+  /// Screen pixels left of the world: the arena stands in the middle.
   double get _left => (size.x - core.worldWidth * _unit) / 2;
 
   /// Screen pixels per art pixel.
@@ -515,20 +513,23 @@ class HoopFlickGame extends FlameGame {
   bool get eruptionWarning =>
       core.eruption != null && core.state != GameState.gameOver;
 
-  /// How long the wizard who caught the ball is seen flying off with it
-  /// before the game over card comes up.
-  static const catchShow = 1.0;
+  /// How long the tracker who caught the comet is seen with it before the
+  /// game over card comes up.
+  static const matchEnd = 1.8;
 
-  /// Whether a wizard has just caught the ball and is flying off with it.
-  bool get carryingOff =>
+  /// Whether the match has just been lost.
+  bool get matchEnding => switch (core.match) {
+    final match? =>
       core.state == GameState.gameOver &&
-      core.catcher != null &&
-      core.simulationTime - core.caughtTime < catchShow;
+          match.time - match.phaseSince < matchEnd,
+    null => false,
+  };
 
-  /// A wizard of the chase is winding up to lunge at the resting ball.
-  bool get diveWarning =>
-      core.diveComing &&
-      (core.state == GameState.idle || core.state == GameState.aiming);
+  /// The points of both teams in one number, to tell when they change.
+  int? get _matchPoints => switch (core.match) {
+    final match? => match.homePoints * 10000 + match.awayPoints,
+    null => null,
+  };
 
   /// The lava of the Ember Lands has come up into view.
   bool get lavaWarning =>
@@ -557,10 +558,10 @@ class HoopFlickGame extends FlameGame {
 
   void _paintBackdrop(Canvas canvas) {
     if (core.world.wide) {
-      _stadium?.paint(
+      _arena?.paint(
         canvas,
         Size(size.x, size.y),
-        scale: _unit * GameConfig.arenaWidth / (_stadium?.width ?? 1),
+        scale: _unit * GameConfig.arenaWidth / (_arena?.width ?? 1),
       );
       return;
     }
@@ -826,9 +827,9 @@ class HoopFlickGame extends FlameGame {
       _drawPortal(canvas, warp);
     }
     _drawDust(canvas);
-    _drawChasers(canvas);
-    _drawArenaBalls(canvas);
+    _drawMatch(canvas);
     _drawBall(canvas);
+    _drawControl(canvas);
     if (core.lavaTop case final lava?) {
       _lava.paint(
         canvas,
@@ -845,86 +846,220 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  /// The balls that fly about the stadium, and what tells the player's from
-  /// the red ones: an arrow over it on the grass, and in the air a light for
-  /// each throw it has left there. Sparks fly from a ball that is taken and
-  /// from the spiked one when it hits.
-  void _drawArenaBalls(Canvas canvas) {
-    final stadium = _stadium;
-    if (stadium == null || !core.world.wide) return;
+  /// The match: the comet with its tail, the storm clouds, and the riders
+  /// on their carpets. A rider that winds up has a "!" over its hat while a
+  /// ring of light closes in on whom it is after; a dazed one reels under
+  /// turning stars.
+  void _drawMatch(Canvas canvas) {
+    final arena = _arena;
+    final match = core.match;
+    if (arena == null || match == null) return;
     final fine = _unit / arenaPixels;
     final t = core.simulationTime;
-    void sparks(Vec2 from, double since, Color color) {
-      if (since < 0 || since > 0.4) return;
-      _dot.color = color.withValues(alpha: 1 - since / 0.4);
-      for (var i = 0; i < 10; i++) {
-        final a = i / 10 * math.pi * 2;
-        final r = (14 + since * 120) * fine;
-        canvas.drawRect(
-          Rect.fromCenter(
-            center: Offset(
-              _screenX(from.x) + math.cos(a) * r,
-              _screenY(from.y) + math.sin(a) * r,
-            ),
-            width: 4 * fine,
-            height: 4 * fine,
+    void dot(double x, double y, double size, Color color) {
+      _dot.color = color;
+      canvas.drawRect(Rect.fromLTWH(x, y, size, size), _dot);
+    }
+
+    void mark(double x, double y, double size, Color color) {
+      dot(x - fine, y - fine, size + 2 * fine, const Color(0xCC2A0E12));
+      dot(x, y, size, color);
+    }
+
+    /// Sparkles left behind by what flies at [velocity].
+    void trail(
+      Vec2 from,
+      Vec2 velocity, {
+      required int seed,
+      required int count,
+      required double start,
+      required double step,
+      required double drop,
+      required Color color,
+    }) {
+      final speed = velocity.length;
+      if (speed < 0.8) return;
+      final age = (t * 14).floor();
+      for (var i = 1; i <= count; i++) {
+        final back = (start + i * step) * fine / speed;
+        dot(
+          _screenX(from.x) -
+              velocity.x * back +
+              (hash01(seed, i, age) * 8 - 4) * fine,
+          _screenY(from.y) +
+              velocity.y * back +
+              (drop + hash01(seed, i, age + 7) * 10 - 5) * fine,
+          fine * (i.isEven ? 4 : 2),
+          (i.isEven ? color : const Color(0xFFFFFFFF)).withValues(
+            alpha: (1 - i / (count + 1)) * 0.9,
           ),
-          _dot,
         );
       }
     }
 
-    for (final (i, loose) in core.looseBalls.indexed) {
-      sparks(loose.takenFrom, t - loose.takenAt, switch (loose.kind) {
-        LooseBallKind.gold => const Color(0xFFFFE066),
-        _ => const Color(0xFFFF6A5A),
-      });
-      if (!loose.present(t)) continue;
+    void at(
+      Vec2 place,
+      void Function() paint, {
+      double facing = 1,
+      double tilt = 0,
+    }) {
       canvas
         ..save()
-        ..translate(_screenX(loose.position.x), _screenY(loose.position.y))
-        ..scale(fine);
-      switch (loose.kind) {
-        case LooseBallKind.gold:
-          stadium.paintGoldBall(canvas, (t * 22).floor());
-        case LooseBallKind.iron:
-          canvas.rotate((loose.position.x * 1.6).remainder(2 * math.pi));
-          stadium.paintIronBall(canvas);
-        case LooseBallKind.red:
-          if (_arenaBall case final sheet?) {
-            // It turns as it goes along.
-            final turn =
-                ((loose.position.x * 2.4 + i) / (2 * math.pi) * _ballTurns)
-                    .round() %
-                _ballTurns;
-            canvas.drawImageRect(
-              sheet,
-              Rect.fromLTWH(
-                turn * _arenaCellWidth * 1.0,
-                0,
-                _arenaCellWidth * 1.0,
-                _arenaCellHeight * 1.0,
-              ),
-              const Rect.fromLTWH(
-                -_arenaCellWidth / 2,
-                -_arenaCellHeight / 2,
-                _arenaCellWidth * 1.0,
-                _arenaCellHeight * 1.0,
-              ),
-              _pixelArt,
-            );
-          }
-      }
+        ..translate(_screenX(place.x), _screenY(place.y))
+        ..scale(facing * fine, fine)
+        ..rotate(tilt);
+      paint();
       canvas.restore();
-      if (loose.kind == LooseBallKind.iron) {
-        sparks(loose.position, t - core.knockedAt, const Color(0xFFFFE9A0));
+    }
+
+    for (final (i, flyer) in match.flyers.indexed) {
+      final aiming = flyer.windUp != null;
+      final dashing = flyer.dashing(match.time);
+      final dazed = flyer.dazed(match.time);
+      final v = flyer.velocity;
+      final bob = aiming || dashing ? 0.0 : math.sin(t * 3.4 + i * 1.7) * 3;
+      final shake = aiming ? math.sin(t * 60) * 1.5 : 0.0;
+      final place =
+          flyer.position + Vec2(shake / arenaPixels, bob / arenaPixels);
+      final sun = flyer.team == Team.home;
+      trail(
+        place,
+        v,
+        seed: i,
+        count: dashing ? 14 : 6,
+        start: 38,
+        step: dashing ? 9 : 5,
+        drop: 26,
+        color: sun ? const Color(0xFFFFD84A) : const Color(0xFF9AE6FF),
+      );
+      at(
+        place,
+        () => arena.paintRider(
+          canvas,
+          flyer.team,
+          flyer.role,
+          (t * (dashing ? 16 : 8)).floor() + i,
+        ),
+        facing: flyer.facing.toDouble(),
+        // The carpet points where it flies.
+        tilt: dazed
+            ? math.sin(t * 9) * 0.35
+            : v.length < 0.5
+            ? 0.0
+            : (-math.atan2(v.y, v.x.abs()) * 0.45).clamp(-0.5, 0.5),
+      );
+      final x = _screenX(place.x);
+      final y = _screenY(place.y);
+      if (dazed) {
+        for (var s = 0; s < 4; s++) {
+          final a = t * 5 + s * math.pi / 2;
+          mark(
+            x + math.cos(a) * 22 * fine,
+            y - 46 * fine + math.sin(a) * 6 * fine,
+            4 * fine,
+            const Color(0xFFFFE066),
+          );
+        }
+      }
+      if (!aiming) continue;
+      if ((t * 12).floor().isEven) {
+        for (var j = 0; j < 4; j++) {
+          mark(
+            x - 2 * fine,
+            y - 74 * fine + j * 4 * fine,
+            4 * fine,
+            const Color(0xFFFF4A3A),
+          );
+        }
+        mark(x - 2 * fine, y - 54 * fine, 4 * fine, const Color(0xFFFF4A3A));
+      }
+      final into = ((match.time - flyer.windUp!) / GameConfig.lungeAim).clamp(
+        0.0,
+        1.0,
+      );
+      final ring = (62 - 34 * into) * fine;
+      for (var s = 0; s < 16; s++) {
+        final a = s / 16 * math.pi * 2 + t * 3;
+        mark(
+          _screenX(flyer.target.x) + math.cos(a) * ring,
+          _screenY(flyer.target.y) + math.sin(a) * ring,
+          3 * fine,
+          Color.lerp(const Color(0xFFFFB04A), const Color(0xFFFF3A3A), into)!,
+        );
       }
     }
-    if (core.state == GameState.gameOver || core.state == GameState.warping) {
+    for (final (i, cloud) in match.clouds.indexed) {
+      final sent = cloud.sent(match.time);
+      trail(
+        cloud.position,
+        cloud.velocity,
+        seed: 40 + i,
+        count: sent ? 14 : 5,
+        start: 24,
+        step: sent ? 8 : 5,
+        drop: 0,
+        color: const Color(0xFFB08CFF),
+      );
+      at(
+        cloud.position,
+        () => arena.paintCloud(canvas, (t * 7).floor() + i * 2),
+        facing: cloud.velocity.x < 0 ? -1 : 1,
+      );
+    }
+    if (match.cometShows) {
+      trail(
+        match.comet,
+        match.cometVelocity,
+        seed: 50,
+        count: 16,
+        start: 8,
+        step: 5,
+        drop: 0,
+        color: const Color(0xFF3ECCBE),
+      );
+      at(match.comet, () => arena.paintComet(canvas, (t * 14).floor()));
+    }
+    for (final spark in match.sparks) {
+      final since = match.time - spark.time;
+      final gold = spark.gold;
+      final alpha = (1 - since / 0.5).clamp(0.0, 1.0);
+      final count = gold ? 18 : 10;
+      for (var i = 0; i < count; i++) {
+        final a = i / count * math.pi * 2;
+        final r = (14 + since * (gold ? 240 : 130)) * fine;
+        dot(
+          _screenX(spark.at.x) + math.cos(a) * r,
+          _screenY(spark.at.y) + math.sin(a) * r,
+          fine * (gold && i.isEven ? 6 : 4),
+          (i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF))
+              .withValues(alpha: alpha),
+        );
+      }
+    }
+  }
+
+  /// What the next drag throws: an arrow over it and a ring of light round
+  /// it in a match. After the match an arrow over the ball on the grass, and
+  /// in the air a light for each throw it has left there.
+  void _drawControl(Canvas canvas) {
+    if (!core.world.wide ||
+        core.state == GameState.gameOver ||
+        core.state == GameState.warping) {
       return;
     }
-    final x = _screenX(core.ball.position.x);
-    final top = _screenY(core.ball.position.y + core.ballRadius);
+    final fine = _unit / arenaPixels;
+    final t = core.simulationTime;
+    final inMatch = core.matchOn;
+    final control = inMatch ? core.match!.control : null;
+    if (inMatch && control == null) return;
+    final at = control?.at ?? core.ball.position;
+    final reach = switch (control?.control) {
+      Control.cloud => 26.0,
+      Control.tracker => 46.0,
+      _ => core.ballRadius * arenaPixels,
+    };
+    final x = _screenX(at.x);
+    final top = _screenY(at.y) - reach * fine;
     void light(double dx, double dy, double width, Color color) {
       _dot.color = color;
       canvas.drawRect(
@@ -947,123 +1082,32 @@ class HoopFlickGame extends FlameGame {
       }
       return;
     }
-    final bob = (math.sin(t * 6) * 2).roundToDouble();
-    for (var row = 0; row < 6; row++) {
-      light(-8.0 + row, -20 + bob + row * 2, 16.0 - row * 2, dark);
-    }
-    for (var row = 0; row < 4; row++) {
-      light(-5.0 + row, -18.5 + bob + row * 2, 10.0 - row * 2, gold);
-    }
-  }
-
-  /// The wizards of the chase on their brooms, on the grid of the stadium's
-  /// picture. Sparkles trail from the straw; one that winds up to lunge has
-  /// a "!" over its hat while a ring of light closes in on the ball, and a
-  /// burst of stars marks the catch.
-  void _drawChasers(Canvas canvas) {
-    final stadium = _stadium;
-    if (stadium == null || core.chasers.isEmpty) return;
-    final fine = _unit * GameConfig.arenaWidth / stadium.width;
-    final t = core.simulationTime;
-    void dot(double x, double y, double size, Color color) {
-      _dot.color = color;
-      canvas.drawRect(Rect.fromLTWH(x, y, size, size), _dot);
-    }
-
-    void mark(double x, double y, double size, Color color) {
-      dot(x - fine, y - fine, size + 2 * fine, const Color(0xCC2A0E12));
-      dot(x, y, size, color);
-    }
-
-    final ball = Offset(
-      _screenX(core.ball.position.x),
-      _screenY(core.ball.position.y),
-    );
-    for (final chaser in core.chasers) {
-      final aiming = chaser.mode == ChaserMode.aiming;
-      final diving = chaser.mode == ChaserMode.diving;
-      final resting = chaser.mode == ChaserMode.resting;
-      final facing = chaser.facing.toDouble();
-      final bob = aiming || diving
-          ? 0.0
-          : math.sin((t - chaser.since) * 4) *
-                (t - chaser.since).clamp(0.0, 1.0);
-      final shake = aiming ? math.sin(t * 60) * 1.5 * fine : 0.0;
-      final at = Offset(
-        _screenX(chaser.position.x) + shake,
-        _screenY(chaser.position.y) + bob * 3 * fine,
-      );
-      // The broom points where it flies.
-      final v = chaser.velocity;
-      final speed = v.length;
-      final tilt = resting || speed < 0.5
-          ? 0.0
-          : (-math.atan2(v.y, v.x.abs()) * 0.7).clamp(-0.7, 0.7);
-      final trail = diving ? 14 : 7;
-      for (var i = 1; i <= trail && speed > 0.8; i++) {
-        final back = (34 + i * (diving ? 9 : 5)) * fine / speed;
-        final age = (t * 14).floor();
-        dot(
-          at.dx - v.x * back + (hash01(chaser.index, i, age) * 8 - 4) * fine,
-          at.dy +
-              v.y * back +
-              (12 + hash01(chaser.index, i, age + 7) * 10 - 5) * fine,
-          fine * (i.isEven ? 4 : 2),
-          (i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFFFFFFFF))
-              .withValues(alpha: (1 - i / (trail + 1)) * 0.9),
-        );
-      }
-      canvas
-        ..save()
-        ..translate(at.dx, at.dy)
-        ..scale(facing * fine, fine)
-        ..rotate(tilt);
-      stadium.paintWizard(
-        canvas,
-        chaser.index,
-        (t * (diving ? 18 : 9)).floor() + chaser.index,
-      );
-      canvas.restore();
-      if (!aiming) continue;
-      final into = ((t - chaser.since) / core.chaseAim).clamp(0.0, 1.0);
-      final red = Color.lerp(
-        const Color(0xFFFFB04A),
-        const Color(0xFFFF3A3A),
-        into,
-      )!;
-      final ring = core.ballRadius * _unit + (34 - 26 * into) * fine;
-      for (var i = 0; i < 16; i++) {
-        final a = i / 16 * math.pi * 2 + t * 3;
-        mark(
-          ball.dx + math.cos(a) * ring,
-          ball.dy + math.sin(a) * ring,
-          3 * fine,
-          red,
-        );
-      }
-      if ((t * 12).floor().isEven) {
-        final ex = at.dx - 2 * fine;
-        final ey = at.dy - 60 * fine;
-        for (var j = 0; j < 4; j++) {
-          mark(ex, ey + j * 4 * fine, 4 * fine, const Color(0xFFFF4A3A));
+    if (inMatch) {
+      final r = (reach + 5 + math.sin(t * 6) * 2) * fine;
+      for (var i = 0; i < 12; i++) {
+        final a = i / 12 * math.pi * 2 + t * 1.5;
+        for (final (size, color) in [(5.0, dark), (3.0, gold)]) {
+          _dot.color = color;
+          canvas.drawRect(
+            Rect.fromCenter(
+              center: Offset(
+                x + math.cos(a) * r,
+                _screenY(at.y) + math.sin(a) * r,
+              ),
+              width: size * fine,
+              height: size * fine,
+            ),
+            _dot,
+          );
         }
-        mark(ex, ey + 20 * fine, 4 * fine, const Color(0xFFFF4A3A));
       }
     }
-    if (core.catcher == null) return;
-    // The catch: stars burst from the ball.
-    final age = t - core.caughtTime;
-    if (age > 1.2) return;
-    for (var i = 0; i < 14; i++) {
-      final a = i / 14 * math.pi * 2;
-      final r = (30 + age * 90) * fine;
-      dot(
-        ball.dx + math.cos(a) * r,
-        ball.dy + math.sin(a) * r,
-        fine * (i.isEven ? 6 : 4),
-        (i.isEven ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF))
-            .withValues(alpha: (1 - age / 1.2).clamp(0.0, 1.0)),
-      );
+    final bob = (math.sin(t * 6) * 2).roundToDouble() - (inMatch ? 6 : 0);
+    for (var row = 0; row < 12; row++) {
+      light(-17.0 + row, -30 + bob + row * 2, 34.0 - row * 2, dark);
+    }
+    for (var row = 0; row < 9; row++) {
+      light(-13.0 + row, -28 + bob + row * 2, 26.0 - row * 2, gold);
     }
   }
 
@@ -1239,14 +1283,11 @@ class HoopFlickGame extends FlameGame {
           SkyFrame(size: tall, pixel: tall.width / 270, climb: 0, time: 0),
         );
       case null when world.wide:
-        final stadium = _stadium;
-        if (stadium == null) return null;
-        final picture = Size(
-          stadium.width.toDouble(),
-          stadium.height.toDouble(),
-        );
+        final arena = _arena;
+        if (arena == null) return null;
+        final picture = Size(arena.width.toDouble(), arena.height.toDouble());
         frame(Offset(picture.width / 2, picture.height * 0.62), 620);
-        stadium.paint(canvas, picture, scale: 1);
+        arena.paint(canvas, picture, scale: 1);
       case null:
         final backdrop = _backdrop;
         if (backdrop == null) return null;
@@ -1293,7 +1334,7 @@ class HoopFlickGame extends FlameGame {
     final arena = core.world.wide;
     final sheet = arena ? _arenaBall : _ballSheets[style.id];
     if (sheet == null) return;
-    // In the stadium it is drawn on the finer grid of the picture.
+    // In the arena it is drawn on the finer grid of the picture.
     final pixel = arena ? _unit / arenaPixels : _pixel;
     // The ball stays where it is while the player aims: the dots show the
     // throw.

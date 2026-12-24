@@ -6,12 +6,11 @@ import 'package:hoop_flick/game/hoop_flick_game.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 
 import 'input_widget_test.dart' show bootGame;
+import 'island_helpers.dart';
 
 void main() {
-  testWidgets('the stadium counts down the chase, warns of a dive, and shows '
-      'the wizard flying off with a caught ball before the card', (
-    tester,
-  ) async {
+  testWidgets('the arena turns the phone, shows the points of the match, and '
+      'after a lost one who caught the comet before the card', (tester) async {
     // What the screen asks the phone for.
     final turns = <List<Object?>>[];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -58,31 +57,51 @@ void main() {
     expect(game.turning, isFalse);
     await frames(60);
     expect(core.state, GameState.idle);
-    // The clock of the chase.
-    final clock = find.byKey(const Key('chase-clock'));
-    expect(find.byKey(const Key('chase-badge')), findsOneWidget);
-    expect(tester.widget<Text>(clock).data, contains('0:'));
-    expect(find.textContaining('30'), findsWidgets);
-    // A wizard takes aim: the game knows, but no text tells.
-    for (var i = 0; i < 600 && !game.diveWarning; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
+    // The points of both teams.
+    String points(String key) =>
+        tester.widget<Text>(find.byKey(Key(key))).data!;
+    expect(find.byKey(const Key('match-badge')), findsOneWidget);
+    expect((points('match-home'), points('match-away')), ('0', '0'));
+    // A goal shows at once, and is heard and scored like a landing.
+    await frames((GameConfig.matchWake / 0.016).ceil());
+    final match = core.match!;
+    final score = core.score;
+    match
+      ..holder = null
+      ..ball = ringsOf(Team.away)[1] - const Vec2(0.1, 0)
+      ..ballVelocity = const Vec2(12, 0);
+    await frames(3);
+    expect(points('match-home'), '10');
+    expect(core.score, greaterThan(score));
+    // A drag anywhere on the screen throws the ball.
+    while (match.phase != MatchPhase.play) {
+      await frames(1);
     }
-    expect(game.diveWarning, isTrue);
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(find.textContaining('прыгай'), findsNothing);
-    // Left where it is, the ball is caught. The wizard flies off with it
-    // first; then the card says what happened.
-    for (var i = 0; i < 600 && core.state != GameState.gameOver; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(core.catcher, isNotNull);
+    match.holder = match.flyers.firstWhere(
+      (f) => f.team == Team.home && f.role == Role.striker,
+    );
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(Overlay).first),
+    );
+    await drag.moveBy(const Offset(-80, 40));
+    await frames(1);
+    expect(core.state, GameState.aiming);
+    expect(match.holder, isNotNull);
+    await drag.up();
+    expect(match.holder, isNull);
+    expect(match.ballVelocity.x, greaterThan(0));
+    // The others catch the comet: they are seen with it, then the card says
+    // how it ended.
+    winMatch(core, team: Team.away);
     await frames(2);
-    expect(game.carryingOff, isTrue);
-    expect(find.byKey(const Key('game-over-caught')), findsNothing);
-    expect(find.byKey(const Key('chase-badge')), findsNothing);
-    await frames((HoopFlickGame.catchShow / 0.016).ceil() + 2);
-    expect(game.carryingOff, isFalse);
-    expect(find.byKey(const Key('game-over-caught')), findsOneWidget);
+    expect(core.state, GameState.gameOver);
+    expect(game.matchEnding, isTrue);
+    expect(find.byKey(const Key('game-over-match')), findsNothing);
+    expect(points('match-away'), '150');
+    await frames((HoopFlickGame.matchEnd / 0.016).ceil() + 2);
+    expect(game.matchEnding, isFalse);
+    expect(find.byKey(const Key('match-badge')), findsNothing);
+    expect(find.textContaining('10 : 150'), findsOneWidget);
     // A touch starts a new round in the same place, still on its side; the
     // main menu stands the screen up again.
     final touch = await tester.startGesture(
@@ -92,8 +111,7 @@ void main() {
     await frames(3);
     expect(core.world, WorldId.stadium);
     expect(core.state, GameState.idle);
-    expect(core.catcher, isNull);
-    expect(core.chasers, hasLength(GameConfig.chasers));
+    expect(core.match!.homePoints, 0);
     expect(turns.last, isNot(['DeviceOrientation.portraitUp']));
     await tester.tap(find.byKey(const Key('pause-game')));
     await frames(20);

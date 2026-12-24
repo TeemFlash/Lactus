@@ -92,19 +92,12 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  /// Climbs to the end of the current world's road; in the Wizard Stadium,
-  /// waits for the portal with the wizards held off at the far side.
+  /// Climbs to the end of the current world's road; in the Sky Arena, wins
+  /// the match.
   void climbToEnd(GameSession core) {
-    if (core.world.chases) {
-      while (!core.chaseWon) {
-        for (final chaser in core.chasers) {
-          chaser
-            ..position = const Vec2(0.5, 9)
-            ..mode = ChaserMode.resting
-            ..since = core.simulationTime;
-        }
-        core.update(0.05);
-      }
+    if (core.world.plays) {
+      winMatch(core);
+      settle(core);
       return;
     }
     var hops = 0;
@@ -152,11 +145,11 @@ void main() {
       expect(game.state, GameState.idle);
       order.add(game.world);
       // A new road starts above the island the ball came out on; in the
-      // stadium the chase begins instead of a count of islands.
-      if (game.world.chases) {
+      // arena a match begins instead of a count of islands.
+      if (game.world.plays) {
         expect(game.nextIsland, isNull);
         expect(game.islandsLeft, isNull);
-        expect(game.chaseLeft, closeTo(GameConfig.chaseTime, 0.5));
+        expect(game.matchOn, isTrue);
       } else {
         expect(game.nextIsland, isNotNull);
         expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
@@ -566,11 +559,10 @@ void main() {
       expect(game.score, 0);
       expect(game.lavaTop, world.risingLava ? isNotNull : isNull);
       if (world.wide) {
-        expect(game.chasers, hasLength(GameConfig.chasers));
-        expect(game.looseBalls, isNotEmpty);
+        expect(game.match!.flyers, hasLength(14));
         expect(game.ball.position.x, GameConfig.arenaWidth / 2);
       } else {
-        expect(game.chasers, isEmpty);
+        expect(game.match, isNull);
         for (var hop = 0; hop < 3; hop++) {
           land();
         }

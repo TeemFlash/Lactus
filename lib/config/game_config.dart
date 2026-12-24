@@ -75,66 +75,107 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
-  /// The Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
+  /// The Sky Arena is one screen, [arenaWidth] by [arenaHeight] like
   /// its picture, with the pitch at [arenaGround]. There is nothing to stand
   /// on but the grass; the ball can be thrown again in mid-air
   /// [arenaAirThrows] times before it comes down.
   static const arenaWidth = 160 / 9;
   static const arenaHeight = 10.0;
   static const arenaGround = 1.5;
+
+  /// Nobody flies higher: the points of the match are shown there.
+  static const arenaCeiling = 7.9;
   static const arenaPortalY = 6.9;
   static const arenaAirThrows = 3;
 
-  /// The ball there is as big as the ones in the picture. Those fly about:
-  /// the red and the winged one are worth points and back [looseBallBack]
-  /// seconds after they were taken. A wizard who comes within
-  /// [looseBallCatch] of one flies about with it for [looseBallHeld]
-  /// seconds; then it has [looseBallHead] seconds before it is hunted
-  /// again. The ball touches one within [looseBallReach]. The spiked one
-  /// knocks the ball away at [spikedKnock], at most once in [spikedRest]
-  /// seconds.
+  /// The ball there is as big as the ones in the picture.
   static const arenaBallRadius = 14 / 75.6;
-  static const looseBallBack = 2.0;
-  static const looseBallCatch = 0.45;
-  static const looseBallHeld = 2.5;
-  static const looseBallHead = 2.0;
-  static const looseBallReach = 0.5;
-  static const goldBallWorth = 3;
-  static const spikedKnock = 11.0;
-  static const spikedRest = 0.6;
 
-  /// The chase in the Wizard Stadium: [chasers] wizards on brooms fly after
-  /// the ball, which has to hold out for [chaseTime] seconds; then they fly
-  /// off at [chaseLeave] and a portal opens. They fly at [chaseSpeedStart],
-  /// up to [chaseSpeedEnd] by the end, turning with [chaseAccel]. They take
-  /// turns: the nearest goes for the ball, the others wait [chaseRing]
-  /// round it, each on its own side ([chaseTurn] radians a second round
-  /// it). Within [chaseReach], and at least [chaseGap] after the last
-  /// lunge, it picks its spot, winds up for [chaseAimStart] seconds, down
-  /// to [chaseAimEnd], and lunges at [chaseDive] for [chaseDiveTime]; then
-  /// it is spent for [chaseRest]. One that comes within [catchRadius] of the
-  /// ball before it is spent catches it and flies off with it at
-  /// [chaseCarry], and the round is over.
-  static const chaseTime = 30.0;
+  /// The match in the Sky Arena (`SkyMatch`), seven a side. A goal
+  /// is worth [goalPoints], the comet [cometPoints]; catching it ends
+  /// the match. The teams hang still for [matchWake] seconds at first, and
+  /// play goes on [goalRest] seconds after a goal. For the round's score a
+  /// goal counts as one landing and the comet as fifteen.
+  static const goalPoints = 10;
+  static const cometPoints = 150;
+  static const matchWake = 2.0;
+  static const goalRest = 1.3;
 
-  /// The wizards hang still as painted this long before they come alive.
-  static const chaseWake = 2.0;
-  static const chasers = 5;
-  static const chaseSpeedStart = 2.2;
-  static const chaseSpeedEnd = 2.8;
-  static const chaseAccel = 9.0;
-  static const chaseTurn = 0.4;
-  static const chaseReach = 2.5;
-  static const chaseAimStart = 0.8;
-  static const chaseAimEnd = 0.55;
-  static const chaseDive = 9.0;
-  static const chaseDiveTime = 0.4;
-  static const chaseRest = 1.6;
-  static const chaseGap = 1.1;
-  static const chaseRing = 3.8;
-  static const catchRadius = 0.42;
-  static const chaseLeave = 6.0;
-  static const chaseCarry = 2.2;
+  /// The red ball is light: it falls at [throwGravity], and a full drag
+  /// throws it at [throwSpeed]. It goes through a ring within [ringReach] of
+  /// its middle. Strikers catch it within [catchReach], wardens within
+  /// [wardenReach]; they see a throw only after [strikerWits] seconds.
+  static const throwGravity = 14.0;
+  static const throwSpeed = 15.0;
+  static const ringReach = 0.42;
+  static const catchReach = 0.55;
+  static const wardenReach = 0.55;
+  static const strikerWits = 0.15;
+
+  /// How far from each other the riders keep, as far as they can.
+  static const flyerRoom = 1.6;
+  static const flyerAccel = 11.0;
+  static const strikerSpeed = 3.0;
+  static const wardenWits = 0.18;
+  static const cometDodge = 0.8;
+  static const wardenSpeed = 3.6;
+  static const rivalHolderSpeed = 2.8;
+  static const rivalShootFrom = 4.2;
+  static const tackleLuck = 0.08;
+
+  /// A striker of the other team near the one who has the ball winds up for
+  /// [lungeAim] seconds and lunges at the spot it picked. A lunge that hits
+  /// somebody who has thrown the ball already is a foul; the share
+  /// [foulSeen] of them gives a free throw.
+  static const lungeReach = 1.9;
+  static const lungeAim = 0.8;
+  static const lungeTime = 0.35;
+  static const lungeRest = 2.2;
+  static const lungeGap = 2.0;
+  static const lungeTouch = 0.5;
+  static const foulSeen = 1.0;
+  static const dashSpeed = 9.0;
+
+  /// The storm clouds fly at [cloudSpeed] and go for somebody in the share
+  /// [cloudTemper] of their turns. A stormer within [hammerReach] sends one off
+  /// at [hammerSpeed] for [hammerFlight] seconds, every [hammerRest] seconds at most.
+  /// Whoever is hit is dazed and drops the ball. A drag holds an storm cloud
+  /// or the tracker for [gripTime] seconds at most.
+  static const cloudSpeed = 2.8;
+  static const cloudTemper = 0.35;
+  static const cloudHit = 0.4;
+  static const cloudDaze = 0.9;
+  static const stormerSpeed = 5.0;
+  static const hammerReach = 2.2;
+  static const hammerSpeed = 12.0;
+  static const hammerFlight = 1.2;
+  static const hammerHit = 0.45;
+  static const hammerDaze = 1.4;
+  static const hammerRest = 1.2;
+  static const gripTime = 2.5;
+
+  /// The comet shows itself first after [cometFirst] seconds, then
+  /// for [cometShown] at a time with [cometHidden] between. It flies at
+  /// [cometSpeed] and slows down as it tires. The player's tracker can be
+  /// thrown at it within [trackerReach]; the other team's tries by itself
+  /// after [rivalCatchFrom] seconds of play.
+  static const cometFirst = 50.0;
+  static const cometShown = 6.0;
+  static const cometHidden = 9.0;
+  static const cometSpeed = 4.4;
+  static const cometTiresFrom = 90.0;
+  static const cometTiresFor = 80.0;
+  static const cometReach = 0.3;
+  static const trackerSpeed = 2.7;
+  static const trackerReach = 1.9;
+  static const trackerDashTime = 0.3;
+  static const trackerRest = 3.0;
+  static const rivalTrackerSpeed = 2.7;
+  static const rivalCometReach = 0.36;
+  static const rivalTrackerError = 0.9;
+  static const rivalTrackerRest = 3.4;
+  static const rivalCatchFrom = 70.0;
+  static const leaveSpeed = 6.0;
 
   // The camera keeps the island the ball stands on low on the screen.
   static const cameraAnchor = 0.24;

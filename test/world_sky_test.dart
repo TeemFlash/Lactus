@@ -12,8 +12,7 @@ import 'package:hoop_flick/game/art/castaway.dart';
 import 'package:hoop_flick/game/art/moon_ground.dart';
 import 'package:hoop_flick/game/art/sky_pixels.dart';
 import 'package:hoop_flick/game/art/star_data.dart';
-import 'package:hoop_flick/game_core/arena_balls.dart';
-import 'package:hoop_flick/game_core/game_session.dart' show Vec2;
+import 'package:hoop_flick/game_core/match.dart';
 import 'package:hoop_flick/game/art/world_skies.dart';
 
 void main() {
@@ -429,9 +428,9 @@ void main() {
     expect(gold, greaterThan(30));
   });
 
-  test('the stadium picture has the proportions of the arena', () async {
+  test('the arena picture has the proportions of the arena', () async {
     final image = await decodeImageFromList(
-      File('assets/worlds/stadium.jpg').readAsBytesSync(),
+      File('assets/worlds/arena.png').readAsBytesSync(),
     );
     expect((image.width, image.height), (1344, 756));
     expect(
@@ -475,18 +474,18 @@ void main() {
     }
   }
 
-  test('five wizards of four frames each, cut clean out of the sky', () {
+  test('the riders: four frames for each role of both teams', () {
     return expectSheet(
-      'wizards.png',
+      'riders.png',
       columns: 4,
-      rows: GameConfig.chasers,
-      width: 85,
-      height: 69,
-      solid: (900, 85 * 69 ~/ 2),
+      rows: Role.values.length * Team.values.length,
+      width: 96,
+      height: 88,
+      solid: (1600, 96 * 88 ~/ 2),
     );
   });
 
-  test('the red ball of the stadium turns and squashes like the others', () {
+  test('the ball of the arena turns and squashes like the others', () {
     return expectSheet(
       'pixel_balls/arena.png',
       columns: 16,
@@ -497,26 +496,14 @@ void main() {
     );
   });
 
-  test(
-    'the gaps cover the painted wizards and balls and nothing else',
-    () async {
-      final gaps = await decodeImageFromList(
-        File('assets/images/stadium_gaps.png').readAsBytesSync(),
-      );
-      final data = (await gaps.toByteData())!;
-      bool covers(Vec2 at) {
-        final x = (at.x * arenaPixels).round() - 424;
-        final y = ((GameConfig.arenaHeight - at.y) * arenaPixels).round() - 208;
-        return data.getUint8((y * gaps.width + x) * 4 + 3) > 0;
-      }
-
-      for (final wizard in wizardSpots) {
-        expect(covers(wizard.at), isTrue);
-      }
-      for (final ball in looseBallsAsPainted()) {
-        expect(covers(ball.position), isTrue);
-      }
-      expect(covers(arenaPoint(600, 450)), isFalse);
-    },
-  );
+  test('four frames of the storm cloud and of the comet', () {
+    return expectSheet(
+      'arena_things.png',
+      columns: 8,
+      rows: 1,
+      width: 60,
+      height: 48,
+      solid: (300, 60 * 48 ~/ 2),
+    );
+  });
 }

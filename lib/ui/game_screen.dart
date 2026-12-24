@@ -214,7 +214,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// Whether the screen was asked to lie on its side.
   bool _wide = false;
 
-  /// The Wizard Stadium is played with the phone on its side, everything
+  /// The Sky Arena is played with the phone on its side, everything
   /// else upright.
   void _turnScreen() {
     final wide = _game.core.world.wide;
@@ -417,50 +417,64 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     ),
   );
 
-  /// The time the ball still has to hold out against the wizards of the
-  /// Wizard Stadium, counting down; orange for the last ten seconds.
-  Widget _chaseBadge() {
-    final core = _game.core;
-    final left = core.chaseLeft;
-    if (left == null || core.chaseWon || core.state == GameState.gameOver) {
+  /// The points of the two teams of the match: the player's on the left, in
+  /// the colours they fly in.
+  Widget _matchBadge() {
+    final match = _game.core.match;
+    if (match == null ||
+        (_game.core.state == GameState.gameOver && !_game.matchEnding)) {
       return const SizedBox.shrink();
     }
-    final seconds = left.ceil();
-    final urgent = seconds <= 10;
-    final clock =
-        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: DecoratedBox(
-        key: const Key('chase-badge'),
-        decoration: ShapeDecoration(
-          color: (urgent ? const Color(0xFF8A2A1A) : _worldInk(core.world))
-              .withValues(alpha: 0.88),
-          shape: PixelBorder(
-            unit: 2,
-            side: BorderSide(
-              color: urgent ? const Color(0xFFFFB870) : const Color(0xFF7CFFE0),
-              width: 2,
-            ),
-            light: const Color(0x26FFFFFF),
-            shade: const Color(0x40000000),
+    Widget side(String key, int points, Color color, Color rim) => DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color,
+        shape: PixelBorder(
+          unit: 2,
+          side: BorderSide(color: rim, width: 2),
+          light: const Color(0x33FFFFFF),
+          shade: const Color(0x40000000),
+        ),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 58),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Text(
+          '$points',
+          key: Key(key),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontFamily: 'PressStart2P',
+            fontSize: 14,
+            height: 1.1,
+            shadows: [Shadow(color: Color(0x99000000), offset: Offset(0, 2))],
           ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Text(
-            '${_t('ПРОДЕРЖИСЬ', 'HOLD OUT')}  $clock',
-            key: const Key('chase-clock'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
+      ),
+    );
+    return Semantics(
+      label:
+          '${_t('Матч', 'Match')} '
+          '${match.homePoints} : ${match.awayPoints}',
+      excludeSemantics: true,
+      child: Row(
+        key: const Key('match-badge'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          side(
+            'match-home',
+            match.homePoints,
+            const Color(0xFFC85E16),
+            const Color(0xFFFFE68C),
           ),
-        ),
+          const SizedBox(width: 4),
+          side(
+            'match-away',
+            match.awayPoints,
+            const Color(0xFF1F62AE),
+            const Color(0xFFE8F8FF),
+          ),
+        ],
       ),
     );
   }
@@ -584,16 +598,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                     Row(
                                       children: [
                                         const Spacer(),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                          ),
-                                          child: _score(48, night),
-                                        ),
+                                        _matchBadge(),
                                         Expanded(
                                           child: Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: _chaseBadge(),
+                                            alignment: Alignment.centerRight,
+                                            child: _score(40, night),
                                           ),
                                         ),
                                       ],
@@ -627,7 +636,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                         : _game.core.state ==
                                                   GameState.gameOver &&
                                               _challenge == null &&
-                                              !_game.carryingOff
+                                              !_game.matchEnding
                                         ? Center(
                                             child: SingleChildScrollView(
                                               child: _gameOverCard(),
@@ -650,15 +659,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         onPressed: () => _open(MenuPage.pause),
                         // A round, visible target that stays quiet.
                         style: IconButton.styleFrom(
-                          backgroundColor: night
+                          backgroundColor: _game.core.world.wide
+                              ? const Color(0x99142850)
+                              : night
                               ? const Color(0x66FFFFFF)
                               : const Color(0x14000000),
                           minimumSize: const Size(48, 48),
                           shape: const PixelBorder(steps: 3),
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.pause_rounded,
-                          color: Color(0xFFA4A4A4),
+                          color: _game.core.world.wide
+                              ? Colors.white
+                              : const Color(0xFFA4A4A4),
                           size: 30,
                         ),
                       ),
@@ -734,12 +747,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 letterSpacing: 1,
               ),
             ),
-            if (_game.core.catcher != null)
+            if (_game.core.match case final match?)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  _t('Тебя поймал волшебник', 'A wizard caught you'),
-                  key: const Key('game-over-caught'),
+                  '${_t('Матч проигран', 'The match is lost')}  '
+                  '${match.homePoints} : ${match.awayPoints}',
+                  key: const Key('game-over-match'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFFB4E8D8),

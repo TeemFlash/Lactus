@@ -10,7 +10,7 @@ The masters below are no longer bundled in the app. They are the sources of the 
 
 The game draws every ball as 32-bit pixel art on the island grid. `tool/pixel_balls.py` reads each master (and `assets/images/basketball.png` for Classic), divides out its baked light, finds its seams and redraws it on a 22-pixel disc. Shading uses four bands with cool shadows and warm lights, a rim light and a white highlight. Each ball gets one palette of 14 to 18 colours and a one-pixel outline. Chrome and the golden Winged ball mirror a small sky-and-ground scene, so they read as metal.
 
-Each sheet holds 16 spin frames in three squash rows: 22×22, 24×19 and 26×16 pixels for the hardest landing. The light stays at the top left while only the surface turns. All ten sheets, with their menu icons and the wings, take about 200 KB. In the Wizard Stadium any ball turns into the red leather one of `arena.png` as it goes through the portal, and back into the chosen one on the way out; it is 28 pixels across in 34×28 cells, on the grid of the stadium's picture, and the script draws it from scratch after the red balls in the stadium's picture. Rebuild them with `python3 tool/pixel_balls.py [skin ...]`.
+Each sheet holds 16 spin frames in three squash rows: 22×22, 24×19 and 26×16 pixels for the hardest landing. The light stays at the top left while only the surface turns. All ten sheets, with their menu icons and the wings, take about 200 KB. In the Sky Arena any ball turns into the crimson felt one of `arena.png` as it goes through the portal, and back into the chosen one on the way out; it is 28 pixels across in 34×28 cells, on the grid of the arena, and is made by `tool/pixel_arena.py`. Rebuild them with `python3 tool/pixel_balls.py [skin ...]`.
 
 ## Winged
 

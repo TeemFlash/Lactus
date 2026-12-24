@@ -19,12 +19,10 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(scoreMultiplier: 3, risingLava: true),
 
-  /// The Wizard Stadium: a field of a flying broom sport on a summer day,
-  /// played with the phone on its side. The whole pitch is on the screen,
-  /// and wizards on brooms fly after the ball, which can be thrown again in
-  /// mid-air: it has to hold out until the time is up, and then the portal
-  /// onwards opens.
-  stadium(scoreMultiplier: 3, chases: true, wide: true);
+  /// The Sky Arena: two teams of riders on flying carpets play a match
+  /// under the snowy mountains, seven a side. It is one screen, lying on its
+  /// side; the portal opens when the match is won.
+  stadium(scoreMultiplier: 3, plays: true, wide: true);
 
   const WorldId({
     this.scoreMultiplier = 1,
@@ -34,7 +32,7 @@ enum WorldId {
     this.risingLava = false,
     this.freezes = false,
     this.drifts = false,
-    this.chases = false,
+    this.plays = false,
     this.wide = false,
   });
 
@@ -60,9 +58,9 @@ enum WorldId {
   /// Whether the islands float slowly up and down and from side to side.
   final bool drifts;
 
-  /// Whether wizards chase the ball: instead of a road that ends at a
-  /// portal, the ball has to hold out until the chase is over.
-  final bool chases;
+  /// Whether a match is played there: instead of a road that ends at a
+  /// portal, the match has to be won.
+  final bool plays;
 
   /// Whether it is one wide screen, played with the phone on its side,
   /// instead of a climb.
