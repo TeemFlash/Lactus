@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart';
 import 'package:hoop_flick/game/art/moon_objects.dart';
@@ -115,7 +117,11 @@ void main() {
         final island = generateIsland(seed: seed, width: 50, style: style);
         final where = '${style.name} seed $seed';
         // The walkable top is solid from its first row, across its width.
-        expect(island.solidTop[island.originX], 0, reason: where);
+        expect(
+          island.solidTop[island.originX],
+          style == IslandStyle.moon ? lessThan(18) : 0,
+          reason: where,
+        );
         expect(island.solidBottom[island.originX], greaterThan(4));
         for (var x = 0; x < island.solidTop.length; x++) {
           final top = island.solidTop[x];
@@ -149,10 +155,10 @@ void main() {
     }
   });
 
-  test('over the Moon float objects with a level top to land on', () {
+  test('nothing over the Moon has a level top', () {
     final painted = <MoonObject, Set<int>>{};
-    for (var seed = 0; seed < 60; seed++) {
-      for (final width in [30, 49, 78]) {
+    for (var seed = 0; seed < 40; seed++) {
+      for (final width in [43, 60, 88]) {
         final object = moonObjectOf(seed);
         final art = generateIsland(
           seed: seed,
@@ -160,21 +166,27 @@ void main() {
           style: IslandStyle.moon,
         );
         final where = '${object.name} seed $seed width $width';
-        final first = art.originX - width ~/ 2;
-        for (var x = 0; x < width; x++) {
-          expect(
-            art.solidTop[first + x],
-            inInclusiveRange(0, x == 0 || x == width - 1 ? 2 : 1),
-            reason: '$where column $x',
-          );
+        final body = [
+          for (var x = 0; x < art.solidTop.length; x++)
+            if (art.solidTop[x] >= 0) x,
+        ];
+        // One piece, as wide as the game takes it to be.
+        expect(body.length, body.last - body.first + 1, reason: where);
+        expect(body.length, inInclusiveRange(width - 4, width + 2));
+        final tops = [for (final x in body) art.solidTop[x]];
+        expect(tops.reduce(math.min), 0, reason: where);
+        // It rises and falls, with no long flat run anywhere.
+        expect(tops.reduce(math.max), greaterThan(width * 0.08));
+        var run = 1;
+        var longest = 1;
+        for (var i = 1; i < tops.length; i++) {
+          run = tops[i] == tops[i - 1] ? run + 1 : 1;
+          longest = math.max(longest, run);
         }
-        expect(art.solidTop[first - 1], -1, reason: where);
-        expect(art.solidTop[first + width], -1, reason: where);
-        expect(
-          art.solidBottom.reduce((a, b) => a > b ? a : b),
-          inInclusiveRange(8, 40),
-          reason: where,
-        );
+        expect(longest, lessThan(width * 0.4), reason: where);
+        for (final x in body) {
+          expect(art.solidBottom[x], lessThan(width * 0.62), reason: where);
+        }
         painted.putIfAbsent(object, () => {}).addAll(art.image.pixels);
       }
     }

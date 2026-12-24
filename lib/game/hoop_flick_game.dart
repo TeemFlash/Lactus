@@ -97,7 +97,7 @@ class HoopFlickGame extends FlameGame {
   Image? _groundImage;
   var _groundRoom = 0;
 
-  /// The castaway of the Moon, waving, on the hill.
+  /// The castaway of the Moon, dancing, on the hill.
   final _castaway = <Image>[];
   String? _groundKey;
 

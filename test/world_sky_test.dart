@@ -188,7 +188,7 @@ void main() {
     expect(dark, greaterThan(1500));
   });
 
-  test('the castaway waves on the Moon', () {
+  test('the castaway dances on the Moon', () {
     final frames = [for (var i = 0; i < castawayFrames; i++) castaway(i)];
     expect(frames[0].pixels, isNot(frames[1].pixels));
     for (final frame in frames) {
@@ -197,7 +197,8 @@ void main() {
       expect(frame.pixels.where((c) => c != 0).length, greaterThan(700));
     }
     expect(MoonSky.castawayFrame(0), 0);
-    expect(MoonSky.castawayFrame(0.25), 1);
+    expect(MoonSky.castawayFrame(1.5 / castawayRate), 1);
+    expect(MoonSky.castawayFrame(castawayFrames / castawayRate), 0);
   });
 
   test('ground starts on its surface line with a lit rim', () {

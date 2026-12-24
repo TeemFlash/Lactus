@@ -42,6 +42,7 @@ class Ball {
 
 /// A floating island. The ball lands on its flat top at [top]; the rest of
 /// it is solid rock in the shape it is drawn, which the ball bounces off.
+/// Over the Moon nothing has a flat top: [top] is the highest point there.
 class Island {
   Island({
     required this.id,
@@ -338,7 +339,14 @@ class GameSession {
   /// where gravity is weak, as the ball presses on the ground less.
   double get rollFriction =>
       (_world.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
+      (_uneven ? GameConfig.crownGrip : 1) *
       _world.gravityScale;
+
+  /// Whether the ball stands on something without a level top.
+  bool get _uneven => switch (standing) {
+    final island? => _bodyOf(island).uneven,
+    null => false,
+  };
 
   /// Share of its speed along the ground that a landing ball keeps.
   double get rollKeep =>
@@ -575,6 +583,57 @@ class GameSession {
     });
   }
 
+  /// Where a throw with [drag] would come to rest, hops, rolls and all: what
+  /// it ends up standing on (null for the hill) and the ball's centre there;
+  /// null if it falls off the screen. Tests and the bot use it.
+  ({Island? island, Vec2 at})? predictRest(Vec2 drag) {
+    if (_state != GameState.idle && _state != GameState.aiming) return null;
+    final saved = (standing, _state, _rollSpeed, _launchOrigin, _restSince);
+    final aim = (_aimStart, _drag, _dragLength, wallBounces);
+    final at = ball.position;
+    final speed = ball.velocity;
+    try {
+      ball.position = _launchOrigin;
+      ball.velocity = drag * (-launchSpeed / GameConfig.maxDrag);
+      _rollSpeed = 0;
+      _state = GameState.flying;
+      return _ahead((advance) {
+        for (var tick = 1; tick <= 2400; tick++) {
+          advance(tick);
+          if (_state == GameState.flying) {
+            if (_flightTick(ball) case final touch?) {
+              _state = GameState.idle;
+              _putDown(touch);
+            }
+            if (ball.position.y < cameraBottom - 2 && ball.velocity.y < 0) {
+              return null;
+            }
+          } else {
+            _ride();
+            _roll();
+          }
+          if (_state == GameState.idle && _rollSpeed == 0) {
+            return (island: standing, at: ball.position);
+          }
+        }
+        return null;
+      });
+    } finally {
+      standing = saved.$1;
+      _state = saved.$2;
+      _rollSpeed = saved.$3;
+      _launchOrigin = saved.$4;
+      _restSince = saved.$5;
+      _aimStart = aim.$1;
+      _drag = aim.$2;
+      _dragLength = aim.$3;
+      wallBounces = aim.$4;
+      ball
+        ..position = at
+        ..velocity = speed;
+    }
+  }
+
   // ── simulation ──────────────────────────────────────────────────────────
 
   void update(double dt) {
@@ -645,7 +704,9 @@ class GameSession {
     final pieces = math.max(1, (travel.length / 0.06).ceil());
     for (var i = 1; i <= pieces; i++) {
       target.position = previous + travel * (i / pieces);
-      if (_hitIslands(target) || _hitHill(target)) break;
+      final (hit, touch) = _hitIslands(target);
+      if (touch != null) return touch;
+      if (hit || _hitHill(target)) break;
     }
     onStep?.call(previous);
     return null;
@@ -653,8 +714,10 @@ class GameSession {
 
   /// Bounces the ball off the rock of any island it has run into: off the
   /// underside, the sides and the corners, pixel for pixel as they are
-  /// drawn. The flat top is where it lands instead.
-  bool _hitIslands(Ball target) {
+  /// drawn. The flat top is where it lands instead; on an uneven one it lands
+  /// here, once it comes down softly enough where it is not too steep, and
+  /// hops until then.
+  (bool, Touchdown?) _hitIslands(Ball target) {
     final r = ballRadius;
     const unit = IslandBody.unit;
     var hit = false;
@@ -711,16 +774,51 @@ class GameSession {
         normal = (p - closest) * (1 / d);
         target.position = closest + normal * r;
       }
+      var friction = GameConfig.bodyFriction;
+      var bounce = GameConfig.bodyRestitution;
+      var steep = double.infinity;
+      if (body.uneven && normal.y > 0.3) {
+        // The slope under the ball, not the corner of a pixel.
+        final x = target.position.x;
+        final slope = _slopeOn(island, x, target.position.y + 0.05);
+        if (slope != null) {
+          steep = slope.abs();
+          normal = Vec2(-slope, 1) * (1 / math.sqrt(1 + slope * slope));
+          friction = GameConfig.crownFriction;
+          bounce = GameConfig.crownBounce;
+        }
+      }
       final into = target.velocity.dot(normal);
+      if (steep < GameConfig.crownSteep &&
+          target.velocity.y <= 0 &&
+          into <= 0 &&
+          into > -GameConfig.crownSettle) {
+        final x = target.position.x;
+        final top = target.position.y - r;
+        return (true, (island: island, top: top, x: x));
+      }
       if (into < 0) {
         final along = target.velocity - normal * into;
-        target.velocity =
-            along * GameConfig.bodyFriction -
-            normal * (into * GameConfig.bodyRestitution);
+        target.velocity = along * friction - normal * (into * bounce);
       }
       hit = true;
     }
-    return hit;
+    return (hit, null);
+  }
+
+  /// Height of the ball's centre on the outline of an uneven [island].
+  double _restOn(Island island, double x, {double ceiling = double.infinity}) =>
+      island.top +
+      _bodyOf(island)
+          .rest(x - island.x, ballRadius, ceiling: ceiling - island.top);
+
+  /// Rise over run of [_restOn] at [x], or null past the ends.
+  double? _slopeOn(Island island, double x, double ceiling) {
+    const step = 0.03;
+    final left = _restOn(island, x - step, ceiling: ceiling);
+    final right = _restOn(island, x + step, ceiling: ceiling);
+    if (!left.isFinite || !right.isFinite) return null;
+    return (right - left) / (2 * step);
   }
 
   /// Bounces the ball off the rock of the hill where it does not come down
@@ -797,6 +895,8 @@ class GameSession {
 
     Touchdown? best;
     for (final island in islands) {
+      // It lands on the outline of these instead: see [_hitIslands].
+      if (_bodyOf(island).uneven) continue;
       final top = island.top;
       // A floating island may have risen to meet the ball this tick.
       final was = math.min(island.lastTop, top);
@@ -828,18 +928,33 @@ class GameSession {
     return best;
   }
 
-  void _land(Touchdown touch) {
+  /// Puts the ball down where it [touch]es. Inertia: it keeps part of its
+  /// speed along the ground and rolls on, much further on ice.
+  void _putDown(Touchdown touch) {
     final island = touch.island;
     final incoming = ball.velocity;
     final r = ballRadius;
     final x = touch.x.clamp(r, worldWidth - r);
-    final fromTop = standingTop;
     standing = island;
     // On the hill the touchdown already knows the height it came down on.
-    final rest = island == null ? touch.top + r : _rest(x);
+    final rest = island == null
+        ? touch.top + r
+        : _rest(x, ceiling: touch.top + r + 0.1);
     ball.position = Vec2(x, rest.isFinite ? rest : touch.top + r);
     ball.velocity = const Vec2.zero();
     _launchOrigin = ball.position;
+    final slope = _restSlope(x);
+    final along =
+        (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
+    final speed = along * rollKeep;
+    _rollSpeed = speed.abs() > GameConfig.rollStopSpeed ? speed : 0;
+    _startRollingIfLoose();
+  }
+
+  void _land(Touchdown touch) {
+    final island = touch.island;
+    final fromTop = standingTop;
+    _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
     _restSince = _simulationTime;
@@ -851,14 +966,6 @@ class GameSession {
     if (!_midAir) _state = GameState.idle;
     _midAir = false;
     _airThrows = 0;
-    // Inertia: the ball keeps part of its speed along the ground and rolls
-    // on, much further on ice.
-    final slope = _restSlope(x);
-    final along =
-        (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
-    final speed = along * rollKeep;
-    _rollSpeed = speed.abs() > GameConfig.rollStopSpeed ? speed : 0;
-    _startRollingIfLoose();
     // In the stadium the grass is just grass: points hang in the air.
     if (_world.wide) return;
     final scored =
@@ -876,7 +983,8 @@ class GameSession {
     }
     landings += 1;
     final perfect =
-        (x - island.x).abs() <= island.halfWidth * GameConfig.perfectZone;
+        (ball.position.x - island.x).abs() <=
+        island.halfWidth * GameConfig.perfectZone;
     lastAward = scoring.land(
       perfect: perfect,
       wallBounces: wallBounces,
@@ -894,9 +1002,9 @@ class GameSession {
   }
 
   /// Height of the ball's centre resting at [x] on what it stands on: an
-  /// island's flat top, its corners rounded by the ball, or the hill. Minus
-  /// infinity past an island's corner, where nothing holds it up.
-  /// On the hill, ground higher than [ceiling] is left out: it is a wall
+  /// island's flat top, its corners rounded by the ball, the outline of an
+  /// uneven one, or the hill. Minus infinity past an island's corner, where
+  /// nothing holds it up. On an outline and the hill, ground higher than [ceiling] is left out: it is a wall
   /// beside the ball, not ground under it.
   double _rest(double x, {double ceiling = double.infinity}) {
     final r = ballRadius;
@@ -904,6 +1012,7 @@ class GameSession {
     if (island == null) {
       return groundRest(_floorAt(ball.position), x, r, ceiling: ceiling);
     }
+    if (_bodyOf(island).uneven) return _restOn(island, x, ceiling: ceiling);
     final out = (x - island.x).abs() - island.halfWidth;
     if (out <= 0) return island.top + r;
     if (out >= r) return double.negativeInfinity;
@@ -914,6 +1023,10 @@ class GameSession {
   double _restSlope(double x) {
     const step = 0.01;
     final ceiling = ball.position.y + 0.05;
+    final island = standing;
+    if (island != null && _bodyOf(island).uneven) {
+      return _slopeOn(island, x, ceiling) ?? (x > island.x ? -10 : 10);
+    }
     final left = _rest(x - step, ceiling: ceiling);
     final right = _rest(x + step, ceiling: ceiling);
     if (!left.isFinite || !right.isFinite) {
@@ -927,7 +1040,9 @@ class GameSession {
   /// rests on the corner alone and nothing can hold it there.
   bool _pastEdge(double x) {
     final island = standing;
-    return island != null && (x - island.x).abs() > island.halfWidth;
+    return island != null &&
+        !_bodyOf(island).uneven &&
+        (x - island.x).abs() > island.halfWidth;
   }
 
   /// The pull of gravity along the ground at [x], + towards +x.
@@ -939,6 +1054,12 @@ class GameSession {
         math.sqrt(1 + slope * slope);
   }
 
+  /// Whether a slow ball stays at [x]: the ground is gentle enough there, or
+  /// it is cradled in a notch that pulls it back from both sides.
+  bool _holds(double x) =>
+      _pullAt(x).abs() <= rollFriction ||
+      _uneven && _pullAt(x - 0.05) > 0 && _pullAt(x + 0.05) < 0;
+
   /// A ball put down where the ground cannot hold it starts to roll: past an
   /// island's edge, or on a slope steeper than friction allows.
   void _startRollingIfLoose() {
@@ -947,7 +1068,7 @@ class GameSession {
     final pull = _pullAt(x);
     if (_pastEdge(x)) {
       _rollSpeed = (x > standing!.x ? 1 : -1) * 1e-6;
-    } else if (pull.abs() > rollFriction) {
+    } else if (!_holds(x)) {
       _rollSpeed = pull.sign * 1e-6;
     }
   }
@@ -1012,9 +1133,7 @@ class GameSession {
     ball.position = Vec2(x, y);
     _launchOrigin = ball.position;
     // Slow on ground gentle enough to hold it: the ball stops.
-    if (speed.abs() < GameConfig.rollStopSpeed &&
-        !_pastEdge(x) &&
-        _pullAt(x).abs() <= rollFriction) {
+    if (speed.abs() < GameConfig.rollStopSpeed && !_pastEdge(x) && _holds(x)) {
       speed = 0;
     }
     _rollSpeed = speed;
@@ -1056,9 +1175,12 @@ class GameSession {
     }
     if (!_world.drifts) return;
     _poseIslands(_simulationTime);
-    final under = standing;
-    if (under != null &&
-        (_state == GameState.idle || _state == GameState.aiming)) {
+    if (_state == GameState.idle || _state == GameState.aiming) _ride();
+  }
+
+  /// A ball on a floating island moves with it.
+  void _ride() {
+    if (standing case final under?) {
       final shift = Vec2(under.x - under.lastX, under.top - under.lastTop);
       ball.position = ball.position + shift;
       _launchOrigin = _launchOrigin + shift;
@@ -1770,6 +1892,7 @@ class GameSession {
         continue;
       }
       if (at.y < groundHeight(ground, at.x) + radius) continue;
+      if (_behindRim(from, at)) continue;
       final room = hop.fold(
         double.infinity,
         (least, point) => math.min(least, (point - at).length),
@@ -1791,6 +1914,18 @@ class GameSession {
       spawnTime: _simulationTime,
       closesAt: _simulationTime + GameConfig.strayPortalTime,
     );
+  }
+
+  /// Whether what the ball stands on, without a level top, rises between the
+  /// ball at [from] and [at].
+  bool _behindRim(Vec2 from, Vec2 at) {
+    final island = standing;
+    if (island == null || !_uneven) return false;
+    for (var i = 1; i <= 12; i++) {
+      final p = from + (at - from) * (i / 12);
+      if (_restOn(island, p.x) > p.y) return true;
+    }
+    return false;
   }
 
   /// Points along a plain hop from the ball to the next island.
@@ -1860,6 +1995,7 @@ class GameSession {
       // over the island the ball flew from, now in the new world.
       _warpSwitched = true;
       _enterWorld(portal.destination);
+      _steady();
       ball.position = _launchOrigin;
       ball.velocity = const Vec2.zero();
       _rollSpeed = 0;
@@ -1870,6 +2006,29 @@ class GameSession {
       _warpSwitched = false;
       _state = GameState.idle;
     }
+  }
+
+  /// What the ball stands on has changed its shape with the world: it is put
+  /// on the nearest spot there that holds it.
+  void _steady() {
+    final island = standing;
+    if (island == null) return;
+    final from = _launchOrigin.x;
+    if ((_rest(from) - _launchOrigin.y).abs() < 1e-6 && _holds(from)) return;
+    for (var step = 0; step < 200; step++) {
+      for (final side in const [1, -1]) {
+        final x = from + side * step * 0.02;
+        final rest = _rest(x);
+        if (!rest.isFinite || x < ballRadius || x > worldWidth - ballRadius) {
+          continue;
+        }
+        ball.position = Vec2(x, rest);
+        if (_pastEdge(x) || _pullAt(x).abs() > rollFriction * 0.9) continue;
+        _launchOrigin = ball.position;
+        return;
+      }
+    }
+    _launchOrigin = Vec2(island.x, _rest(island.x));
   }
 
   /// The round moves on to [world]: floating islands settle where they are,

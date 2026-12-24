@@ -624,8 +624,9 @@ class MoonSky extends WorldSky {
   /// He keeps to the other side of the flag.
   int get _castawayX => _flagX < _width ~/ 2 ? _width - castawayWidth - 8 : 8;
 
-  /// The frame of the waving castaway at [time].
-  static int castawayFrame(double time) => (time * 6).floor() % castawayFrames;
+  /// The frame of the dancing castaway at [time].
+  static int castawayFrame(double time) =>
+      (time * castawayRate).floor() % castawayFrames;
 
   @override
   void build(int width, int height) {

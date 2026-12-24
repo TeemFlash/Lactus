@@ -197,8 +197,8 @@ IslandPixels generateIsland({
 /// pixels for the ball, and cracks through it when it is about to break.
 IslandPixels _moonIsland(int seed, int width, {required bool cracked}) {
   const scale = moonObjectScale;
-  const side = 5;
-  const above = 15;
+  const side = 8;
+  const above = 30;
   final art = paintMoonObject(
     moonObjectOf(seed),
     width: width,
@@ -206,13 +206,16 @@ IslandPixels _moonIsland(int seed, int width, {required bool cracked}) {
     side: side,
     above: above,
   );
+  // Its highest solid row counts as the surface.
+  final surface =
+      art.solid.indexWhere((solid) => solid) ~/ art.image.width ~/ scale;
   final columns = art.image.width ~/ scale;
   final top = List.filled(columns, -1);
   final bottom = List.filled(columns, -1);
-  for (var y = art.top; y < art.image.height; y++) {
+  for (var y = surface * scale; y < art.image.height; y++) {
     for (var x = 0; x < columns * scale; x++) {
       if (!art.isSolid(x, y)) continue;
-      final row = (y - art.top) ~/ scale;
+      final row = y ~/ scale - surface;
       if (top[x ~/ scale] < 0) top[x ~/ scale] = row;
       bottom[x ~/ scale] = row;
     }
@@ -222,7 +225,7 @@ IslandPixels _moonIsland(int seed, int width, {required bool cracked}) {
     art.image,
     scale: scale,
     originX: side + width ~/ 2,
-    surfaceY: above,
+    surfaceY: surface,
     solidTop: top,
     solidBottom: bottom,
   );
@@ -233,7 +236,11 @@ void _crackObject(MoonObjectArt art, int width, math.Random random) {
   for (var i = 0; i < 3; i++) {
     var x = art.left + ((i + 0.5) / 3 * width).round() + random.nextInt(9) - 4;
     final drift = random.nextBool() ? 1 : -1;
-    for (var y = art.top; art.isSolid(x, y); y++) {
+    var y = 0;
+    while (y < art.image.height && !art.isSolid(x, y)) {
+      y++;
+    }
+    for (; art.isSolid(x, y); y++) {
       for (var k = 0; k < 2; k++) {
         if (art.isSolid(x + k, y)) art.image.put(x + k, y, 0xFF08080C);
       }

@@ -41,6 +41,17 @@ abstract final class GameConfig {
   static const bodyRestitution = 0.45;
   static const bodyFriction = 0.9;
 
+  // What floats over the Moon has no level top: the ball comes down on the
+  // very outline, hops, keeping [crownBounce] of its speed into it and
+  // [crownFriction] of its speed along it, and settles once it hits softer
+  // than [crownSettle] where the outline is no steeper than [crownSteep].
+  // They grip a rolling ball [crownGrip] times as well as plain ground.
+  static const crownBounce = 0.28;
+  static const crownFriction = 0.45;
+  static const crownSettle = 1.6;
+  static const crownSteep = 1.3;
+  static const crownGrip = 1.7;
+
   // Some islands are cracked ([crackedShareMin] of them at first, up to
   // [crackedShareMax]) and crumble [crumbleTime] s after the ball lands on
   // them. In the Ember Lands any island the lava comes within

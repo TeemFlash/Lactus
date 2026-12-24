@@ -10,7 +10,8 @@ import 'package:hoop_flick/game_core/game_session.dart';
 /// point instead. Each arc is checked by flying it with the game's own
 /// physics, so it never runs into the rock of an island on the way; the
 /// lowest arc that works is used. It follows the gravity, launch speed and
-/// ground of the world the round is in.
+/// ground of the world the round is in. Over the Moon, where nothing has a
+/// level top, any throw that ends up at rest on the target will do.
 Vec2 dragOnto(
   GameSession core,
   Island target, {
@@ -50,6 +51,11 @@ Vec2 dragOnto(
         final drag = velocity * (-GameConfig.maxDrag / top);
         final landing = core.predictLanding(drag);
         if (landing == null || landing.touch.island != target) continue;
+        // What floats over the Moon has no level top: hop and roll it out.
+        if (core.world.drifts) {
+          if (core.predictRest(drag)?.island == target) return drag;
+          continue;
+        }
         // Where the roll after it ends, roughly.
         final along = landing.velocity.x * core.rollKeep;
         final rolled = along.abs() <= GameConfig.rollStopSpeed

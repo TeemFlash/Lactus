@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 
+import 'forms.dart';
 import 'pixel_image.dart';
 import 'sky_pixels.dart' show bayer;
 
-/// Art pixels across the castaway with his wreck, and frames of his waving.
-const castawayWidth = 72;
-const castawayHeight = 50;
-const castawayFrames = 6;
+/// Art pixels across the castaway with his wreck, and frames of his dance.
+const castawayWidth = 86;
+const castawayHeight = 68;
+const castawayFrames = 16;
+
+/// Frames of it a second.
+const castawayRate = 8;
 
 /// He is drawn finer than the rest: this many pixels to an art pixel.
 const castawayScale = 2;
@@ -16,20 +20,36 @@ const _brass = [
   0xFFFFF8D0, 0xFFFFE08C, 0xFFEDB653, 0xFFCC8B37, 0xFF9F6428, 0xFF70421D, //
   0xFF462814,
 ];
-const _plum = [
-  0xFFE7B6F5, 0xFFB978D8, 0xFF9250B6, 0xFF723A95, 0xFF542873, 0xFF3A1A53, //
+const _suit = [
+  0xFFD8FFF4, 0xFF7FF0DC, 0xFF3CCFC4, 0xFF239FA8, 0xFF1B7489, 0xFF164F69, //
+  0xFF112F48, 0xFF0A1424,
 ];
-const _cream = [0xFFFFFBEC, 0xFFF6EACB, 0xFFE2CFA2, 0xFFBFA678, 0xFF927B56];
-const _teal = [
-  0xFFA5F0E4, 0xFF5CCBBF, 0xFF339C99, 0xFF237478, 0xFF175158, 0xFF0D333B, //
+const _cape = [
+  0xFFFFD0F4, 0xFFF48AD8, 0xFFCB55C0, 0xFF9438A6, 0xFF642988, 0xFF431D66, //
+  0xFF2A1346, 0xFF140A24,
 ];
-const _skin = [0xFFFFE6D0, 0xFFFAC7A4, 0xFFE5A07C, 0xFFBC7458, 0xFF8B4F40];
+const _hair = [
+  0xFFFFFFFF, 0xFFE9E4FF, 0xFFC4BCF0, 0xFF988FD4, 0xFF6F66AE, 0xFF4B447F, //
+  0xFF2E2954, 0xFF161330,
+];
+const _skin = [
+  0xFFFFE6D0, 0xFFFAC7A4, 0xFFEDAE88, 0xFFD38E6C, 0xFFAF6B52, 0xFF834A40, //
+  0xFF35191E,
+];
+const _gold = [
+  0xFFFFFCE0, 0xFFFFEC9A, 0xFFFFCB52, 0xFFE89C32, 0xFFB56D26, 0xFF7C451E, //
+  0xFF321A12,
+];
+const _cream = [
+  0xFFFFFFFF, 0xFFFFF7E6, 0xFFF0DDBE, 0xFFCDB493, 0xFF9C8268, 0xFF33262A, //
+];
 
 /// Baron Crater, a hapless villain of the game's own: he set off round the
 /// Earth in a rocket built from a brass teapot, for a bet, and came down on
-/// the wrong ball. Round as a barrel, in a plum tailcoat and a tall teal hat
-/// over his glass helmet, he waves a handkerchief at every ball that goes
-/// by. The last row of the image is the ground; [frame] runs from 0 to
+/// the wrong ball. Nobody came for him, so he became the Moon's first pop
+/// star: round as a barrel, with star-shaped spectacles, a ringed quiff and a
+/// comet for a cape. A sixth of the gravity does wonders for his leaps. The
+/// last row of the image is the ground; [frame] runs from 0 to
 /// [castawayFrames].
 PixelImage castaway(int frame) {
   final image = PixelImage(
@@ -38,7 +58,8 @@ PixelImage castaway(int frame) {
   );
   final ground = image.height - 1;
   _teapotRocket(image, ground);
-  _baron(image, 40, ground, frame);
+  _music(image, ground, frame % castawayFrames);
+  _star(image, 42, ground.toDouble(), frame % castawayFrames);
   return image;
 }
 
@@ -84,7 +105,7 @@ void _teapotRocket(PixelImage image, int ground) {
   const angle = 0.62;
   final cos = math.cos(angle);
   final sin = math.sin(angle);
-  const cx = 98.0;
+  const cx = 120.0;
   final cy = ground - 27.0;
 
   /// Half as thick as the rocket is, [a] along it from its middle.
@@ -96,7 +117,7 @@ void _teapotRocket(PixelImage image, int ground) {
   }
 
   for (var y = 0; y <= ground; y++) {
-    for (var x = 50; x < image.width; x++) {
+    for (var x = 72; x < image.width; x++) {
       final a = (x - cx) * cos - (y - cy) * sin;
       final b = (x - cx) * sin + (y - cy) * cos;
       final h = half(a);
@@ -187,299 +208,430 @@ void _teapotRocket(PixelImage image, int ground) {
     }
   }
   // The lid on its belly has sprung open on a chain.
-  _ball(image, 119, cy - 25, 8, 4, _brass, outline: _brass[6]);
-  _ball(image, 119, cy - 31, 2.6, 2.6, _brass, outline: _brass[6]);
+  _ball(image, 141, cy - 25, 8, 4, _brass, outline: _brass[6]);
+  _ball(image, 141, cy - 31, 2.6, 2.6, _brass, outline: _brass[6]);
   // Dust heaped where it dug in, with clods.
   const dust = [0xFFF4F3EF, 0xFFC0BFBD, 0xFF8B8B8E, 0xFF595A60];
-  for (var x = 50; x < 100; x++) {
-    final top = 9.6 - math.pow((x - 72) / 9.5, 2) + math.sin(x * 1.3) * 0.9;
+  for (var x = 72; x < 122; x++) {
+    final top = 9.6 - math.pow((x - 94) / 9.5, 2) + math.sin(x * 1.3) * 0.9;
     for (var k = 0; k < top; k++) {
       image.put(
         x,
         ground - k,
         k > top - 1.3
             ? dust[0]
-            : _pick(dust, 1 + (x - 62) / 18 + (x * 7 + k * 3) % 5 * 0.2, x, k),
+            : _pick(dust, 1 + (x - 84) / 18 + (x * 7 + k * 3) % 5 * 0.2, x, k),
       );
     }
   }
 }
 
-void _baron(PixelImage image, int cx, int ground, int frame) {
-  void rect(int x, int y, int w, int h, int color) {
-    for (var j = 0; j < h; j++) {
-      for (var i = 0; i < w; i++) {
-        image.put(x + i, y + j, color);
+/// The teapot sings along: notes and rings of sound off its lid.
+void _music(PixelImage image, int ground, int frame) {
+  final pen = FormPainter(image, left: 0, top: 0, scale: 1);
+  const colors = [0xFFFF9AD8, 0xFF8FF5E4, 0xFFFFE27A];
+  for (var i = 0; i < 3; i++) {
+    final t = (frame / castawayFrames + i / 3) % 1;
+    final x = 146 + math.sin(t * 9 + i) * 5 + t * 8;
+    final y = ground - 62 - t * 50;
+    if (t > 0.9) continue;
+    pen.form(oval(x, y, 2.8, 2.1, -0.4), [
+      0xFFFFFFFF,
+      colors[i],
+      colors[i],
+      _ink,
+    ], round: 2);
+    pen.wire([(x + 2, y), (x + 2, y - 8)], colors[i]);
+    pen.wire([(x + 2, y - 8), (x + 5, y - 5.4)], colors[i], thick: 2);
+  }
+}
+
+/// One moment of the dance: how far off the ground he is, how deep his
+/// knees are bent and his hips swung; then hands from his shoulders and feet
+/// from under his hips.
+typedef _Pose = ({
+  double lift,
+  double bend,
+  double sway,
+  Spot left,
+  Spot right,
+  Spot footLeft,
+  Spot footRight,
+});
+
+_Pose _pose(
+  double lift,
+  double bend,
+  double sway,
+  Spot left,
+  Spot right,
+  Spot footLeft,
+  Spot footRight,
+) => (
+  lift: lift,
+  bend: bend,
+  sway: sway,
+  left: left,
+  right: right,
+  footLeft: footLeft,
+  footRight: footRight,
+);
+
+/// Hips to one side and the other, a crouch, a leap that lasts and lasts
+/// with his legs flung wide, and down again with a stagger.
+final _dance = [
+  _pose(0, 0, -4, (-19, 6), (16, -14), (-11, 0), (9, 0)),
+  _pose(0, 3, 0, (-20, -2), (20, -4), (-11, 0), (9, 0)),
+  _pose(0, 0, 4, (-16, -14), (19, 6), (-9, 0), (11, 0)),
+  _pose(0, 3, 0, (-20, -4), (20, -2), (-9, 0), (11, 0)),
+  _pose(0, 0, -4, (-14, -18), (16, 8), (-11, 0), (9, 0)),
+  _pose(0, 4, 0, (-18, 8), (18, 8), (-11, 0), (10, 0)),
+  _pose(0, 9, 0, (-15, 14), (15, 14), (-12, 0), (12, 0)),
+  _pose(8, 0, 0, (-19, 0), (19, 0), (-7, -1), (7, -1)),
+  _pose(17, 0, 1, (-20, -12), (20, -12), (-17, -8), (17, -8)),
+  _pose(23, 0, 2, (-15, -19), (15, -19), (-24, -15), (24, -15)),
+  _pose(25, 0, 2, (-20, -13), (20, -13), (-25, -17), (25, -17)),
+  _pose(22, 0, 1, (-22, -4), (22, -4), (-20, -12), (20, -12)),
+  _pose(14, 0, 0, (-21, 2), (21, 2), (-11, -4), (12, -4)),
+  _pose(4, 0, -1, (-20, -6), (20, -6), (-9, 0), (9, 0)),
+  _pose(0, 9, -3, (-21, 3), (21, -3), (-13, 0), (12, 0)),
+  _pose(0, 3, -5, (-20, 6), (18, -10), (-12, 0), (9, 0)),
+];
+
+void _star(PixelImage image, double cx, double ground, int frame) {
+  final pen = FormPainter(image, left: 0, top: 0, scale: 1, seed: 11);
+  final pose = _dance[frame];
+  final before = _dance[(frame + castawayFrames - 1) % castawayFrames];
+  final x = cx + pose.sway;
+  final y = ground - 40 - pose.lift + pose.bend;
+  final hip = y + 9;
+  final shoulder = y - 11;
+
+  /// Sequins catch the light in turn.
+  double sequins(double px, double py) {
+    final cell = px.floor() ~/ 2 * 7 + py.floor() ~/ 2 * 13 + frame * 3;
+    return cell % 11 == 0 ? -2.6 : (cell % 5 == 0 ? 0.7 : 0);
+  }
+
+  // The cape trails behind whatever he does, and scatters stars.
+  final drag = (before.sway - pose.sway) * 1.6;
+  final rise = (pose.lift - before.lift) * 1.1;
+  final wave = math.sin(frame / castawayFrames * math.pi * 4) * 3;
+  pen.form(
+    blob([
+      (x - 11, shoulder - 3),
+      (x + 11, shoulder - 3),
+      (x + 20 + drag, y + 4 - rise * 0.4),
+      (x + 25 + drag * 1.6 + wave, y + 19 + rise),
+      (x + 16 + drag, y + 23 + rise),
+      (x + 6 + drag, y + 20 + rise),
+      (x - 6 + drag, y + 24 + rise),
+      (x - 17 + drag, y + 21 + rise),
+      (x - 25 + drag * 1.6 + wave, y + 18 + rise),
+      (x - 20 + drag, y + 4 - rise * 0.4),
+    ]),
+    _cape,
+    round: 7,
+    base: 1,
+    tone: (px, py) =>
+        math.sin((px - x) * 0.55 + (py - y) * 0.06) * 1.3 +
+        ((px.floor() * 5 + py.floor() * 11) % 37 == 0 ? -4 : 0),
+  );
+  // Flared trousers and boots with soles that glow.
+  for (final (side, foot) in [(-1, pose.footLeft), (1, pose.footRight)]) {
+    final fx = x - pose.sway * 0.6 + foot.$1;
+    final fy = ground - pose.lift + foot.$2 - 5;
+    final from = (x + side * 6.0, hip);
+    final knee = (
+      (from.$1 + fx) / 2 + side * (1.5 + pose.bend * 0.7),
+      (hip + fy) / 2 - pose.bend * 0.2,
+    );
+    pen.form(
+      tube([from, knee, (fx, fy - 2)], 5.2, 7.4),
+      _suit,
+      round: 5,
+      tone: sequins,
+    );
+    pen.form(
+      blob([
+        (fx - 6, fy - 1),
+        (fx + 5, fy - 1),
+        (fx + 6 + side * 2, fy + 3),
+        (fx - 5 + side * 3, fy + 3),
+      ]),
+      _cream,
+      round: 3,
+    );
+    pen.form(
+      box(fx - 6 + side * 2, fy + 2, fx + 6 + side * 2, fy + 5.6),
+      const [0xFFFFFFFF, 0xFFFFE27A, 0xFFFF9A4A, 0xFFE8506A, 0xFF4A1430],
+      round: 2,
+      tone: (px, py) => ((px - fx).floor() + frame) % 6 < 3 ? -0.6 : 1,
+    );
+    // Moon dust when he comes down.
+    if (pose.bend >= 9 && before.lift > 0) {
+      for (var i = 0; i < 7; i++) {
+        pen.dab(
+          fx + side * (6 + i * 1.8),
+          ground - 1 - (i * 5 % 7),
+          i.isEven ? 0xFFE8E6E2 : 0xFF9A9A9E,
+          w: 2,
+        );
       }
     }
   }
 
-  /// A limb from one point to another, round and outlined.
-  void limb(double x0, double y0, double x1, double y1, double r) {
-    for (final (grow, ink) in const [(1.0, true), (0.0, false)]) {
-      for (var i = 0; i <= 24; i++) {
-        final x = x0 + (x1 - x0) * i / 24;
-        final y = y0 + (y1 - y0) * i / 24;
-        for (var dy = -r - 1; dy <= r + 1; dy++) {
-          for (var dx = -r - 1; dx <= r + 1; dx++) {
-            if (dx * dx + dy * dy > (r + grow) * (r + grow)) continue;
-            final px = (x + dx).round();
-            final py = (y + dy).round();
-            image.put(
-              px,
-              py,
-              ink ? _ink : _pick(_plum, 2 + (dx + dy) / r * 1.3, px, py),
-            );
-          }
-        }
-      }
+  void arm(int side, Spot hand, {required bool microphone}) {
+    final sx = x + side * 14.0;
+    final hx = x + side * 13 + hand.$1;
+    final hy = shoulder + 2 + hand.$2;
+    final elbow = ((sx + hx) / 2 + side * 2.4, (shoulder + 2 + hy) / 2 + 4.0);
+    pen.form(
+      tube([(sx, shoulder + 2), elbow, (hx, hy)], 4.4, 4),
+      _suit,
+      round: 4,
+      tone: sequins,
+    );
+    // Fringe along the sleeve swings with it.
+    for (var i = 0; i < 6; i++) {
+      final t = i / 6;
+      final px = sx + (hx - sx) * t;
+      final py = shoulder + 2 + (hy - shoulder - 2) * t + 6 * (1 - t) * t * 4;
+      pen.wire([
+        (px, py + 3),
+        (px - rise * 0.1 - drag * 0.2, py + 8 + i % 2),
+      ], i.isEven ? _gold[1] : _gold[3]);
     }
+    pen.form(oval(hx, hy, 4.6, 4.2), _gold, round: 2);
+    final reach = math.sqrt(hand.$1 * hand.$1 + hand.$2 * hand.$2);
+    final ux = hand.$1 / reach;
+    final uy = hand.$2 / reach;
+    pen.form(oval(hx + ux * 4, hy + uy * 4, 3.8, 3.6), _skin, round: 4);
+    if (!microphone) {
+      // Fingers spread.
+      for (final turn in const [-0.7, 0.0, 0.7]) {
+        final fx = ux * math.cos(turn) - uy * math.sin(turn);
+        final fy = ux * math.sin(turn) + uy * math.cos(turn);
+        pen.form(
+          tube([
+            (hx + ux * 5 + fx, hy + uy * 5 + fy),
+            (hx + ux * 5 + fx * 5, hy + uy * 5 + fy * 5),
+          ], 1.5),
+          _skin,
+          round: 2,
+        );
+      }
+      return;
+    }
+    // A microphone made from the spout, with a star on it.
+    final mx = hx + ux * 5;
+    final my = hy + uy * 5;
+    pen.form(tube([(mx, my + 3), (mx, my - 6)], 1.6), _brass, round: 2);
+    pen.form(_starShape(mx, my - 9, 5.4, frame * 0.2), _gold, round: 3);
   }
 
-  // Thin legs in striped trousers and pointed, buckled boots.
-  for (final x in [cx - 11, cx + 6]) {
-    for (var y = ground - 13; y < ground - 4; y++) {
-      for (var k = 0; k < 6; k++) {
-        image.put(
-          x + k,
-          y,
-          k == 0 || k == 5
-              ? _ink
-              : (k.isEven ? _cream[k == 4 ? 2 : 1] : 0xFF4A3D5E),
-        );
-      }
-    }
-    rect(x - 3, ground - 4, 10, 5, _ink);
-    rect(x - 6, ground - 2, 4, 3, _ink);
-    rect(x - 7, ground - 4, 2, 2, _ink);
-    rect(x - 2, ground - 3, 6, 1, 0xFF5E4A70);
-    rect(x + 1, ground - 4, 3, 3, _brass[1]);
-    image.put(x + 2, ground - 3, _ink);
-  }
-  // Tails of the coat, lined with pink.
-  for (var k = 0; k < 11; k++) {
-    rect(cx + 13 + k ~/ 2, ground - 21 + k, 8 - k ~/ 2, 1, _plum[4]);
-    image.put(cx + 13 + k ~/ 2, ground - 21 + k, 0xFFE58AB0);
-    image.put(cx + 21, ground - 21 + k, _ink);
-  }
-  // The great round middle: coat, waistcoat with a diamond weave, chain.
-  final by = ground - 27.0;
-  _ball(
-    image,
-    cx + 0.0,
-    by,
-    22,
-    19,
-    _plum,
-    outline: _ink,
-    grain: (x, y) => (x + y * 2) % 9 == 0 ? 0.5 : 0,
+  arm(-1, pose.left, microphone: false);
+  // The great round middle.
+  pen.form(oval(x, y, 18.5, 17.5), _suit, round: 15, tone: sequins);
+  // A shirt open further than it ought to be, a chain and a small planet.
+  pen.form(
+    blob([
+      (x - 7, y - 16),
+      (x + 7, y - 16),
+      (x + 4, y - 3),
+      (x, y + 4),
+      (x - 4, y - 3),
+    ]),
+    _skin,
+    round: 8,
   );
-  _ball(
-    image,
-    cx - 2.0,
-    by + 2,
-    11.5,
-    15.5,
-    _cream,
-    grain: (x, y) => (x + y) % 6 == 0 || (x - y) % 6 == 0 ? 0.9 : 0,
-  );
-  // Lapels.
-  for (var k = 0; k < 15; k++) {
-    final open = 4 + (k * 0.62).round();
-    for (final side in const [-1, 1]) {
-      for (var i = 0; i < 4 - k ~/ 5; i++) {
-        image.put(
-          cx - 2 + side * (open + i),
-          (by - 16 + k).round(),
-          i == 0 ? _ink : _plum[side < 0 ? 0 : 2],
-        );
-      }
-    }
+  for (final (dx, dy) in const [(-2, -6), (1, -4), (2, -8), (0, -1)]) {
+    pen.wire([
+      (x + dx, y + dy),
+      (x + dx + 1, y + dy + 1.6),
+    ], const [0xFF8A6A6E, 0xFF6E4E56][dx.abs() % 2]);
   }
-  for (var k = 0; k < 4; k++) {
-    final y = (by - 5 + k * 5).round();
-    rect(cx - 3, y, 3, 3, _brass[3]);
-    rect(cx - 3, y, 2, 2, _brass[0]);
-    image.put(cx - 1, y + 2, _brass[5]);
-  }
-  for (var k = 0; k <= 10; k++) {
-    final y = (by + 3 + math.sin(k / 10 * math.pi) * 4).round();
-    image.put(cx - 1 + k, y, k.isEven ? _brass[0] : _brass[3]);
-  }
-  // A medal he gave himself.
-  rect(cx + 11, by.round() - 9, 4, 4, 0xFFD8425A);
-  rect(cx + 12, by.round() - 9, 1, 4, 0xFFFFF0F0);
-  _ball(image, cx + 12.5, by - 3, 2.6, 2.6, _brass, outline: _brass[5]);
-  // One arm on his hip.
-  limb(cx + 19, by - 9, cx + 27, by + 1, 3.4);
-  limb(cx + 27, by + 1, cx + 19, by + 8, 3);
-  _ball(image, cx + 18.0, by + 9, 4, 3.4, _cream, outline: _ink);
-  // The other one waves a spotted handkerchief.
-  final t = frame % castawayFrames / castawayFrames * math.pi * 2;
-  final swing = math.sin(t);
-  final hx = cx - 28 - swing * 4;
-  final hy = ground - 58 + swing.abs() * 2;
-  limb(cx - 18, by - 9, cx - 25, by - 16, 3.4);
-  limb(cx - 25, by - 16, hx, hy + 4, 3);
-  _ball(image, hx, hy + 1, 4, 4, _cream, outline: _ink);
-  for (var j = 0; j < 14; j++) {
-    final wave = math.sin(t - j * 0.45) * (j * 0.28);
-    final wide = 5 + j * 0.55;
-    for (var i = 0; i < wide; i++) {
-      final x = (hx - wide / 2 + i - wave).round();
-      final y = (hy - 3 - j + math.sin(i * 0.8 + t) * 0.8).round();
-      final spot = (i + 1) % 5 < 2 && (j + (i ~/ 5) * 3) % 6 < 2;
-      final edge = i == 0 || i >= wide - 1 || j == 13;
-      image.put(
-        x,
-        y,
-        edge
-            ? 0xFF5E1024
-            : spot
-            ? 0xFFFFF4F0
-            : _pick(
-                const [0xFFFF8494, 0xFFE84A60, 0xFFC03048, 0xFF8E2038],
-                1 + math.sin(i * 0.9 + t) * 1.1,
-                x,
-                y,
-              ),
-      );
-    }
-  }
-  // A cravat, then the brass collar the helmet screws into.
-  final head = ground - 58.0;
-  rect(cx - 5, ground - 45, 9, 4, 0xFFF4F0F8);
-  rect(cx - 4, ground - 42, 7, 3, 0xFFCFC8DA);
-  for (var x = cx - 14; x <= cx + 14; x++) {
-    for (var y = ground - 47; y < ground - 42; y++) {
-      final u = (x - cx + 14) / 28;
-      final rim = y == ground - 47 || y == ground - 43 || u == 0 || u == 1;
-      image.put(
-        x,
-        y,
-        rim
-            ? _brass[6]
-            : _pick(_brass, 0.6 + u * 4 + ((x - cx) % 5 == 0 ? 1.6 : 0), x, y),
-      );
-    }
-  }
-  // The glass, and his head in it.
-  _ball(image, cx + 0.0, head, 17, 15, const [
-    0xFF7FA6C6, 0xFF557C9E, 0xFF3C5C7C, 0xFF2A425E, 0xFF1D3048, //
-  ], outline: 0xFFC9F4FF);
-  _ball(image, cx + 0.0, head + 1, 11.6, 11.4, _skin);
+  pen.wire([(x - 6, y - 14), (x, y - 5), (x + 6, y - 14)], _gold[1]);
+  pen.form(oval(x, y - 4, 2.8, 2.8), _cape, round: 3);
+  pen.wire([(x - 4, y - 3), (x + 4, y - 5)], _gold[0]);
+  // Lightning down his sides, a belt with a ringed buckle.
   for (final side in const [-1, 1]) {
-    _ball(
-      image,
-      cx + side * 11.6,
-      head + 2,
-      2.4,
-      3.2,
-      _skin,
-      outline: _skin[4],
-    );
-    // Bushy brows that meet in a frown, and tired eyes.
-    for (var k = 0; k < 7; k++) {
-      final x = cx + side * (2 + k);
-      final y = (head - 6 - k * 0.35 + (k > 4 ? 1 : 0)).round();
-      rect(x, y, 1, 2, 0xFFFFFFFF);
-      image.put(x, y + 2, 0xFFBDB4CC);
-    }
-    rect(cx + side * 5 - 1, (head - 2).round(), 4, 3, 0xFFFFFFFF);
-    rect(cx + side * 5, (head - 2).round(), 2, 3, 0xFF3A6E5C);
-    image.put(cx + side * 5, (head - 2).round(), _ink);
-    image.put(cx + side * 5 + 1, (head - 1).round(), _ink);
-    rect(cx + side * 5 - 1, (head + 1).round(), 4, 1, _skin[3]);
-    // Red cheeks.
-    for (final (dx, dy) in const [(8, 3), (9, 3), (8, 4), (7, 4), (9, 4)]) {
-      image.put(cx + side * dx, (head + dy).round(), 0xFFEE8478);
-    }
-  }
-  // A monocle on a cord.
-  for (var k = 0; k < 28; k++) {
-    final a = k / 28 * math.pi * 2;
-    image.put(
-      (cx + 6 + math.cos(a) * 4).round(),
-      (head - 0.6 + math.sin(a) * 4).round(),
-      _brass[a > math.pi ? 1 : 3],
+    pen.wire(
+      [
+        (x + side * 13, y - 9),
+        (x + side * 9, y - 1),
+        (x + side * 13, y),
+        (x + side * 9, y + 8),
+      ],
+      _gold[1],
+      thick: 2,
     );
   }
-  for (var k = 0; k < 8; k++) {
-    image.put(cx + 10 + k ~/ 5, (head + 2 + k).round(), _brass[4]);
+  pen.form(
+    blob([
+          (x - 18, y + 7),
+          (x, y + 11),
+          (x + 18, y + 7),
+          (x + 17, y + 12),
+          (x, y + 16),
+          (x - 17, y + 12),
+        ]) &
+        oval(x, y, 18.5, 17.5),
+    _cape,
+    round: 3,
+  );
+  pen.form(oval(x, y + 12.4, 5, 4.4), _gold, round: 4);
+  pen.form(
+    oval(x, y + 12.4, 9, 2.2, -0.3) - oval(x, y + 12, 6.4, 1.2, -0.3),
+    _gold,
+    round: 1.4,
+    base: 1,
+  );
+  // A collar like a pair of wings.
+  for (final side in const [-1, 1]) {
+    pen.form(
+      polygon([
+        (x + side * 2, shoulder + 1),
+        (x + side * 9, shoulder - 6),
+        (x + side * 25, shoulder - 13),
+        (x + side * 20, shoulder - 5),
+        (x + side * 23, shoulder - 2),
+        (x + side * 13, shoulder + 5),
+        (x + side * 6, shoulder + 8),
+      ]),
+      _gold,
+      round: 4,
+      tone: (px, py) => ((px - x).abs() + py - y).floor() % 5 == 0 ? 1.4 : 0,
+    );
   }
-  // The nose, and a moustache as wide as his head, waxed to points.
-  _ball(image, cx + 0.0, head + 2, 3.2, 3, const [
-    0xFFFFB4A2, 0xFFEE7F72, 0xFFCB5652, 0xFF9A3B40, //
-  ]);
-  for (var k = 0; k <= 13; k++) {
-    final sag = k < 7 ? 5 + k * 0.45 : 8.2 - math.pow(k - 7, 2) * 0.17;
-    final thick = k < 9 ? 5 - (k - 3).abs() * 0.35 : 3.4 - (k - 9) * 0.6;
-    for (var j = 0; j < math.max(1.0, thick); j++) {
-      for (final side in const [-1, 1]) {
-        final x = side < 0 ? cx - k : cx + k;
-        image.put(
-          x,
-          (head + sag + j - 1).round(),
-          j == 0
-              ? 0xFFFFFFFF
-              : (k + j * 2) % 4 == 0
-              ? 0xFFB9B0C8
-              : j > thick - 2
-              ? 0xFFD3CCE0
-              : 0xFFF6F3FA,
-        );
-      }
-    }
+
+  // The head, nodding to the beat.
+  final nod = frame.isOdd ? 1.0 : 0.0;
+  final hx = x + pose.sway * 0.4;
+  final hy = shoulder - 15 + nod;
+  // A quiff that turns over like a wave, with a ring round it.
+  final ring = oval(hx + 1, hy - 14, 19, 4.6, -0.18);
+  final hole = oval(hx + 1, hy - 14.4, 15.6, 2.4, -0.18);
+  pen.form(ring - hole, _gold, round: 1.6, base: 0.6);
+  pen.form(
+    blob([
+      (hx - 12, hy + 1),
+      (hx - 13, hy - 9),
+      (hx - 9, hy - 19),
+      (hx + 1, hy - 25),
+      (hx + 12, hy - 24 - rise * 0.2),
+      (hx + 18, hy - 17 - rise * 0.3),
+      (hx + 14, hy - 13),
+      (hx + 11, hy - 16),
+      (hx + 13, hy - 6),
+      (hx + 12, hy + 1),
+    ]),
+    _hair,
+    round: 6,
+    tone: (px, py) =>
+        math.sin(
+          math.sqrt(math.pow(px - hx - 12, 2) + math.pow(py - hy + 10, 2)) *
+              1.7,
+        ) *
+        1.2,
+  );
+  pen.form(
+    (ring - hole) & box(hx - 30, hy - 15.4 + 1, hx + 30, hy),
+    _gold,
+    round: 1.6,
+  );
+  for (final side in const [-1, 1]) {
+    pen.form(oval(hx + side * 12, hy + 2, 2.8, 3.6), _skin, round: 3);
   }
-  // Light slides over the glass, which has a chip out of it.
-  for (var k = 0; k < 13; k++) {
-    final a = 3.5 + k * 0.075;
-    for (var r = 12.4; r < 14.8; r += 0.8) {
-      image.put(
-        (cx + math.cos(a) * r).round(),
-        (head + math.sin(a) * r * 0.88).round(),
-        0xFFF4FFFF,
-      );
-    }
+  pen.form(
+    blob([
+      (hx - 11.4, hy - 6),
+      (hx - 5, hy - 9),
+      (hx + 5, hy - 9),
+      (hx + 11.4, hy - 6),
+      (hx + 12, hy + 3),
+      (hx + 8, hy + 11),
+      (hx, hy + 13.4),
+      (hx - 8, hy + 11),
+      (hx - 12, hy + 3),
+    ]),
+    _skin,
+    round: 9,
+  );
+  for (final side in const [-1, 1]) {
+    pen.form(
+      oval(hx + side * 8.4, hy + 4.4, 2.6, 1.8),
+      const [0xFFFFA79C, 0xFFF48E88, 0xFFE67C7C, 0xFFD26A70],
+      round: 2,
+      outline: false,
+    );
+    // Bushy brows, up and down in turn.
+    final up = (frame ~/ 2).isEven == (side < 0) ? 1.0 : 0.0;
+    pen.wire(
+      [
+        (hx + side * 1.6, hy - 5.4 - up),
+        (hx + side * 6, hy - 8 - up),
+        (hx + side * 10, hy - 6 - up),
+      ],
+      _hair[1],
+      thick: 2,
+    );
+    // Star-shaped spectacles.
+    pen.form(_starShape(hx + side * 5.6, hy - 1, 6.4, 0), _cape, round: 3);
+    pen.form(
+      _starShape(hx + side * 5.6, hy - 1, 4.2, 0),
+      const [0xFFFFFFFF, 0xFFB0F8FF, 0xFF4CC8E8, 0xFF2A6CB0, 0xFF1C2C66],
+      round: 3,
+      outline: false,
+    );
+    pen.dab(hx + side * 5.6 - 2, hy - 3, 0xFFFFFFFF, w: 2);
   }
-  for (final (dx, dy) in const [
-    (12, -7), (11, -6), (12, -5), (10, -5), (11, -4), (13, -4), (9, -4), //
-  ]) {
-    image.put(cx + dx, (head + dy).round(), 0xFFD8F6FF);
-  }
-  // The hat, outside the helmet where it does him no good.
-  final brim = (head - 16).round();
-  for (var x = cx - 14; x <= cx + 15; x++) {
-    final lift = ((x - cx).abs() > 10) ? 1 : 0;
-    image.put(x, brim - 1 - lift, _teal[1]);
-    image.put(x, brim - lift, _teal[3]);
-    image.put(x, brim + 1 - lift, _teal[5]);
-  }
-  for (var y = brim - 19; y < brim - 1; y++) {
-    final flare = y < brim - 14 ? 1 : 0;
-    for (var x = cx - 9 - flare; x <= cx + 10 + flare; x++) {
-      final u = (x - cx + 9) / 19;
-      final edge =
-          x == cx - 9 - flare || x == cx + 10 + flare || y == brim - 19;
-      final band = y >= brim - 7;
-      var tone = u < 0.2 ? 1.4 - u * 5 : (u - 0.2) * 5.4;
-      if ((x * 3 + y * 5) % 13 == 0) tone += 0.7;
-      image.put(
-        x,
-        y,
-        edge
-            ? _teal[5]
-            : _pick(band ? _brass : _teal, band ? tone + 0.5 : tone, x, y),
-      );
-    }
-  }
-  // A buckle and a bent feather.
-  rect(cx - 3, brim - 7, 7, 6, _ink);
-  rect(cx - 2, brim - 6, 5, 4, _brass[0]);
-  rect(cx - 1, brim - 5, 3, 2, _teal[5]);
-  for (var k = 0; k < 15; k++) {
-    final x = (cx + 9 + k * 0.55 + math.pow(k / 9, 3)).round();
-    rect(x, brim - 5 - k, 3 - k ~/ 7, 1, k.isEven ? 0xFFF6F3FA : 0xFFD8425A);
-    image.put(x, brim - 5 - k, 0xFFB9B0C8);
+  // A grin under the moustache he came with, waxed to points.
+  pen.form(
+    blob([
+      (hx - 5, hy + 7), (hx + 5, hy + 7), (hx + 3, hy + 11), //
+      (hx - 3, hy + 11),
+    ]),
+    const [0xFFFFFFFF, 0xFFFFFFFF, 0xFFF0E8F4, _ink],
+    round: 2,
+  );
+  pen.form(
+    blob([
+      (hx, hy + 4),
+      (hx + 6, hy + 4),
+      (hx + 12, hy + 7),
+      (hx + 17, hy + 3),
+      (hx + 15, hy + 9),
+      (hx + 8, hy + 9.6),
+      (hx, hy + 7.4),
+      (hx - 8, hy + 9.6),
+      (hx - 15, hy + 9),
+      (hx - 17, hy + 3),
+      (hx - 12, hy + 7),
+      (hx - 6, hy + 4),
+    ]),
+    _hair,
+    round: 3,
+    tone: (px, py) => (px + py).floor() % 3 == 0 ? 0.8 : 0,
+  );
+  pen.form(oval(hx, hy + 2.6, 3, 2.6), const [
+    0xFFFFC8B8, 0xFFF59A8A, 0xFFDE746C, 0xFFB5524F, 0xFF4E1D26, //
+  ], round: 3);
+  arm(1, pose.right, microphone: true);
+  // Glints that go off all over him.
+  for (var i = 0; i < 2; i++) {
+    final a = (frame * 5 + i * 7) % 16 / 16 * math.pi * 2;
+    final gx = x + math.cos(a) * 14;
+    final gy = y + math.sin(a) * 12;
+    pen.wire([(gx - 3, gy), (gx + 3, gy)], 0xFFFFFFFF);
+    pen.wire([(gx, gy - 3), (gx, gy + 3)], 0xFFFFFFFF);
   }
 }
+
+Shape _starShape(double cx, double cy, double r, double turn) => polygon([
+  for (var i = 0; i < 10; i++)
+    (
+      cx + math.sin(i * math.pi / 5 + turn) * (i.isEven ? r : r * 0.52),
+      cy - math.cos(i * math.pi / 5 + turn) * (i.isEven ? r : r * 0.52),
+    ),
+]);
