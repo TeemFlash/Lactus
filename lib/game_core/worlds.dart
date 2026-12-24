@@ -19,8 +19,8 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(scoreMultiplier: 3, risingLava: true),
 
-  /// The Sky Arena: two teams of riders on flying carpets play a match
-  /// under the snowy mountains, seven a side. It is one screen, lying on its
+  /// The Wizard Stadium: two teams of wizards on brooms play a match
+  /// over the pitch of the owner's picture, seven a side. It is one screen, lying on its
   /// side; the portal opens when the match is won.
   stadium(scoreMultiplier: 3, plays: true, wide: true);
 

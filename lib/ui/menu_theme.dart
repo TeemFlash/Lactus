@@ -167,8 +167,8 @@ class WorldMenuTheme {
     scenery: WorldId.fire,
   );
 
-  /// The Sky Arena: the deep blue of its summer sky, gold like the
-  /// rings, the teal of the comet and the wood of the towers.
+  /// The Wizard Stadium: the deep blue of its summer sky, gold like the
+  /// rings, the teal of the towers and the wood of the stands.
   static const stadium = WorldMenuTheme(
     background: Color(0xFF1B3A8A),
     card: Color(0xFF24489E),
@@ -201,7 +201,7 @@ class WorldMenuTheme {
 /// A few pixels of the world behind a menu page: grass and fireflies at
 /// home, snowflakes and a frozen ridge on the ice, stars and a meteorite on
 /// the Moon, sparks over lava in the Ember Lands, sparkles and a goal ring
-/// in the Sky Arena. It is still, so it never pulls the eye from the
+/// in the Wizard Stadium. It is still, so it never pulls the eye from the
 /// buttons.
 class MenuScenery extends CustomPainter {
   const MenuScenery(this.world);

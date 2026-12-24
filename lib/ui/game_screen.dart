@@ -214,7 +214,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// Whether the screen was asked to lie on its side.
   bool _wide = false;
 
-  /// The Sky Arena is played with the phone on its side, everything
+  /// The Wizard Stadium is played with the phone on its side, everything
   /// else upright.
   void _turnScreen() {
     final wide = _game.core.world.wide;

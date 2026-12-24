@@ -8,7 +8,7 @@ import 'match_bot.dart';
 void main() {
   const dt = GameConfig.fixedDt;
 
-  /// A classic round that has ridden a portal into the Sky Arena from the
+  /// A classic round that has ridden a portal into the Wizard Stadium from the
   /// first island at home.
   GameSession inArena({int seed = 17, bool match = true}) {
     final core = GameSession(seed: seed)
@@ -44,8 +44,8 @@ void main() {
         8.2,
       );
     }
-    match.clouds[0].position = const Vec2(1, 2.4);
-    match.clouds[1].position = const Vec2(16.8, 2.4);
+    match.spikedBalls[0].position = const Vec2(1, 2.4);
+    match.spikedBalls[1].position = const Vec2(16.8, 2.4);
     return match;
   }
 
@@ -80,7 +80,7 @@ void main() {
         reason: 'the middle one stands higher',
       );
     }
-    expect(match.clouds, hasLength(2));
+    expect(match.spikedBalls, hasLength(2));
   });
 
   test('the red ball through any ring is ten points, and the warden of the '
@@ -129,18 +129,18 @@ void main() {
     expect(match.homePoints, 0);
   });
 
-  test('only a tracker catches the comet; it is worth 150 and ends the '
+  test('only a tracker catches the winged ball; it is worth 150 and ends the '
       'match', () {
-    final match = playing()..played = GameConfig.cometFirst + 0.1;
+    final match = playing()..played = GameConfig.wingedFirst + 0.1;
     for (final role in [Role.striker, Role.stormer, Role.warden]) {
       one(match, Team.home, role)
-        ..position = match.comet
+        ..position = match.winged
         ..dashUntil = match.time + 1;
     }
     match.tick(dt);
     expect(match.over, isFalse);
     one(match, Team.home, Role.tracker)
-      ..position = match.comet
+      ..position = match.winged
       ..dashUntil = match.time + 1;
     match.tick(dt);
     expect(match.over, isTrue);
@@ -148,11 +148,11 @@ void main() {
     expect(match.won, isTrue);
   });
 
-  test('the points decide, whoever caught the comet', () {
+  test('the points decide, whoever caught the winged ball', () {
     for (final (home, won) in [(140, false), (170, true)]) {
       final match = playing(home: home);
       one(match, Team.away, Role.tracker)
-        ..position = match.comet
+        ..position = match.winged
         ..dashUntil = match.time + 1;
       match.tick(dt);
       expect(match.over, isTrue);
@@ -161,7 +161,7 @@ void main() {
     }
   });
 
-  test('a match has no clock: it goes on until the comet is caught', () {
+  test('a match has no clock: it goes on until the winged ball is caught', () {
     final match = SkyMatch(seed: 8);
     while (match.time < 240) {
       for (final flyer in match.flyers) {
@@ -172,14 +172,14 @@ void main() {
     expect(match.over, isFalse);
   });
 
-  test('a storm cloud sent by a hammer knocks the ball from an opponent, '
+  test('a spiked ball sent by a hammer knocks the ball from an opponent, '
       'never from its own side', () {
     for (final team in Team.values) {
       final match = playing();
       final target = one(match, team, Role.striker)
         ..position = const Vec2(9, 5);
       hold(match, target);
-      match.clouds[0]
+      match.spikedBalls[0]
         ..position = const Vec2(8, 5)
         ..velocity = const Vec2(GameConfig.hammerSpeed, 0)
         ..sentBy = Team.home
@@ -192,7 +192,7 @@ void main() {
     }
   });
 
-  test('storm clouds go for both teams by themselves, but not for those '
+  test('spiked balls go for both teams by themselves, but not for those '
       'with hammers', () {
     final match = playing();
     for (final (team, role, hit) in [
@@ -201,7 +201,7 @@ void main() {
       (Team.home, Role.stormer, false),
     ]) {
       final flyer = one(match, team, role)..position = const Vec2(9, 6);
-      match.clouds[0]
+      match.spikedBalls[0]
         ..position = const Vec2(9.1, 6)
         ..struckAt = -10
         ..sentBy = null;
@@ -268,7 +268,7 @@ void main() {
     expect(match.holder?.team, Team.away);
   });
 
-  test('a drag throws the ball, a cloud or the tracker, as the match has '
+  test('a drag throws the ball, a spiked ball or the tracker, as the match has '
       'it', () {
     final match = playing()..played = 10;
     final striker = one(match, Team.home, Role.striker)
@@ -277,19 +277,22 @@ void main() {
     match.tick(dt);
     expect(match.control!.control, Control.ball);
     expect(match.control!.flyer, striker);
-    // Theirs: a stormer near a cloud can send it.
+    // Theirs: a stormer near a spiked ball can send it.
     hold(match, one(match, Team.away, Role.striker));
     one(match, Team.home, Role.stormer).position = const Vec2(9, 4);
-    match.clouds[0].position = const Vec2(9.8, 4);
-    expect(match.control!.control, Control.cloud);
+    match.spikedBalls[0].position = const Vec2(9.8, 4);
+    expect(match.control!.control, Control.spiked);
     expect(match.grip(), isTrue);
     expect(match.fling(const Vec2(0, 0.4)), isTrue);
-    expect(match.clouds[0].sentBy, Team.home);
-    expect(match.clouds[0].velocity.y, closeTo(GameConfig.hammerSpeed, 1e-9));
-    // The comet goes before everything.
-    match.played = GameConfig.cometFirst + 1;
+    expect(match.spikedBalls[0].sentBy, Team.home);
+    expect(
+      match.spikedBalls[0].velocity.y,
+      closeTo(GameConfig.hammerSpeed, 1e-9),
+    );
+    // The winged ball goes before everything.
+    match.played = GameConfig.wingedFirst + 1;
     final tracker = one(match, Team.home, Role.tracker)
-      ..position = match.comet - const Vec2(1.2, 0);
+      ..position = match.winged - const Vec2(1.2, 0);
     expect(match.control!.control, Control.tracker);
     match
       ..grip()
@@ -307,8 +310,8 @@ void main() {
         match.tick(dt);
         for (final at in [
           for (final flyer in match.flyers) flyer.position,
-          for (final cloud in match.clouds) cloud.position,
-          match.comet,
+          for (final spiked in match.spikedBalls) spiked.position,
+          match.winged,
           match.ball,
         ]) {
           expect(at.isFinite, isTrue);

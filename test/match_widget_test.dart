@@ -10,7 +10,9 @@ import 'island_helpers.dart';
 
 void main() {
   testWidgets('the arena turns the phone, shows the points of the match, and '
-      'after a lost one who caught the comet before the card', (tester) async {
+      'after a lost one who caught the winged ball before the card', (
+    tester,
+  ) async {
     // What the screen asks the phone for.
     final turns = <List<Object?>>[];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -90,7 +92,7 @@ void main() {
     await drag.up();
     expect(match.holder, isNull);
     expect(match.ballVelocity.x, greaterThan(0));
-    // The others catch the comet: they are seen with it, then the card says
+    // The others catch the winged ball: they are seen with it, then the card says
     // how it ended.
     winMatch(core, team: Team.away);
     await frames(2);

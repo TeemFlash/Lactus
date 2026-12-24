@@ -162,7 +162,7 @@ void _paintSky(
 // blocks of sky, grass and soil, Ice Peak frosts over from the edges like a
 // window, the Moon closes in an iris of stars rushing past, the Ember Lands
 // burn up from the bottom in tongues of flame, and a spell winds in for the
-// Sky Arena.
+// Wizard Stadium.
 
 void paintWarpTransition(
   Canvas canvas,

@@ -35,8 +35,10 @@ flutter:
     - assets/images/other_earth.png
     - assets/images/impact.png
     - assets/images/shards.png
-    - assets/images/arena_things.png
-    - assets/images/riders.png
+    - assets/images/stadium_balls.png
+    - assets/images/stadium_edges.png
+    - assets/images/stadium_gaps.png
+    - assets/images/wizards.png
     - assets/players/
     - assets/branding/lactus-logo.png
     - assets/backgrounds/court.png

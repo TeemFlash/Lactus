@@ -149,7 +149,7 @@ class GameSession {
   set ground(List<Vec2> line) => _ground = line;
   List<Vec2>? _ground;
 
-  /// The pitch of the Sky Arena, level from wall to wall.
+  /// The pitch of the Wizard Stadium, level from wall to wall.
   static const _pitch = [
     Vec2(-1, GameConfig.arenaGround),
     Vec2(GameConfig.arenaWidth + 1, GameConfig.arenaGround),
@@ -232,7 +232,7 @@ class GameSession {
   double? _lavaTop;
   double _lavaSince = 0;
 
-  /// The ball's radius: smaller in the Sky Arena.
+  /// The ball's radius: smaller in the Wizard Stadium.
   double get ballRadius =>
       _world.wide ? GameConfig.arenaBallRadius : GameConfig.ballRadius;
 
@@ -242,11 +242,11 @@ class GameSession {
   bool _midAir = false;
 
   /// Throws the ball has left in mid-air before it has to touch the grass:
-  /// only the Sky Arena, which has nothing to stand on, gives any.
+  /// only the Wizard Stadium, which has nothing to stand on, gives any.
   int get airThrows => _airThrows;
   int _airThrows = 0;
 
-  /// The match in the Sky Arena; null when there is none.
+  /// The match in the Wizard Stadium; null when there is none.
   SkyMatch? get match => _match;
   SkyMatch? _match;
 
@@ -425,7 +425,7 @@ class GameSession {
   /// Starts an aim. The ball may still be rolling: the throw then starts
   /// from wherever it has got to, and is weaker unless it has stopped.
   ///
-  /// In the Sky Arena it may be in the air, as long as it has a throw
+  /// In the Wizard Stadium it may be in the air, as long as it has a throw
   /// left there: it flies on until it is let go.
   ///
   /// In a match a drag throws what the match says: see [SkyMatch.control].
@@ -1263,7 +1263,7 @@ class GameSession {
   }
 
   /// One tick of the match, once the ride to it is over. Its points count
-  /// for the round too: a goal like one landing here, and the comet
+  /// for the round too: a goal like one landing here, and the winged ball
   /// like as many landings as it is worth goals. When it is won the ball
   /// drops out of it and a portal onwards opens; when it is lost the round
   /// is over.

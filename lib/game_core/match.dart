@@ -27,7 +27,7 @@ enum Team {
 /// The roles, in the order of their rows in the sheet of the riders.
 enum Role { striker, stormer, warden, tracker }
 
-/// A rider of a team, on a flying carpet. Seven to a side: three strikers, two stormers, a warden
+/// A rider of a team, on a broom. Seven to a side: three strikers, two stormers, a warden
 /// and a tracker.
 class Flyer {
   Flyer(this.team, this.role, this.number, this.position)
@@ -43,7 +43,7 @@ class Flyer {
   Vec2 velocity = const Vec2.zero();
   int facing;
 
-  /// Knocked about by an storm cloud until then: it drops what it has.
+  /// Knocked about by an spiked ball until then: it drops what it has.
   double dazedUntil = 0;
 
   /// When it may lunge, hit or dash again.
@@ -60,9 +60,9 @@ class Flyer {
   bool dashing(double time) => time < dashUntil;
 }
 
-/// One of the two storm clouds, which go for the players of both teams.
-class StormCloud {
-  StormCloud(this.position);
+/// One of the two spiked balls, which go for the players of both teams.
+class SpikedBall {
+  SpikedBall(this.position);
 
   Vec2 position;
   Vec2 velocity = const Vec2.zero();
@@ -88,12 +88,12 @@ enum MatchPhase {
   /// A free throw: one striker against the warden.
   penalty,
 
-  /// The comet is caught.
+  /// The winged ball is caught.
   over,
 }
 
 /// What the next drag throws.
-enum Control { ball, cloud, tracker }
+enum Control { ball, spiked, tracker }
 
 /// Something to see: sparks at [at], from [time].
 typedef MatchSpark = ({Vec2 at, double time, bool gold});
@@ -114,14 +114,14 @@ final _awayRings = [
   arenaPoint(1102, 455),
 ];
 
-/// A match in the Sky Arena. A goal is worth [GameConfig.goalPoints].
-/// The match has no clock: it ends when a tracker catches the comet,
-/// for [GameConfig.cometPoints], and the team with more points wins.
+/// A match in the Wizard Stadium. A goal is worth [GameConfig.goalPoints].
+/// The match has no clock: it ends when a tracker catches the winged ball,
+/// for [GameConfig.wingedPoints], and the team with more points wins.
 ///
 /// The player plays with single throws. When the home team has the red ball
 /// a drag throws it, to a team mate or at a ring. When it has not, a drag
-/// sends an storm cloud from a stormer's hammer. When the home tracker is close to
-/// the comet, a drag throws the tracker after it.
+/// sends an spiked ball from a stormer's hammer. When the home tracker is close to
+/// the winged ball, a drag throws the tracker after it.
 class SkyMatch {
   SkyMatch({
     required int seed,
@@ -129,7 +129,8 @@ class SkyMatch {
     this.awayPoints = 0,
     this.played = 0,
   }) : _random = math.Random(seed) {
-    // The teams face each other across the middle.
+    // The five of the picture come alive where they are painted; the others
+    // face each other across the middle.
     for (final team in Team.values) {
       void add(Role role, int number, double x, double y) => flyers.add(
         Flyer(
@@ -141,26 +142,40 @@ class SkyMatch {
       );
       add(Role.striker, 0, 6.9, 6.4);
       add(Role.striker, 1, 6.9, 3.6);
-      add(Role.striker, 2, 5.9, 5.0);
-      add(Role.stormer, 0, 5.2, 7.0);
-      add(Role.stormer, 1, 5.2, 3.2);
-      add(Role.tracker, 0, 6.6, 8.2);
+      add(Role.striker, 2, 4.6, 5.4);
+      add(Role.stormer, 0, 5.2, 7.2);
+      add(Role.stormer, 1, 5.0, 2.9);
+      add(Role.tracker, 0, 6.6, 7.6);
       add(Role.warden, 0, 3.2, 4.6);
     }
-    clouds
-      ..add(StormCloud(const Vec2(GameConfig.arenaWidth / 2 - 0.5, 7.4)))
-      ..add(StormCloud(const Vec2(GameConfig.arenaWidth / 2 + 0.5, 2.6)));
+    void paint(Team team, Role role, int number, double x, double y) =>
+        flyers
+            .firstWhere(
+              (f) => f.team == team && f.role == role && f.number == number,
+            )
+            .position = arenaPoint(
+          x,
+          y,
+        );
+    paint(Team.home, Role.tracker, 0, 635.5, 241.5);
+    paint(Team.home, Role.striker, 0, 554.5, 334.5);
+    paint(Team.home, Role.striker, 1, 492.5, 435.5);
+    paint(Team.away, Role.tracker, 0, 810.5, 287.5);
+    paint(Team.away, Role.striker, 0, 787.5, 377.5);
+    spikedBalls
+      ..add(SpikedBall(arenaPoint(716, 312)))
+      ..add(SpikedBall(const Vec2(GameConfig.arenaWidth / 2 + 0.5, 2.6)));
   }
 
   final math.Random _random;
   final flyers = <Flyer>[];
-  final clouds = <StormCloud>[];
+  final spikedBalls = <SpikedBall>[];
   final sparks = <MatchSpark>[];
 
   int homePoints;
   int awayPoints;
 
-  /// Seconds of play so far, for the comet to tire by.
+  /// Seconds of play so far, for the winged ball to tire by.
   double played;
 
   /// The match's own clock.
@@ -182,11 +197,11 @@ class SkyMatch {
   /// Whether it was thrown at a ring: team mates let it pass.
   bool shot = false;
 
-  /// The comet. It hides now and then.
-  Vec2 comet = const Vec2(GameConfig.arenaWidth / 2, 5.6);
-  Vec2 cometVelocity = const Vec2.zero();
-  Vec2 _cometHeading = const Vec2.zero();
-  double _cometHeadingUntil = 0;
+  /// The winged ball. It hides now and then.
+  Vec2 winged = arenaPoint(688.5, 231);
+  Vec2 wingedVelocity = const Vec2.zero();
+  Vec2 _wingedHeading = const Vec2.zero();
+  double _wingedHeadingUntil = 0;
 
   /// Who caught it.
   Flyer? catcher;
@@ -201,7 +216,7 @@ class SkyMatch {
   /// What a drag that has begun will throw.
   Control? _grip;
   Flyer? _gripFlyer;
-  StormCloud? _gripCloud;
+  SpikedBall? _gripSpiked;
 
   bool get over => phase == MatchPhase.over;
   bool get won => over && homePoints >= awayPoints;
@@ -213,18 +228,18 @@ class SkyMatch {
   Iterable<Flyer> _all(Team team, Role role) =>
       flyers.where((f) => f.team == team && f.role == role);
 
-  /// Whether the comet can be seen: some seconds at a time.
-  bool get cometShows {
+  /// Whether the winged ball can be seen: some seconds at a time.
+  bool get wingedShows {
     if (phase == MatchPhase.waking || over) return true;
-    final t = played - GameConfig.cometFirst;
+    final t = played - GameConfig.wingedFirst;
     if (t < 0) return false;
-    return t % (GameConfig.cometShown + GameConfig.cometHidden) <
-        GameConfig.cometShown;
+    return t % (GameConfig.wingedShown + GameConfig.wingedHidden) <
+        GameConfig.wingedShown;
   }
 
-  /// 0 to 1: how tired the comet is.
-  double get cometTired =>
-      ((played - GameConfig.cometTiresFrom) / GameConfig.cometTiresFor).clamp(
+  /// 0 to 1: how tired the winged ball is.
+  double get wingedTired =>
+      ((played - GameConfig.wingedTiresFrom) / GameConfig.wingedTiresFor).clamp(
         0.0,
         1.0,
       );
@@ -242,17 +257,17 @@ class SkyMatch {
         flyer: flyer,
         at: switch (held) {
           Control.ball => ball,
-          Control.cloud => _gripCloud!.position,
+          Control.spiked => _gripSpiked!.position,
           Control.tracker => flyer.position,
         },
       );
     }
     if (phase != MatchPhase.play && phase != MatchPhase.penalty) return null;
-    if (phase == MatchPhase.play && cometShows) {
+    if (phase == MatchPhase.play && wingedShows) {
       final tracker = _one(Team.home, Role.tracker);
       if (_able(tracker) &&
           time >= tracker.readyAt &&
-          (tracker.position - comet).length < GameConfig.trackerReach) {
+          (tracker.position - winged).length < GameConfig.trackerReach) {
         return (control: Control.tracker, flyer: tracker, at: tracker.position);
       }
     }
@@ -264,26 +279,29 @@ class SkyMatch {
     var least = double.infinity;
     for (final stormer in _all(Team.home, Role.stormer)) {
       if (!_able(stormer) || time < stormer.readyAt) continue;
-      final cloud = clouds[stormer.number];
-      if (cloud.sent(time) ||
-          (cloud.position - stormer.position).length > GameConfig.hammerReach) {
+      final spiked = spikedBalls[stormer.number];
+      if (spiked.sent(time) ||
+          (spiked.position - stormer.position).length >
+              GameConfig.hammerReach) {
         continue;
       }
-      final far = (cloud.position - ball).length;
+      final far = (spiked.position - ball).length;
       if (far >= least) continue;
       least = far;
-      best = (control: Control.cloud, flyer: stormer, at: cloud.position);
+      best = (control: Control.spiked, flyer: stormer, at: spiked.position);
     }
     return best;
   }
 
-  /// Takes hold of what a drag throws. An storm cloud waits by the hammer.
+  /// Takes hold of what a drag throws. An spiked ball waits by the hammer.
   bool grip() {
     final now = control;
     if (now == null) return false;
     _grip = now.control;
     _gripFlyer = now.flyer;
-    _gripCloud = now.control == Control.cloud ? clouds[now.flyer.number] : null;
+    _gripSpiked = now.control == Control.spiked
+        ? spikedBalls[now.flyer.number]
+        : null;
     _aimSince = time;
     return true;
   }
@@ -291,7 +309,7 @@ class SkyMatch {
   void letGo() {
     _grip = null;
     _gripFlyer = null;
-    _gripCloud = null;
+    _gripSpiked = null;
   }
 
   /// Throws what was gripped, [pull] being the direction and share of the
@@ -299,15 +317,15 @@ class SkyMatch {
   bool fling(Vec2 pull) {
     final grip = _grip;
     final flyer = _gripFlyer;
-    final cloud = _gripCloud;
+    final spiked = _gripSpiked;
     letGo();
     if (grip == null || flyer == null || pull.length < 1e-6) return false;
     switch (grip) {
       case Control.ball:
         if (!identical(holder, flyer)) return false;
         _throw(flyer, pull * GameConfig.throwSpeed);
-      case Control.cloud:
-        _strike(flyer, cloud!, pull * (1 / pull.length));
+      case Control.spiked:
+        _strike(flyer, spiked!, pull * (1 / pull.length));
       case Control.tracker:
         _dash(flyer, pull * (1 / pull.length), GameConfig.trackerDashTime);
         flyer.readyAt = time + GameConfig.trackerRest;
@@ -321,7 +339,7 @@ class SkyMatch {
     final length = pull.length;
     if (length < 1e-6) return from;
     return switch (_grip) {
-      Control.cloud => from + pull * (GameConfig.hammerSpeed * t / length),
+      Control.spiked => from + pull * (GameConfig.hammerSpeed * t / length),
       Control.tracker =>
         from +
             pull *
@@ -363,8 +381,8 @@ class SkyMatch {
     if (_grip != null && !_gripHolds()) letGo();
     _moveFlyers(dt);
     if (phase == MatchPhase.play) {
-      _moveClouds(dt);
-      _moveComet(dt);
+      _moveSpikedBalls(dt);
+      _moveWinged(dt);
       if (over) return;
     }
     _moveBall(dt);
@@ -380,7 +398,7 @@ class SkyMatch {
     if (flyer.dazed(time)) return false;
     return switch (_grip!) {
       Control.ball => identical(holder, flyer),
-      Control.cloud => time - _aimSince < GameConfig.gripTime,
+      Control.spiked => time - _aimSince < GameConfig.gripTime,
       Control.tracker => time - _aimSince < GameConfig.gripTime,
     };
   }
@@ -455,20 +473,20 @@ class SkyMatch {
           x(6.5 + math.sin(time * 0.5) * 2.5),
           7.0 + math.sin(time * 0.8) * 0.6,
         );
-        if (phase != MatchPhase.play || !cometShows) return (high, 1.8);
+        if (phase != MatchPhase.play || !wingedShows) return (high, 1.8);
         if (!own) _rivalTracker(flyer);
         return (
-          comet + cometVelocity * 0.2,
+          winged + wingedVelocity * 0.2,
           own ? GameConfig.trackerSpeed : GameConfig.rivalTrackerSpeed,
         );
       case Role.stormer:
         if (phase != MatchPhase.play) {
           return (Vec2(x(6.0), flyer.number == 0 ? 7 : 3), 2);
         }
-        final cloud = clouds[flyer.number];
-        if (!own) _rivalStormer(flyer, cloud);
+        final spiked = spikedBalls[flyer.number];
+        if (!own) _rivalStormer(flyer, spiked);
         return (
-          cloud.position - Vec2(team.forward * 0.95, 0),
+          spiked.position - Vec2(team.forward * 0.95, 0),
           GameConfig.stormerSpeed,
         );
       case Role.striker:
@@ -649,11 +667,11 @@ class SkyMatch {
     if (time - since < GameConfig.lungeAim) return;
     flyer.windUp = null;
     if (flyer.role == Role.stormer) {
-      final cloud = clouds[flyer.number];
-      if ((cloud.position - flyer.position).length <
+      final spiked = spikedBalls[flyer.number];
+      if ((spiked.position - flyer.position).length <
           GameConfig.hammerReach * 1.6) {
-        final to = flyer.target - cloud.position;
-        if (to.length > 1e-6) _strike(flyer, cloud, to * (1 / to.length));
+        final to = flyer.target - spiked.position;
+        if (to.length > 1e-6) _strike(flyer, spiked, to * (1 / to.length));
       }
       flyer.readyAt = time + 6 + _random.nextDouble() * 4;
       return;
@@ -760,17 +778,17 @@ class SkyMatch {
     _throw(from, Vec2(way.x / t, way.y / t + GameConfig.throwGravity * t / 2));
   }
 
-  void _rivalStormer(Flyer flyer, StormCloud cloud) {
+  void _rivalStormer(Flyer flyer, SpikedBall spiked) {
     if (time < flyer.readyAt || played < 8 || flyer.windUp != null) return;
-    if (cloud.sent(time) || identical(cloud, _gripCloud)) return;
-    if ((cloud.position - flyer.position).length > GameConfig.hammerReach) {
+    if (spiked.sent(time) || identical(spiked, _gripSpiked)) return;
+    if ((spiked.position - flyer.position).length > GameConfig.hammerReach) {
       return;
     }
     final foe = holder;
     if (foe == null || foe.team != Team.home || foe.role != Role.striker) {
       return;
     }
-    final far = (foe.position - cloud.position).length;
+    final far = (foe.position - spiked.position).length;
     if (far > 6 || far < 1.2) return;
     if (flyers.any((f) => f.windUp != null)) return;
     flyer
@@ -781,7 +799,7 @@ class SkyMatch {
 
   void _rivalTracker(Flyer flyer) {
     if (played < GameConfig.rivalCatchFrom || time < flyer.readyAt) return;
-    final to = comet + cometVelocity * 0.12 - flyer.position;
+    final to = winged + wingedVelocity * 0.12 - flyer.position;
     if (to.length > 1.7 || to.length < 1e-6) return;
     final off = (_random.nextDouble() - 0.5) * GameConfig.rivalTrackerError;
     final a = math.atan2(to.y, to.x) + off;
@@ -935,78 +953,78 @@ class SkyMatch {
   void _spark(Vec2 at, {bool gold = false}) =>
       sparks.add((at: at, time: time, gold: gold));
 
-  // ── the storm clouds ──────────────────────────────────────────────────────
+  // ── the spiked balls ──────────────────────────────────────────────────────
 
-  void _strike(Flyer stormer, StormCloud cloud, Vec2 way) {
-    cloud
+  void _strike(Flyer stormer, SpikedBall spiked, Vec2 way) {
+    spiked
       ..sentBy = stormer.team
       ..sentUntil = time + GameConfig.hammerFlight
       ..velocity = way * GameConfig.hammerSpeed;
     stormer
       ..readyAt = time + GameConfig.hammerRest
       ..facing = way.x >= 0 ? 1 : -1;
-    _spark(cloud.position);
+    _spark(spiked.position);
   }
 
-  void _moveClouds(double dt) {
-    for (final cloud in clouds) {
-      if (identical(cloud, _gripCloud)) {
+  void _moveSpikedBalls(double dt) {
+    for (final spiked in spikedBalls) {
+      if (identical(spiked, _gripSpiked)) {
         // Waiting by the hammer for the player to aim.
-        cloud.velocity = _gripFlyer!.velocity;
-        cloud.position = cloud.position + cloud.velocity * dt;
+        spiked.velocity = _gripFlyer!.velocity;
+        spiked.position = spiked.position + spiked.velocity * dt;
         continue;
       }
-      final sent = cloud.sent(time);
+      final sent = spiked.sent(time);
       if (!sent) {
-        cloud.sentBy = null;
-        if (time >= cloud._headingUntil) {
+        spiked.sentBy = null;
+        if (time >= spiked._headingUntil) {
           // After somebody, or anywhere.
           final prey = flyers[_random.nextInt(flyers.length)];
-          final to = prey.position - cloud.position;
+          final to = prey.position - spiked.position;
           final a = _random.nextDouble() * 2 * math.pi;
-          cloud
+          spiked
             .._heading =
                 prey.role == Role.striker &&
                     to.length > 1e-6 &&
-                    _random.nextDouble() < GameConfig.cloudTemper
-                ? to * (GameConfig.cloudSpeed / to.length)
-                : Vec2(math.cos(a), math.sin(a)) * GameConfig.cloudSpeed * 0.8
+                    _random.nextDouble() < GameConfig.spikedTemper
+                ? to * (GameConfig.spikedSpeed / to.length)
+                : Vec2(math.cos(a), math.sin(a)) * GameConfig.spikedSpeed * 0.8
             .._headingUntil = time + 0.6 + _random.nextDouble() * 0.9;
         }
-        var steer = cloud._heading - cloud.velocity;
+        var steer = spiked._heading - spiked.velocity;
         final most = 12 * dt;
         if (steer.length > most) steer = steer * (most / steer.length);
-        cloud.velocity = cloud.velocity + steer;
+        spiked.velocity = spiked.velocity + steer;
       }
-      cloud.position = cloud.position + cloud.velocity * dt;
-      final (at, velocity, turned) = _bounded(cloud.position, cloud.velocity);
-      cloud
+      spiked.position = spiked.position + spiked.velocity * dt;
+      final (at, velocity, turned) = _bounded(spiked.position, spiked.velocity);
+      spiked
         ..position = at
         ..velocity = velocity;
       if (turned) {
-        cloud
+        spiked
           .._headingUntil = time
-          ..sentUntil = sent ? math.min(cloud.sentUntil, time + 0.3) : 0;
+          ..sentUntil = sent ? math.min(spiked.sentUntil, time + 0.3) : 0;
       }
-      if (time - cloud.struckAt < 0.8) continue;
+      if (time - spiked.struckAt < 0.8) continue;
       for (final flyer in flyers) {
         // Stormers have hammers, and one sent by a team flies past its own.
         if (flyer.role == Role.stormer || flyer.dazed(time)) continue;
-        if (sent && flyer.team == cloud.sentBy) continue;
+        if (sent && flyer.team == spiked.sentBy) continue;
         if (sent == false && flyer.role != Role.striker) continue;
-        final reach = sent ? GameConfig.hammerHit : GameConfig.cloudHit;
-        final to = flyer.position - cloud.position;
+        final reach = sent ? GameConfig.hammerHit : GameConfig.spikedHit;
+        final to = flyer.position - spiked.position;
         if (to.length >= reach) continue;
         flyer
           ..dazedUntil =
-              time + (sent ? GameConfig.hammerDaze : GameConfig.cloudDaze)
+              time + (sent ? GameConfig.hammerDaze : GameConfig.spikedDaze)
           ..windUp = null
           ..dashUntil = 0
-          ..velocity = cloud.velocity * 0.4;
-        cloud
+          ..velocity = spiked.velocity * 0.4;
+        spiked
           ..struckAt = time
           ..sentBy = null
-          ..velocity = cloud.velocity * -0.4
+          ..velocity = spiked.velocity * -0.4
           .._headingUntil = time + 0.4;
         _spark(flyer.position);
         break;
@@ -1040,53 +1058,54 @@ class SkyMatch {
     );
   }
 
-  // ── the comet ─────────────────────────────────────────────────────
+  // ── the winged ball ─────────────────────────────────────────────────────
 
-  void _moveComet(double dt) {
-    final speed = GameConfig.cometSpeed * (1 - 0.45 * cometTired);
-    if (time >= _cometHeadingUntil) {
+  void _moveWinged(double dt) {
+    final speed = GameConfig.wingedSpeed * (1 - 0.45 * wingedTired);
+    if (time >= _wingedHeadingUntil) {
       final a = _random.nextDouble() * 2 * math.pi;
-      _cometHeading =
+      _wingedHeading =
           Vec2(math.cos(a), math.sin(a)) *
           (speed * (0.7 + _random.nextDouble() * 0.5));
-      _cometHeadingUntil = time + 0.35 + _random.nextDouble() * 0.8;
+      _wingedHeadingUntil = time + 0.35 + _random.nextDouble() * 0.8;
     }
-    var want = _cometHeading;
+    var want = _wingedHeading;
     var nimble = 13.0;
     for (final tracker in flyers) {
       if (tracker.role != Role.tracker) continue;
-      final away = comet - tracker.position;
+      final away = winged - tracker.position;
       final d = away.length;
       if (d < 1e-6 || d > 1.3) continue;
-      want = want + away * ((1.3 - d) * 2 * (1 - 0.6 * cometTired) / d);
+      want = want + away * ((1.3 - d) * 2 * (1 - 0.6 * wingedTired) / d);
       // It darts aside from a dash, unless it is tired.
       if (tracker.dashing(time)) {
         final v = tracker.velocity;
         final side = v.x * away.y - v.y * away.x >= 0 ? 1.0 : -1.0;
         want =
             want +
-            Vec2(-v.y, v.x) * (side * GameConfig.cometDodge * (1 - cometTired));
-        nimble += 60 * (1 - cometTired);
+            Vec2(-v.y, v.x) *
+                (side * GameConfig.wingedDodge * (1 - wingedTired));
+        nimble += 60 * (1 - wingedTired);
       }
     }
-    var steer = want - cometVelocity;
+    var steer = want - wingedVelocity;
     final most = nimble * dt;
     if (steer.length > most) steer = steer * (most / steer.length);
-    cometVelocity = cometVelocity + steer;
+    wingedVelocity = wingedVelocity + steer;
     final (at, velocity, turned) = _bounded(
-      comet + cometVelocity * dt,
-      cometVelocity,
+      winged + wingedVelocity * dt,
+      wingedVelocity,
     );
-    comet = at;
-    cometVelocity = velocity;
-    if (turned) _cometHeadingUntil = time;
+    winged = at;
+    wingedVelocity = velocity;
+    if (turned) _wingedHeadingUntil = time;
     // Only a tracker, and only in a dash, gets hold of it.
     for (final tracker in flyers) {
       if (tracker.role != Role.tracker || !tracker.dashing(time)) continue;
       final reach = tracker.team == Team.home
-          ? GameConfig.cometReach
-          : GameConfig.rivalCometReach;
-      if ((tracker.position - comet).length >= reach) continue;
+          ? GameConfig.wingedReach
+          : GameConfig.rivalWingedReach;
+      if ((tracker.position - winged).length >= reach) continue;
       _catch(tracker);
       return;
     }
@@ -1095,16 +1114,16 @@ class SkyMatch {
   void _catch(Flyer tracker) {
     catcher = tracker;
     if (tracker.team == Team.home) {
-      homePoints += GameConfig.cometPoints;
+      homePoints += GameConfig.wingedPoints;
     } else {
-      awayPoints += GameConfig.cometPoints;
+      awayPoints += GameConfig.wingedPoints;
     }
     letGo();
     holder = null;
     for (final flyer in flyers) {
       flyer.windUp = null;
     }
-    _spark(comet, gold: true);
+    _spark(winged, gold: true);
     _enter(MatchPhase.over);
   }
 
@@ -1123,7 +1142,7 @@ class SkyMatch {
         ..facing = flyer.velocity.x >= 0 ? 1 : -1
         ..position = flyer.position + flyer.velocity * dt;
     }
-    comet = catcher!.position + const Vec2(0, 0.75);
+    winged = catcher!.position + const Vec2(0, 0.75);
     flyers.removeWhere(
       (f) =>
           !identical(f, catcher) &&

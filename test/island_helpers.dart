@@ -97,13 +97,13 @@ Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
   return target;
 }
 
-/// Ends the match of the Sky Arena at once: the tracker of [team] is put on
-/// the comet.
+/// Ends the match of the Wizard Stadium at once: the tracker of [team] is put on
+/// the winged ball.
 void winMatch(GameSession core, {Team team = Team.home}) {
   while (core.matchOn) {
     final match = core.match!;
     match.flyers.firstWhere((f) => f.team == team && f.role == Role.tracker)
-      ..position = match.comet
+      ..position = match.winged
       ..dashUntil = match.time + 1;
     core.update(GameConfig.fixedDt);
   }

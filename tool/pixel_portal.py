@@ -4,7 +4,7 @@
 Writes assets/images/portals/<world>_mark.png, the sign that bobs above a
 portal to say where it leads: a house for home, a snowflake for Ice Peak, a
 crescent for the Moon, a flame for the Ember Lands and a goal ring for the
-Sky Arena. The portals themselves are drawn by the game
+Wizard Stadium. The portals themselves are drawn by the game
 (lib/game/art/spark_portal.dart).
 
 Everything comes from this script: no outside art. Run from the repository
@@ -58,7 +58,7 @@ PALETTES = {
         (255, 255, 230),
     ],
     # Deep navy turning to the teal and gold of the arena: the way to the
-    # Sky Arena.
+    # Wizard Stadium.
     'stadium': [
         (8, 10, 22),
         (20, 22, 48),

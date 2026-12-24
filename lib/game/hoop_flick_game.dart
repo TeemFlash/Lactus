@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
-import 'arena_picture.dart';
+import 'stadium_picture.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/castaway.dart';
@@ -76,7 +76,7 @@ class HoopFlickGame extends FlameGame {
   int _lastTouchdowns = 0;
   final _ballSheets = <String, Image>{};
 
-  /// The crimson ball that any ball turns into in the Sky Arena.
+  /// The red ball that any ball turns into in the Wizard Stadium.
   Image? _arenaBall;
   final _wingSheets = <String, Image>{};
   final _portalMarks = <WorldId, Image>{};
@@ -84,7 +84,7 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
-  ArenaPicture? _arena;
+  StadiumPicture? _arena;
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
@@ -144,7 +144,7 @@ class HoopFlickGame extends FlameGame {
           .then((image) => _moonSky.impact = image),
       _load('assets/images/shards.png')
           .then((image) => _moonSky.shards = image),
-      ArenaPicture.load(_load).then((picture) => _arena = picture),
+      StadiumPicture.load(_load).then((picture) => _arena = picture),
     ]);
   }
 
@@ -262,7 +262,7 @@ class HoopFlickGame extends FlameGame {
   }
 
   /// How long the round waits for the phone to turn on the way into the
-  /// Sky Arena and out of it; a screen that cannot turn plays on as it
+  /// Wizard Stadium and out of it; a screen that cannot turn plays on as it
   /// is after that.
   static const turnWait = 1.0;
   double _turnLeft = 0;
@@ -513,7 +513,7 @@ class HoopFlickGame extends FlameGame {
   bool get eruptionWarning =>
       core.eruption != null && core.state != GameState.gameOver;
 
-  /// How long the tracker who caught the comet is seen with it before the
+  /// How long the tracker who caught the winged ball is seen with it before the
   /// game over card comes up.
   static const matchEnd = 1.8;
 
@@ -846,8 +846,19 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
-  /// The match: the comet with its tail, the storm clouds, and the riders
-  /// on their carpets. A rider that winds up has a "!" over its hat while a
+  /// Which of the picture's five wizards [flyer] looks like: the three on
+  /// the left play for the home team, the two on the right for the other.
+  static int _lookOf(Flyer flyer) => switch ((flyer.team, flyer.role)) {
+    (Team.home, Role.striker) => (flyer.number + 1) % 3,
+    (Team.home, Role.stormer) => 2 - flyer.number,
+    (Team.home, _) => 0,
+    (Team.away, Role.striker) => flyer.number == 1 ? 3 : 4,
+    (Team.away, Role.stormer) => 4 - flyer.number,
+    (Team.away, _) => 3,
+  };
+
+  /// The match: the winged ball with its tail, the spiked balls, and the riders
+  /// on their brooms. A rider that winds up has a "!" over its hat while a
   /// ring of light closes in on whom it is after; a dazed one reels under
   /// turning stars.
   void _drawMatch(Canvas canvas) {
@@ -927,21 +938,20 @@ class HoopFlickGame extends FlameGame {
         v,
         seed: i,
         count: dashing ? 14 : 6,
-        start: 38,
+        start: 34,
         step: dashing ? 9 : 5,
-        drop: 26,
+        drop: 12,
         color: sun ? const Color(0xFFFFD84A) : const Color(0xFF9AE6FF),
       );
       at(
         place,
-        () => arena.paintRider(
+        () => arena.paintWizard(
           canvas,
-          flyer.team,
-          flyer.role,
-          (t * (dashing ? 16 : 8)).floor() + i,
+          _lookOf(flyer),
+          (t * (dashing ? 18 : 9)).floor() + i,
         ),
         facing: flyer.facing.toDouble(),
-        // The carpet points where it flies.
+        // The broom points where it flies.
         tilt: dazed
             ? math.sin(t * 9) * 0.35
             : v.length < 0.5
@@ -950,6 +960,21 @@ class HoopFlickGame extends FlameGame {
       );
       final x = _screenX(place.x);
       final y = _screenY(place.y);
+      // Its team's colour under the broom.
+      for (final (grow, color) in [
+        (1.5, const Color(0xCC1A1020)),
+        (0.0, sun ? const Color(0xFFFF8A24) : const Color(0xFF4FB4FF)),
+      ]) {
+        _dot.color = color;
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(x, y + 40 * fine),
+            width: (26 + grow * 2) * fine,
+            height: (4 + grow * 2) * fine,
+          ),
+          _dot,
+        );
+      }
       if (dazed) {
         for (var s = 0; s < 4; s++) {
           final a = t * 5 + s * math.pi / 2;
@@ -988,36 +1013,36 @@ class HoopFlickGame extends FlameGame {
         );
       }
     }
-    for (final (i, cloud) in match.clouds.indexed) {
-      final sent = cloud.sent(match.time);
+    for (final (i, spiked) in match.spikedBalls.indexed) {
+      final sent = spiked.sent(match.time);
       trail(
-        cloud.position,
-        cloud.velocity,
+        spiked.position,
+        spiked.velocity,
         seed: 40 + i,
         count: sent ? 14 : 5,
         start: 24,
         step: sent ? 8 : 5,
         drop: 0,
-        color: const Color(0xFFB08CFF),
+        color: const Color(0xFFB9B4C6),
       );
       at(
-        cloud.position,
-        () => arena.paintCloud(canvas, (t * 7).floor() + i * 2),
-        facing: cloud.velocity.x < 0 ? -1 : 1,
+        spiked.position,
+        () => arena.paintIronBall(canvas),
+        tilt: (spiked.position.x * 1.6).remainder(2 * math.pi),
       );
     }
-    if (match.cometShows) {
+    if (match.wingedShows) {
       trail(
-        match.comet,
-        match.cometVelocity,
+        match.winged,
+        match.wingedVelocity,
         seed: 50,
         count: 16,
         start: 8,
         step: 5,
         drop: 0,
-        color: const Color(0xFF3ECCBE),
+        color: const Color(0xFFFFE066),
       );
-      at(match.comet, () => arena.paintComet(canvas, (t * 14).floor()));
+      at(match.winged, () => arena.paintGoldBall(canvas, (t * 22).floor()));
     }
     for (final spark in match.sparks) {
       final since = match.time - spark.time;
@@ -1054,7 +1079,7 @@ class HoopFlickGame extends FlameGame {
     if (inMatch && control == null) return;
     final at = control?.at ?? core.ball.position;
     final reach = switch (control?.control) {
-      Control.cloud => 26.0,
+      Control.spiked => 26.0,
       Control.tracker => 46.0,
       _ => core.ballRadius * arenaPixels,
     };

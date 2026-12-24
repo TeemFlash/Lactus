@@ -92,7 +92,7 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  /// Climbs to the end of the current world's road; in the Sky Arena, wins
+  /// Climbs to the end of the current world's road; in the Wizard Stadium, wins
   /// the match.
   void climbToEnd(GameSession core) {
     if (core.world.plays) {

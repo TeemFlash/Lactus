@@ -26,10 +26,10 @@ class MatchBot {
     return switch (control?.control) {
       null => null,
       Control.ball => _ball(control!.at),
-      Control.cloud => _straight(control!.at, match.ball),
+      Control.spiked => _straight(control!.at, match.ball),
       Control.tracker => _straight(
         control!.at,
-        match.comet + match.cometVelocity * 0.12,
+        match.winged + match.wingedVelocity * 0.12,
       ),
     };
   }

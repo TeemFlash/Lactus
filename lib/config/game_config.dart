@@ -75,7 +75,7 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
-  /// The Sky Arena is one screen, [arenaWidth] by [arenaHeight] like
+  /// The Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
   /// its picture, with the pitch at [arenaGround]. There is nothing to stand
   /// on but the grass; the ball can be thrown again in mid-air
   /// [arenaAirThrows] times before it comes down.
@@ -91,13 +91,13 @@ abstract final class GameConfig {
   /// The ball there is as big as the ones in the picture.
   static const arenaBallRadius = 14 / 75.6;
 
-  /// The match in the Sky Arena (`SkyMatch`), seven a side. A goal
-  /// is worth [goalPoints], the comet [cometPoints]; catching it ends
+  /// The match in the Wizard Stadium (`SkyMatch`), seven a side. A goal
+  /// is worth [goalPoints], the winged ball [wingedPoints]; catching it ends
   /// the match. The teams hang still for [matchWake] seconds at first, and
   /// play goes on [goalRest] seconds after a goal. For the round's score a
-  /// goal counts as one landing and the comet as fifteen.
+  /// goal counts as one landing and the winged ball as fifteen.
   static const goalPoints = 10;
-  static const cometPoints = 150;
+  static const wingedPoints = 150;
   static const matchWake = 2.0;
   static const goalRest = 1.3;
 
@@ -117,7 +117,7 @@ abstract final class GameConfig {
   static const flyerAccel = 11.0;
   static const strikerSpeed = 3.0;
   static const wardenWits = 0.18;
-  static const cometDodge = 0.8;
+  static const wingedDodge = 0.8;
   static const wardenSpeed = 3.6;
   static const rivalHolderSpeed = 2.8;
   static const rivalShootFrom = 4.2;
@@ -136,15 +136,15 @@ abstract final class GameConfig {
   static const foulSeen = 1.0;
   static const dashSpeed = 9.0;
 
-  /// The storm clouds fly at [cloudSpeed] and go for somebody in the share
-  /// [cloudTemper] of their turns. A stormer within [hammerReach] sends one off
+  /// The spiked balls fly at [spikedSpeed] and go for somebody in the share
+  /// [spikedTemper] of their turns. A stormer within [hammerReach] sends one off
   /// at [hammerSpeed] for [hammerFlight] seconds, every [hammerRest] seconds at most.
-  /// Whoever is hit is dazed and drops the ball. A drag holds an storm cloud
+  /// Whoever is hit is dazed and drops the ball. A drag holds an spiked ball
   /// or the tracker for [gripTime] seconds at most.
-  static const cloudSpeed = 2.8;
-  static const cloudTemper = 0.35;
-  static const cloudHit = 0.4;
-  static const cloudDaze = 0.9;
+  static const spikedSpeed = 2.8;
+  static const spikedTemper = 0.35;
+  static const spikedHit = 0.4;
+  static const spikedDaze = 0.9;
   static const stormerSpeed = 5.0;
   static const hammerReach = 2.2;
   static const hammerSpeed = 12.0;
@@ -154,24 +154,24 @@ abstract final class GameConfig {
   static const hammerRest = 1.2;
   static const gripTime = 2.5;
 
-  /// The comet shows itself first after [cometFirst] seconds, then
-  /// for [cometShown] at a time with [cometHidden] between. It flies at
-  /// [cometSpeed] and slows down as it tires. The player's tracker can be
+  /// The winged ball shows itself first after [wingedFirst] seconds, then
+  /// for [wingedShown] at a time with [wingedHidden] between. It flies at
+  /// [wingedSpeed] and slows down as it tires. The player's tracker can be
   /// thrown at it within [trackerReach]; the other team's tries by itself
   /// after [rivalCatchFrom] seconds of play.
-  static const cometFirst = 50.0;
-  static const cometShown = 6.0;
-  static const cometHidden = 9.0;
-  static const cometSpeed = 4.4;
-  static const cometTiresFrom = 90.0;
-  static const cometTiresFor = 80.0;
-  static const cometReach = 0.3;
+  static const wingedFirst = 50.0;
+  static const wingedShown = 6.0;
+  static const wingedHidden = 9.0;
+  static const wingedSpeed = 4.4;
+  static const wingedTiresFrom = 90.0;
+  static const wingedTiresFor = 80.0;
+  static const wingedReach = 0.3;
   static const trackerSpeed = 2.7;
   static const trackerReach = 1.9;
   static const trackerDashTime = 0.3;
   static const trackerRest = 3.0;
   static const rivalTrackerSpeed = 2.7;
-  static const rivalCometReach = 0.36;
+  static const rivalWingedReach = 0.36;
   static const rivalTrackerError = 0.9;
   static const rivalTrackerRest = 3.4;
   static const rivalCatchFrom = 70.0;
