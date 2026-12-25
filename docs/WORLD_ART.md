@@ -58,6 +58,19 @@ The ball and the portals are drawn on the same grid: 27 art pixels per world uni
 
 Olympus, Asgard, Atlantis, the Underworld, the Sands of Ra, the Sky of Tengri, the Land of Spirits and the City of the Sun follow old myths, not any film or game. Their scenery comes from a painted sheet supplied by the owner. `python3 tool/pixel_myths.py <sheet>` takes the islands, ball and score out of it, cuts each scene into layers and puts them on the art grid of the home world (270 pixels across, small palettes, dark rims). The layers and the moving things are in `assets/worlds/myth/`; everything else is drawn in code on the same grid, without dithering.
 
+The painted sheet is not true to the sources everywhere, so `tool/myth_monuments.py`, which the first tool runs at its end, redraws the landmarks:
+
+| World | What the drawing follows |
+| --- | --- |
+| Olympus | A Doric temple: six columns without bases, triglyphs, a low gable; Zeus bearded, with his bolt |
+| Asgard | The Eddas: a hall roofed with shields, with many doors and an eagle over it; a bridge of three colours whose red is fire; Ratatoskr on the trunk. The runes on the islands are real ones |
+| Atlantis | Plato's *Critias*: rings of wall in bronze, tin and orichalcum, a silver temple with gold pinnacles, a golden Poseidon with dolphins |
+| Underworld | The palace of Hades, Cerberus with a snake for a tail, black poplars, asphodel, Charon's boat; Greek grave stones |
+| Sands of Ra | Giza from the east: the Sphinx without nose or beard, the Dream Stele between its paws; casing left on the tip of Khafre's pyramid, Khufu's without its tip, Menkaure's the smallest. No obelisks or temples of Luxor |
+| Sky of Tengri | The tree of life with Samruk's golden egg on top and a serpent below; round-domed Kazakh yurts; a golden eagle, not a bald one |
+| Land of Spirits | Fuji's wide cone, a five-storey pagoda with its spire, a rope with paper streamers on the gate, the real seas and craters of the Moon; lanterns float on the water, and the flames in the air are souls |
+| City of the Sun | The Mexica, not the Maya: the Great Temple with two stairs and the shrines of Tlaloc (blue) and Huitzilopochtli (red), Popocatépetl and Iztaccíhuatl behind; the Sun Stone with its four past suns, 20 day signs and two fire serpents |
+
 | File in `lib/game/art/` | What it draws |
 | --- | --- |
 | `myth_skies.dart` | `MythArt` loads the pictures; `MythSky.of(world)` stacks the layers, which sink away at their own speeds, and moves things among them |

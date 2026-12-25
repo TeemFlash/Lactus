@@ -516,16 +516,19 @@ const _torch = Sprite([
   '.obbBo.',
 ], _dead);
 
+/// A Greek grave stone: a slab with a small gable and a figure on it.
 const _tomb = Sprite([
-  '..ooooo..',
+  '....o....',
+  '..oobbo..',
   '.obbbbBo.',
-  'obbbvbbBo',
-  'obbvvvbBo',
-  'obbbvbbBo',
-  'obbbvbBBo',
+  'oooooooo.',
+  '.obb1bBo.',
+  '.ob11bBo.',
+  '.obb1bBo.',
+  '.ob11bBo.',
+  '.ob11BBo.',
+  '.obbbBBo.',
   'obbbbbBBo',
-  'obbBbBBBo',
-  'ooooooooo',
 ], _dead);
 
 const _ribs = Sprite([
@@ -817,33 +820,34 @@ const _jungle = {
   'k': 0xFF1A1218,
 };
 
+/// A temple of two shrines and two stairs.
 const _stepPyramid = Sprite([
-  '......12234......',
-  '......1kk34......',
-  '......1kk34......',
-  '....112112334....',
-  '....223113444....',
-  '...1123112334....',
-  '..22231133444....',
-  '..112231123344...',
-  '.2223331134444...',
-  '.11223311233445..',
-  '2222333113444455.',
+  '...tTt.....rRr...',
+  '...TTT.....RRR...',
+  '...1k2.....1k3...',
+  '...1k2.....1k3...',
+  '..1111111112223..',
+  '..3t11t3r12r344..',
+  '.111t11trr12r222.',
+  '.33t11t33r12r444.',
+  '1111t11trr12r2222',
+  '333t11t333r12r444',
+  '333t11t333r12r445',
 ], _jungle);
 
-const _stela = Sprite([
-  '.oGgGgGo.',
-  'ogGgGgGgo',
-  'o1122334o',
-  'o1kk2kk4o',
-  'o1tk2tk4o',
-  'o1123334o',
-  'o11o2344o',
-  'o1kkkkk4o',
-  'o1k1k1k4o',
-  'o1223344o',
-  'og2g3g4Go',
-  'ooooooooo',
+/// A chacmool: a figure that leans back with a bowl on its belly.
+const _chacmool = Sprite([
+  '.tgt........',
+  '.122........',
+  'k2k2..ggg...',
+  '.123..GkG.1.',
+  '..23.2222.12',
+  '.12322233323',
+  '.1222233.234',
+  'o1223334.o34',
+  'oo2333344oo4',
+  '122222333344',
+  '233333444455',
 ], _jungle);
 
 const _agave = Sprite([
@@ -912,11 +916,13 @@ class IslandProps {
 
 const _runeInk = {'c': 0xFF8CF4FF};
 const _runes = [
-  Sprite(['c..', 'cc.', 'c.c', 'cc.', 'c..'], _runeInk),
+  // Fehu, Tiwaz, Hagalaz, Algiz, Thurisaz, Othala.
+  Sprite(['c.c', 'cc.', 'c.c', 'cc.', 'c..'], _runeInk),
+  Sprite(['..c..', '.ccc.', 'c.c.c', '..c..', '..c..'], _runeInk),
   Sprite(['c.c', 'c.c', 'ccc', 'c.c', 'c.c'], _runeInk),
-  Sprite(['.c.', 'ccc', 'c.c', '.c.', '.c.'], _runeInk),
-  Sprite(['c..', 'c.c', 'cc.', 'c.c', 'c..'], _runeInk),
-  Sprite(['ccc', '..c', '.c.', 'c..', 'ccc'], _runeInk),
+  Sprite(['c.c.c', 'c.c.c', '.ccc.', '..c..', '..c..'], _runeInk),
+  Sprite(['c..', 'cc.', 'c.c', 'cc.', 'c..'], _runeInk),
+  Sprite(['..c..', '.c.c.', '..c..', '.c.c.', 'c...c'], _runeInk),
 ];
 
 const _hornInk = {'y': 0xFFFFD84A};
@@ -987,8 +993,8 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
     hanging: _lantern,
   ),
   IslandStyle.sun => const IslandProps(
-    large: [_stepPyramid, _stela, _sunDisc],
-    small: [_agave, _jungleFlower, _stela],
+    large: [_stepPyramid, _chacmool, _sunDisc],
+    small: [_agave, _jungleFlower, _chacmool],
     glyphs: _sunGlyphs,
     masonry: Masonry.boulders,
   ),

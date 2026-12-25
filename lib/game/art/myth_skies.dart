@@ -35,6 +35,7 @@ class MythArt {
     'bough_left',
     'bough_right',
     'wheel',
+    'ferry',
   ];
 
   static Future<MythArt> load(Future<Image> Function(String) load) async {
@@ -228,8 +229,8 @@ const _bird = [
 
 // ── Olympus ───────────────────────────────────────────────────────────────
 
-/// The mountain of the gods above the clouds: marble temples and the
-/// thunderer, whose raised hand draws the lightning.
+/// The mountain of the gods above the clouds: a Doric temple and Zeus,
+/// whose raised hand draws the lightning.
 class OlympusSky extends MythSky {
   OlympusSky() : super(WorldId.olympus, const {'land': 0.05, 'near': 0.12});
 
@@ -266,8 +267,8 @@ class OlympusSky extends MythSky {
       0.16 * flash,
       frame.pixel,
     );
-    final hand = rowOf(name, 368, frame);
-    var x = 248.0;
+    final hand = rowOf(name, 362, frame);
+    var x = 246.0;
     for (var up = 0; up < 150; up += 3) {
       final y = hand - up - 3;
       block(
@@ -310,12 +311,32 @@ class OlympusSky extends MythSky {
 
 // ── Asgard ────────────────────────────────────────────────────────────────
 
-/// The world tree at dusk, the rainbow bridge to the golden halls, and two
-/// ravens.
+/// The world tree at dusk, the burning bridge to the hall roofed with
+/// shields, two ravens, and a squirrel on the trunk.
 class AsgardSky extends MythSky {
   AsgardSky()
     : super(WorldId.asgard, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
 
+  static const _squirrel = [
+    [
+      '..rr...',
+      '.krrr..',
+      '.crr.rr',
+      '..rcrRr',
+      '..rcr.R',
+      '.rrr.RR',
+      '..r.RR.',
+    ],
+    [
+      '..rr...',
+      '.krrr..',
+      '.crr...',
+      '.rrcrrr',
+      '..rcr.R',
+      '..rr.RR',
+      '.rr.RR.',
+    ],
+  ];
   static const _leaves = [0xFF7C9A3C, 0xFF4E7234, 0xFFB4B858, 0xFF35542C];
 
   @override
@@ -335,6 +356,27 @@ class AsgardSky extends MythSky {
       }
     }
     if (name != 'near') return;
+    // Ratatoskr runs up and down the trunk with gossip.
+    final run = (frame.time * 0.06) % 1;
+    final up = run < 0.5;
+    letters(
+      canvas,
+      _squirrel[(frame.time * 8).floor() % 2],
+      const {
+        'r': 0xFFD0642C,
+        'R': 0xFF8E3A1C,
+        'c': 0xFFFFE0B8,
+        'k': 0xFF1C100C,
+      },
+      62 + (math.sin(run * 40) * 2).round(),
+      rowOf(
+        name,
+        up ? 500 - (run * 300).round() : 350 + (run * 300 - 150).round(),
+        frame,
+      ),
+      frame,
+      flip: !up,
+    );
     // Leaves come off the tree.
     for (var k = 0; k < 16; k++) {
       final life = (frame.time * 0.09 + hash01(k, 61)) % 1;
@@ -357,8 +399,8 @@ class AsgardSky extends MythSky {
 
 // ── Atlantis ──────────────────────────────────────────────────────────────
 
-/// The sunken city: shafts of light, domes grown over with weed, the lord of
-/// the sea with his trident, shoals and a whale.
+/// The sunken city: shafts of light, the silver temple of Poseidon inside
+/// three rings of wall, the god with his trident, shoals and a whale.
 class AtlantisSky extends MythSky {
   AtlantisSky() : super(WorldId.atlantis, const {'far': 0.05, 'near': 0.12});
 
@@ -452,8 +494,8 @@ class AtlantisSky extends MythSky {
 
 // ── the Underworld ────────────────────────────────────────────────────────
 
-/// The cavern of the dead: a fortress over a black river, and souls that
-/// burn blue as they drift up out of it.
+/// The cavern of the dead: the palace of Hades over a black river, Cerberus
+/// at its gate, Charon's boat, and souls that burn blue as they drift up.
 class UnderworldSky extends MythSky {
   UnderworldSky()
     : super(WorldId.underworld, const {'land': 0.05, 'near': 0.1});
@@ -478,8 +520,17 @@ class UnderworldSky extends MythSky {
       }
       return;
     }
-    // Ripples run over the river.
+    // Charon takes a shade across the river.
     final top = rowOf(name, 494, frame);
+    final way = (frame.time * 0.022 + 0.2) % 1;
+    still(
+      canvas,
+      'ferry',
+      (way * (frame.width + 80)).round() - 75,
+      top - 34 + (math.sin(frame.time * 1.4) * 1.2).round(),
+      frame,
+    );
+    // Ripples run over the river.
     for (var k = 0; k < 22; k++) {
       final x =
           (hash01(k, 51) * frame.width + frame.time * (4 + k % 4)) %
@@ -500,7 +551,7 @@ class UnderworldSky extends MythSky {
 
 // ── the Sands of Ra ───────────────────────────────────────────────────────
 
-/// The pyramids and the sphinx under a huge sun, sand on the wind.
+/// The three pyramids of Giza and the sphinx at sunset, sand on the wind.
 class SandsSky extends MythSky {
   SandsSky() : super(WorldId.sands, const {'far': 0.04, 'near': 0.12});
 
@@ -546,8 +597,9 @@ class SandsSky extends MythSky {
 
 // ── the sky of Tengri ─────────────────────────────────────────────────────
 
-/// The great blue sky over the steppe: snow peaks, the tree of life with a
-/// golden egg in its crown, felt yurts, an eagle and a winged horse.
+/// The great blue sky over the steppe: snow peaks, the tree of life with
+/// Samruk's golden egg on top and a serpent at its foot, Kazakh yurts, a
+/// golden eagle and a winged horse.
 class TengriSky extends MythSky {
   TengriSky() : super(WorldId.tengri, const {'far': 0.03, 'near': 0.1});
 
@@ -607,7 +659,7 @@ class TengriSky extends MythSky {
       return;
     }
     // Smoke from the yurts.
-    for (final (x, y) in const [(46, 490), (103, 488)]) {
+    for (final (x, y) in const [(44, 491), (103, 492)]) {
       for (var k = 0; k < 8; k++) {
         final life = (frame.time * 0.12 + k / 8) % 1;
         block(
@@ -628,7 +680,7 @@ class TengriSky extends MythSky {
 // ── the Land of Spirits ───────────────────────────────────────────────────
 
 /// A spring night by a still lake: a great moon, a snowy cone, a pagoda, a
-/// red gate in the water, cherry boughs and paper lanterns.
+/// red gate in the water, cherry boughs, lanterns on the water and souls.
 class SpiritsSky extends MythSky {
   SpiritsSky()
     : super(WorldId.spirits, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
@@ -655,16 +707,41 @@ class SpiritsSky extends MythSky {
       return;
     }
     if (name != 'near') return;
-    // Lanterns let go for the spirits.
-    for (var k = 0; k < 7; k++) {
-      final life = (frame.time * 0.022 + k / 7) % 1;
+    // Lanterns drift on the water to light the way of the spirits.
+    for (var k = 0; k < 6; k++) {
+      final span = frame.width + 30;
+      final x =
+          (hash01(k, 35) * span + frame.time * (2 + hash01(k, 33) * 2)) % span -
+          15;
+      final y =
+          rowOf(name, 478 + (hash01(k, 34) * 46).round(), frame) +
+          (math.sin(frame.time * 1.2 + k * 2) * 1.3).round();
+      still(canvas, 'lantern', x.round(), y, frame);
+      for (var ripple = 0; ripple < 4; ripple++) {
+        block(
+          canvas,
+          x.round() + 1 + (math.sin(frame.time * 3 + ripple + k) * 1.5).round(),
+          y + 19 + ripple * 3,
+          11 - ripple * 2,
+          1,
+          const Color(0xFFFFC46A),
+          0.6 - ripple * 0.13,
+          frame.pixel,
+        );
+      }
+    }
+    // Hitodama, the souls, float about as small blue flames.
+    for (var k = 0; k < 4; k++) {
+      final t = frame.time * 0.16 + k * 1.7;
       still(
         canvas,
-        'lantern',
-        (frame.width * hash01(k, 35) + math.sin(frame.time * 0.5 + k) * 9)
+        'soul',
+        (frame.width * (0.14 + 0.22 * k) + math.sin(t * 1.9) * 20).round() - 13,
+        (frame.height * (0.32 + 0.09 * (k % 3)) + math.cos(t * 2.3) * 14)
             .round(),
-        (frame.height * (0.98 - life * 1.05)).round(),
         frame,
+        column: (frame.time * 6 + k).floor() % 4,
+        columns: 4,
       );
     }
     final down = (frame.climb * 0.05).floor();
@@ -694,8 +771,8 @@ class SpiritsSky extends MythSky {
 
 // ── the City of the Sun ───────────────────────────────────────────────────
 
-/// A stepped pyramid in the jungle at dawn, a stone calendar in the sky
-/// behind it whose rim turns, and the feathered serpent winding across.
+/// The Great Temple of the Mexica at dawn, the Sun Stone in the sky behind it
+/// whose ring of days turns, and the feathered serpent winding across.
 class SunSky extends MythSky {
   SunSky() : super(WorldId.sun, const {'far': 0.03, 'near': 0.09});
 

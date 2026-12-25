@@ -10,7 +10,8 @@ over it. For every panel this
   3. brings each layer onto the art grid of the game, 270 pixels across,
      with a small palette and a dark rim;
   4. cuts out what moves (the whale, the winged horse, the eagle, flames,
-     lanterns, the calendar wheel) and bends it into frames.
+     lanterns) and bends it into frames;
+  5. has tool/myth_monuments.py redraw the landmarks after the real ones.
 
     pip install numpy pillow opencv-python-headless
     python3 tool/pixel_myths.py <sheet.jpg>
@@ -24,6 +25,8 @@ import sys
 import cv2
 import numpy as np
 from PIL import Image
+
+import myth_monuments
 
 # --- The panels, and how to repair them.
 W = "olympus asgard atlantis underworld sands tengri spirits sun".split()
@@ -92,18 +95,12 @@ def fill(a, m):
     out[m] = up[m]
     # soften the inside
     b = cv2.GaussianBlur(out, (0, 0), 5)
-    d = np.clip(cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 3) / 8, 0, 1)[
-        ..., None
-    ]
+    d = np.clip(cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 3) / 8, 0, 1)[..., None]
     return out * (1 - d) + b * d
 
 
 def paste(a, b, m, soft=1.5):
-    k = (
-        cv2.GaussianBlur(m.astype(np.float32), (0, 0), soft)[..., None]
-        if soft
-        else m[..., None]
-    )
+    k = cv2.GaussianBlur(m.astype(np.float32), (0, 0), soft)[..., None] if soft else m[..., None]
     return a * (1 - k) + b * k
 
 
@@ -113,9 +110,7 @@ def mirror(a, axis):  # about x=axis
 
 
 def shift(a, dx, dy):  # content moves by dx,dy
-    return cv2.remap(
-        a, np.clip(X - dx, 0, 255), np.clip(Y - dy, 0, 511), cv2.INTER_LINEAR
-    )
+    return cv2.remap(a, np.clip(X - dx, 0, 255), np.clip(Y - dy, 0, 511), cv2.INTER_LINEAR)
 
 
 SIX = box(96, 30, 158, 96)
@@ -129,9 +124,7 @@ def grad(a, ok, deg=5, ymax=511, wide=1):
     x = X[m] / 256 - 0.5
 
     def basis(x, y):
-        return np.stack(
-            [y**i for i in range(deg + 1)] + [x * wide, x * y * wide, x * x * wide], -1
-        )
+        return np.stack([y**i for i in range(deg + 1)] + [x * wide, x * y * wide, x * x * wide], -1)
 
     A = basis(x, y)[::7]
     out = np.zeros_like(a)
@@ -166,9 +159,7 @@ def stamp(d, s, ref, l, t, r, b, dx, dy, flip=False, k=9, scale=1.0, no=None):
     lum = np.clip((s.mean(-1) - ref.mean(-1) - 8) / k, 0, 1) * box(l, t, r, b)
     if no is not None:
         lum = lum * ~grow(no, 2)
-    q = cv2.morphologyEx(
-        (lum > 0.45).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)
-    )
+    q = cv2.morphologyEx((lum > 0.45).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     n, lb, st, _ = cv2.connectedComponentsWithStats(q)
     if n > 1:
         lum = lum * grow(lb == 1 + st[1:, 4].argmax(), 2)
@@ -200,13 +191,9 @@ def radial(d, a, g, cx, cy, rmax, a0, a1, sy=1.0, halo=(0, 1)):
     )
     prof = prof - prof[-1] * np.linspace(0, 1, rmax + 1)[:, None]
     prof = (
-        np.where(np.arange(rmax + 1)[:, None] > halo[0], prof * halo[1], prof)
-        if halo[0]
-        else prof
+        np.where(np.arange(rmax + 1)[:, None] > halo[0], prof * halo[1], prof) if halo[0] else prof
     )
-    add = np.stack(
-        [np.interp(r, range(rmax + 1), prof[:, c], right=0) for c in range(3)], -1
-    )
+    add = np.stack([np.interp(r, range(rmax + 1), prof[:, c], right=0) for c in range(3)], -1)
     return np.clip(d + add, 0, 255)
 
 
@@ -318,25 +305,7 @@ for l, t, r, b, dx, dy, f in [
     (84, 320, 160, 346, -84, 30, False),
     (212, 236, 256, 262, 0, 0, False),
 ]:
-    s = stamp(
-        s, a, g, l, t, r, b, dx, dy, f, 14, no=hs | (land & (X > 158) & (Y < 404))
-    )
-p = np.array([(256, 92), (188, 109), (107, 180)], float)
-A = np.c_[2 * p, np.ones(3)]
-cx, cy, c0 = np.linalg.solve(A, (p**2).sum(1))
-R = (c0 + cx * cx + cy * cy) ** 0.5
-d = R - np.hypot(X - cx, Y - cy)
-prof = (a - g)[88:128, 244:254].mean(1)
-dcol = [R - np.hypot(249 - cx, y - cy) for y in range(88, 128)]
-rc = np.stack([np.interp(d, dcol, prof[:, k], left=0, right=0) for k in range(3)], -1)
-s = np.clip(
-    s
-    + rc
-    * ((d > -3) & (d < 36) & (Y < 230))[..., None]
-    * np.clip((X - 104) / 70, 0, 1)[..., None],
-    0,
-    255,
-)
+    s = stamp(s, a, g, l, t, r, b, dx, dy, f, 14, no=hs | (land & (X > 158) & (Y < 404)))
 S["asgard"] = s
 c = a.copy()
 c = paste(c, hall, box(162, 262, 187, 356), 0.6)
@@ -397,9 +366,7 @@ s = paste(s, g, Y > 340, 10)
 S["atlantis"] = s
 low = fill(a, grow(hs, 3))
 c = paste(s, low, (Y >= 346), 6)
-c = paste(
-    c, mirror(a, 87), poly((56, 400), (74, 384), (86, 378), (86, 432), (44, 432)), 0.7
-)
+c = paste(c, mirror(a, 87), poly((56, 400), (74, 384), (86, 378), (86, 432), (44, 432)), 0.7)
 c = paste(c, shift(a, 136, 2), isl(136, 206, 484, 520, 3), 1.5)
 P["atlantis"] = c
 G = {"atlantis": g}
@@ -446,9 +413,7 @@ sky = paste(sky, shift(a, -66, 0), box(92, 0, 130, 72), 4)
 sky = paste(sky, mirror(shift(a, -66, 0), 128), box(128, 0, 164, 72), 4)
 k = 1.32
 M = np.array([[k, 0, 129 - 102 * k], [0, k, 352 - 378 * k]], np.float32)
-c = paste(
-    sky, cv2.warpAffine(a, M, (256, 512)), poly((114, 353), (129, 311), (144, 353)), 0.6
-)
+c = paste(sky, cv2.warpAffine(a, M, (256, 512)), poly((114, 353), (129, 311), (144, 353)), 0.6)
 c = paste(c, mirror(a, 129), box(129, 352, 146, 374), 0.6)
 c = paste(c, mirror(a, 128), isl(136, 206, 489, 520, 24) & (X < 206), 3)
 s = paste(
@@ -465,9 +430,7 @@ s = paste(
             (200, 460),
         ),
     ),
-    poly(
-        (60, 460), (60, 376), (100, 336), (129, 304), (160, 336), (200, 376), (200, 460)
-    ),
+    poly((60, 460), (60, 376), (100, 336), (129, 304), (160, 336), (200, 376), (200, 460)),
     4,
 )
 s = paste(s, np.array([34, 62, 72], np.float32) + 0 * s, Y > 450, 8)
@@ -513,14 +476,10 @@ for y in range(512):
             - (12 if y % 4 == 0 else 0)
             - (7 if (x + (r % 2) * 4) % 8 == 0 else 0)
         )
-face = fill(
-    a, isl(5, 72, 404, 430, 40) | (Y > 470) | poly((0, 0), (0, 412), (62, 343), (62, 0))
-)
+face = fill(a, isl(5, 72, 404, 430, 40) | (Y > 470) | poly((0, 0), (0, 412), (62, 343), (62, 0)))
 c = paste(a, s, poly((0, 340), (62, 340), (0, 408)), 0.7)
 hole = poly((62, 350), (66, 436), (0, 436), (0, 412)) & (isl(3, 72, 403, 432, 36))
-c = paste(
-    c, np.clip(face + bricks[..., None] * np.array([1, 0.8, 0.6]), 0, 255), hole, 1
-)
+c = paste(c, np.clip(face + bricks[..., None] * np.array([1, 0.8, 0.6]), 0, 255), hole, 1)
 rip = np.sin(Y * 1.1 + np.sin(X * 0.11) * 3) * 7
 sand = fill(
     a, isl(136, 206, 482, 520, 8) | poly((100, 500), (100, 470), (140, 470), (140, 512))
@@ -554,9 +513,7 @@ s = stamp(s, a, g, 78, 316, 118, 342, 0, 0, no=hs)
 S["tengri"] = s
 c = a.copy()
 c = paste(c, s, (Y < 396) & ~poly((184, 512), (184, 300), (256, 300), (256, 512)), 1)
-c = paste(
-    c, shift(a, -78, 4), poly((0, 414), (24, 396), (66, 412), (70, 440), (0, 440)), 2
-)
+c = paste(c, shift(a, -78, 4), poly((0, 414), (24, 396), (66, 412), (70, 440), (0, 440)), 2)
 lv = shift(a, -32, 4)
 c = paste(c, s, poly((184, 298), (230, 298), (226, 316), (184, 330)), 1)
 c = paste(
@@ -579,9 +536,7 @@ egg = ell(184.5, 357.5, 16.5, 24)
 c = paste(c, shift(a, 30, 20) * 0.8, ell(184.5, 346, 15, 18), 1.5)
 eg = shift(cv2.flip(a, 0), 0, 358 * 2 - 511)
 c = paste(c, a, egg, 0.5)
-c = paste(
-    c, eg * 0.55 + np.array([255, 218, 110], np.float32) * 0.45, egg & (Y < 346), 1
-)
+c = paste(c, eg * 0.55 + np.array([255, 218, 110], np.float32) * 0.45, egg & (Y < 346), 1)
 gr = shift(a, 72, 0)
 c = paste(c, fill(a, isl(136, 206, 491, 520, 20)), box(134, 472, 166, 494), 2)
 zz = isl(136, 206, 491, 520, 20) | box(134, 472, 166, 494) | box(136, 488, 210, 512)
@@ -677,9 +632,7 @@ c = paste(
 )
 c = paste(c, R, poly((0, 366), (26, 340), (62, 350), (74, 402), (0, 402)), 2)
 c = paste(c, R, poly((112, 300), (122, 300), (152, 352), (150, 364), (128, 352)), 1.5)
-hill = fill(
-    a, isl(3, 72, 391, 427, 20) | (poly((36, 400), (160, 400), (160, 430), (36, 430)))
-)
+hill = fill(a, isl(3, 72, 391, 427, 20) | (poly((36, 400), (160, 400), (160, 430), (36, 430))))
 c = paste(c, hill, poly((0, 400), (76, 400), (76, 414), (40, 430), (0, 432)), 3)
 c = paste(c, mirror(a, 128), box(0, 404, 34, 436), 4)
 c = paste(c, mirror(a, 96), poly((36, 400), (76, 411), (76, 428), (38, 428)), 0.8)
@@ -810,11 +763,7 @@ m = poly(
     (246, 444),
     (250, 470),
 )
-m &= (
-    (P["olympus"][..., 2] - P["olympus"][..., 0] < 16)
-    | box(112, 300, 196, 512)
-    | (Y > 412)
-)
+m &= (P["olympus"][..., 2] - P["olympus"][..., 0] < 16) | box(112, 300, 196, 512) | (Y > 412)
 st = P["olympus"]
 m &= ~((st.mean(-1) > 203) & (st[..., 2] - st[..., 0] > -4) & (X > 200) & (Y > 376))
 m &= ~((Y > 386) & (X > 226 + (Y - 386) * 0.27 + 3))
@@ -823,9 +772,7 @@ q_ = (st - cv2.GaussianBlur(st, (0, 0), 2)) * 0.35 + (st - 150) * 1.0 + 140
 P["olympus"] = np.where(zs[..., None], np.clip(q_, 20, 235), st)
 
 
-def strata(
-    n, y, l, r, deep=46
-):  # more of the same rock below row y, never the same twice
+def strata(n, y, l, r, deep=46):  # more of the same rock below row y, never the same twice
     c = P[n].copy()
     k = np.maximum(Y - y, 0)
     turn = np.floor(k / deep)
@@ -1144,9 +1091,7 @@ warm = (T[..., 0] - T[..., 2] > 4) | (T.mean(-1) < 60)
 tb = (
     box(113, 308, 256, 496)
     & (warm | ((T[..., 1] - T[..., 2]) > 8))
-    & ~below(
-        (0, 440), (150, 440), (172, 470), (176, 490), (196, 490), (204, 440), (256, 410)
-    )
+    & ~below((0, 440), (150, 440), (172, 470), (176, 490), (196, 490), (204, 440), (256, 410))
 )
 tb |= (
     poly(
@@ -1257,9 +1202,9 @@ pag = poly(
     (230, 412),
     (236, 424),
 )
-shore = below(
-    (0, 444), (120, 444), (138, 430), (160, 424), (186, 424), (236, 420), (256, 416)
-) | (Y > 438)
+shore = below((0, 444), (120, 444), (138, 430), (160, 424), (186, 424), (236, 420), (256, 416)) | (
+    Y > 438
+)
 gate = (
     poly(
         (40, 410),
@@ -1358,9 +1303,7 @@ L["sun"] = [("far", J, far | (Y > 400), 0.03), ("near", J, pyr | jun, 0.09)]
 
 
 # --- From paint to pixels.
-OUT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "assets", "worlds", "myth", ""
-)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "worlds", "myth", "")
 os.makedirs(OUT, exist_ok=True)
 GW, GH = 270, 540
 THS = {
@@ -1379,9 +1322,7 @@ THS = {
 
 
 def lab(a):
-    return cv2.cvtColor(
-        (np.clip(a, 0, 255) / 255).astype(np.float32), cv2.COLOR_RGB2LAB
-    )
+    return cv2.cvtColor((np.clip(a, 0, 255) / 255).astype(np.float32), cv2.COLOR_RGB2LAB)
 
 
 def pixelize(
@@ -1399,9 +1340,7 @@ def pixelize(
     mode=True,
     med=3,
 ):
-    a = cv2.resize(
-        np.clip(a, 0, 255).astype(np.float32), size, interpolation=cv2.INTER_CUBIC
-    )
+    a = cv2.resize(np.clip(a, 0, 255).astype(np.float32), size, interpolation=cv2.INTER_CUBIC)
     k = cv2.resize(m.astype(np.float32), size, interpolation=cv2.INTER_AREA) > 0.5
     # drop crumbs
     n, l, st, _ = cv2.connectedComponentsWithStats(k.astype(np.uint8), connectivity=8)
@@ -1419,26 +1358,22 @@ def pixelize(
     px = q[k]
     cv2.setRNGSeed(7)
     s = px[np.random.RandomState(1).permutation(len(px))[:20000]]
-    _, _, cen = cv2.kmeans(
-        s.astype(np.float32), K, None, (3, 40, 0.2), 3, cv2.KMEANS_PP_CENTERS
-    )
+    _, _, cen = cv2.kmeans(s.astype(np.float32), K, None, (3, 40, 0.2), 3, cv2.KMEANS_PP_CENTERS)
     lb = ((q[..., None, :] - cen) ** 2).sum(-1).argmin(-1)
     if mode:  # single odd pixels take the colour of their neighbours
         for _ in range(2):
             cnt = np.stack(
                 [
-                    cv2.boxFilter(
-                        (lb == i).astype(np.float32), -1, (3, 3), normalize=False
-                    )
+                    cv2.boxFilter((lb == i).astype(np.float32), -1, (3, 3), normalize=False)
                     for i in range(K)
                 ],
                 -1,
             )
             own = np.take_along_axis(cnt, lb[..., None], -1)[..., 0]
             lb = np.where(own <= 2, cnt.argmax(-1), lb)
-    rgb = np.round(
-        cv2.cvtColor(cen[None].astype(np.float32), cv2.COLOR_LAB2RGB)[0] * 255
-    ).clip(0, 255)
+    rgb = np.round(cv2.cvtColor(cen[None].astype(np.float32), cv2.COLOR_LAB2RGB)[0] * 255).clip(
+        0, 255
+    )
     o = rgb[lb]
     if under is not None:
         d = np.linalg.norm(o - under, axis=-1)
@@ -1448,23 +1383,14 @@ def pixelize(
         b[-1] = 0
         _, l = cv2.connectedComponents(b, connectivity=4)
         k = k & ~(l[1:-1, 1:-1] == l[0, 0])
-        k = (
-            cv2.morphologyEx(
-                k.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)
-            )
-            > 0
-        )
-        n, l, st, _ = cv2.connectedComponentsWithStats(
-            k.astype(np.uint8), connectivity=8
-        )
+        k = cv2.morphologyEx(k.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0
+        n, l, st, _ = cv2.connectedComponentsWithStats(k.astype(np.uint8), connectivity=8)
         for i in range(1, n):
             if st[i, 4] < 14:
                 k[l == i] = False
     if edge:
         kk = np.pad(k, 1, constant_values=True)
-        inn = (
-            kk[1:-1, 1:-1] & kk[:-2, 1:-1] & kk[2:, 1:-1] & kk[1:-1, :-2] & kk[1:-1, 2:]
-        )
+        inn = kk[1:-1, 1:-1] & kk[:-2, 1:-1] & kk[2:, 1:-1] & kk[1:-1, :-2] & kk[1:-1, 2:]
         rim = k & ~inn
         if under is not None:
             rim &= d > 70
@@ -1566,9 +1492,7 @@ def frames(a, m, warps, K, name, scale=270 / 256, flip=True, **o):
         **o,
     )
     if flip:
-        fl = np.concatenate(
-            [S_[:, i * gw : (i + 1) * gw][:, ::-1] for i in range(len(A))], 1
-        )
+        fl = np.concatenate([S_[:, i * gw : (i + 1) * gw][:, ::-1] for i in range(len(A))], 1)
         S_ = np.concatenate([S_, fl], 0)
     save(S_, OUT + name + ".png")
     print(name, gw, gh, len(A))
@@ -1714,10 +1638,7 @@ bl = (a[..., 0] - a[..., 1] > 26) & (a.mean(-1) > 70)
 rt = bl & box(172, 0, 256, 70)
 lt = bl & box(0, 0, 108, 34) | bl & box(78, 34, 98, 50)
 for nm, q in (("bough_right", rt), ("bough_left", lt)):
-    q = (
-        cv2.morphologyEx(q.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-        > 0
-    )
+    q = cv2.morphologyEx(q.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0
     x0, x1 = (172, 256) if nm == "bough_right" else (0, 108)
     yb = 70 if nm == "bough_right" else 52
     frames(
@@ -1788,9 +1709,7 @@ for i in range(N):
     st_ = np.where(r > 0.66, np.sin(t), 0)
     mx = (u * ct + v * st_) * rx * 0.99 + 128
     my = (v * ct - u * st_) * ry * 0.99 + 166.5
-    out.append(
-        cv2.remap(wh, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR)
-    )
+    out.append(cv2.remap(wh, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR))
 sheet = np.concatenate([np.concatenate(out[k * 6 : k * 6 + 6], 1) for k in range(4)], 0)
 mm = np.tile(r <= 1, (4, 6))
 gs = 172
@@ -1805,3 +1724,6 @@ z = pixelize(
     con=1.2,
 )
 save(z, OUT + "wheel.png")
+
+# --- The landmarks as they really are.
+myth_monuments.main()
