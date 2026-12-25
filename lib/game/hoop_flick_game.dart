@@ -1495,7 +1495,7 @@ class HoopFlickGame extends FlameGame {
         final (x, y, across) = switch (world) {
           WorldId.ice => (0.45, 0.72, 0.9),
           WorldId.moon => (0.66, 0.3, 0.62),
-          WorldId.olympus => (0.6, 0.62, 0.56),
+          WorldId.olympus => (0.26, 0.19, 0.62),
           WorldId.asgard => (0.5, 0.52, 0.95),
           WorldId.atlantis => (0.45, 0.78, 0.8),
           WorldId.underworld => (0.5, 0.74, 0.8),

@@ -21,7 +21,7 @@ void main() {
         if (RegExp('_(sky|far|land|near).png').hasMatch(path)) {
           layers++;
           // Egypt goes all the way round.
-          final round = path.contains('sands_') ? 4 : 1;
+          final round = RegExp('sands_|olympus_').hasMatch(path) ? 4 : 1;
           expect(image.width, 270 * round, reason: path);
           expect(
             image.height,

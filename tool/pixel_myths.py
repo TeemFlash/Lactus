@@ -213,52 +213,6 @@ def stars(d, n, seed, ymax, lo=150):
 
 # --- Olympus, Asgard and Atlantis without their islands.
 S = {}
-a = P["olympus"]
-hs = (
-    isl(10, 80, 34, 76, 14)
-    | SIX
-    | isl(110, 186, 117, 157, 20)
-    | isl(4, 73, 217, 256, 16)
-    | isl(3, 70, 389, 427, 26)
-)
-g = grad(a, ~(grow(hs, 4) | (Y > 345) | ell(204, 102, 50, 50)), 5, 318, 0)
-s = radial(g, a, g, 204, 102, 46, -50, 50)
-s = stamp(s, a, g, 128, 212, 256, 284, -128, -30, True, no=hs)
-s = stamp(s, a, g, 144, 134, 250, 178, -146, -104, False, 30, no=hs)
-s = stamp(s, a, g, 144, 134, 250, 178, -66, -44, True, 30, no=hs)
-s = stamp(s, a, g, 128, 212, 256, 284, 0, 0, no=hs)
-s = stamp(s, a, g, 144, 134, 250, 178, 2, 6, False, 30, no=hs)
-s = stamp(s, a, g, 0, 284, 88, 344, 0, 0, no=hs)
-s = stamp(s, a, g, 214, 290, 256, 322, 0, 0, no=hs)
-c = paste(
-    a,
-    s,
-    (Y < 438)
-    & ~poly(
-        (40, 512),
-        (40, 448),
-        (56, 410),
-        (80, 408),
-        (98, 376),
-        (100, 350),
-        (112, 348),
-        (106, 300),
-        (155, 292),
-        (204, 300),
-        (202, 372),
-        (210, 374),
-        (208, 350),
-        (240, 346),
-        (238, 410),
-        (252, 450),
-        (256, 512),
-    ),
-    2,
-)
-bot = isl(136, 206, 489, 520, 20)
-c = paste(c, shift(mirror(c, 64), 75, 0), bot)
-P["olympus"] = c
-S["olympus"] = s
 # asgard
 a = P["asgard"]
 hall = mirror(a, 206)
@@ -678,91 +632,6 @@ def mirrordown(n, m, y):
 
 
 L = {}
-# olympus
-m = poly(
-    (40, 466),
-    (40, 448),
-    (52, 440),
-    (56, 424),
-    (56, 416),
-    (74, 412),
-    (92, 410),
-    (94, 398),
-    (102, 378),
-    (105, 359),
-    (108, 376),
-    (112, 371),
-    (111, 322),
-    (109, 314),
-    (154, 298),
-    (200, 312),
-    (196, 322),
-    (195, 370),
-    (198, 359),
-    (202, 377),
-    (205, 378),
-    (214, 397),
-    (216, 391),
-    (210, 380),
-    (210, 377),
-    (216, 367),
-    (220, 365),
-    (219, 357),
-    (222, 353),
-    (226, 357),
-    (227, 364),
-    (233, 361),
-    (234, 352),
-    (237, 356),
-    (237, 364),
-    (230, 371),
-    (230, 382),
-    (234, 404),
-    (234, 411),
-    (246, 444),
-    (250, 470),
-)
-m &= (P["olympus"][..., 2] - P["olympus"][..., 0] < 16) | box(112, 300, 196, 512) | (Y > 412)
-st = P["olympus"]
-m &= ~((st.mean(-1) > 203) & (st[..., 2] - st[..., 0] > -4) & (X > 200) & (Y > 376))
-m &= ~((Y > 386) & (X > 226 + (Y - 386) * 0.27 + 3))
-zs = box(207, 346, 240, 404)
-q_ = (st - cv2.GaussianBlur(st, (0, 0), 2)) * 0.35 + (st - 150) * 1.0 + 140
-P["olympus"] = np.where(zs[..., None], np.clip(q_, 20, 235), st)
-
-
-def strata(n, y, l, r, deep=46):  # more of the same rock below row y, never the same twice
-    c = P[n].copy()
-    k = np.maximum(Y - y, 0)
-    turn = np.floor(k / deep)
-    sy = y - deep + np.mod(k, deep)
-    w = r - l
-    sx = np.mod(X - l + turn * 37 + 61, 2 * w)
-    sx = l + np.where(sx < w, sx, 2 * w - sx)
-    q = cv2.remap(P[n], sx.astype(np.float32), sy.astype(np.float32), cv2.INTER_LINEAR)
-    return paste(P[n], q, Y > y + 3 * np.sin(X * 0.31) + 4 * np.sin(X * 0.13), 2.5)
-
-
-L["olympus"] = [
-    (
-        "land",
-        strata("olympus", 434, 84, 200),
-        m | (Y > 438) & (X > 44) & (X < 250),
-        0.05,
-    )
-]
-top = [
-    (0, 446),
-    (30, 452),
-    (60, 458),
-    (100, 455),
-    (130, 446),
-    (170, 438),
-    (200, 440),
-    (230, 438),
-    (256, 434),
-]
-L["olympus"].append(("near", P["olympus"], ovals(top, 3), 0.12))
 # asgard
 A = P["asgard"]
 far = cut(
@@ -1225,7 +1094,6 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "
 os.makedirs(OUT, exist_ok=True)
 GW, GH = 270, 540
 THS = {
-    ("olympus", "near"): 0,
     ("atlantis", "far"): 12,
     ("atlantis", "near"): 22,
     ("tengri", "far"): 46,
@@ -1321,7 +1189,7 @@ def save(z, f):
 OPT = {"underworld": dict(lift=26, con=1.4, sat=1.3), "atlantis": dict(lift=6, sat=1.3)}
 if __name__ == "__main__":
     for n in W:
-        if n == "sands":  # drawn by tool/pixel_egypt.py from a picture of its own
+        if n in ("olympus", "sands"):  # drawn from pictures of their own
             continue
         o = OPT.get(n, {})
         sky = pixelize(

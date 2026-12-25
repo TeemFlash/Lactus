@@ -121,7 +121,7 @@ abstract class MythSky extends WorldSky {
       final image = art!['${world.name}_$name'];
       final y = rowOf(name, pictureHeight - image.height, frame);
       if (y < frame.height) {
-        _across(canvas, image, y, frame);
+        _across(canvas, image, y, frame, drift: drift(name, frame));
       }
       among(canvas, frame, name);
     }
@@ -129,8 +129,15 @@ abstract class MythSky extends WorldSky {
 
   /// Draws a layer from row [y] down; one that goes all the way round is
   /// turned, and joined to its own beginning.
-  void _across(Canvas canvas, Image image, int y, SkyFrame frame, {int? rows}) {
-    var x = ring == null ? 0 : -(frame.turn.round() % image.width);
+  void _across(
+    Canvas canvas,
+    Image image,
+    int y,
+    SkyFrame frame, {
+    int? rows,
+    double drift = 0,
+  }) {
+    var x = ring == null ? 0 : -((frame.turn + drift).round() % image.width);
     do {
       part(canvas, image, 0, 0, image.width, rows ?? image.height, x, y, frame);
       x += image.width;
@@ -203,6 +210,9 @@ abstract class MythSky extends WorldSky {
     part(canvas, image, column * w, row * h, w, h, x, y, frame);
   }
 
+  /// How far layer [name] has moved to the left by itself, on a ring.
+  double drift(String name, SkyFrame frame) => 0;
+
   /// Where row [y] of the picture is now on layer [name].
   int rowOf(String name, int y, SkyFrame frame) =>
       frame.height -
@@ -262,82 +272,169 @@ const _bird = [
 
 // ── Olympus ───────────────────────────────────────────────────────────────
 
-/// The mountain of the gods above the clouds: a Doric temple and Zeus,
-/// whose raised hand draws the lightning.
+/// The mountain of the gods above the clouds: golden temples all the way
+/// round, the evening sun, a storm in the dark clouds and Pegasus.
 class OlympusSky extends MythSky {
   OlympusSky() : super(WorldId.olympus, const {'land': 0.05, 'near': 0.12});
 
   @override
+  int get ring => 1080;
+
+  /// However high the ball climbs, the mountain never sinks out of sight.
+  @override
+  int rowOf(String name, int y, SkyFrame frame) =>
+      frame.height -
+      MythSky.pictureHeight +
+      y +
+      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
+
+  /// The clouds in front go by slowly.
+  @override
+  double drift(String name, SkyFrame frame) =>
+      name == 'near' ? frame.time * 1.5 : 0;
+
+  /// The dark clouds: their column and row in the picture.
+  static const _storms = [(205, 190), (966, 185), (648, 200), (864, 185)];
+
+  /// The fires and golden statues of the mountain and of the terraces.
+  static const _gold = [
+    (36, 266),
+    (52, 262),
+    (107, 390),
+    (110, 400),
+    (163, 391),
+    (188, 448),
+    (218, 390),
+    (241, 442),
+    (761, 390),
+    (866, 446),
+    (894, 470),
+  ];
+
+  @override
   void behind(Canvas canvas, SkyFrame frame) {
-    for (var i = 0; i < 2; i++) {
-      final span = frame.width + 120;
-      final x = (hash01(i, 3) * span + frame.time * (2.2 + i * 1.4)) % span;
-      still(
+    _lightning(canvas, frame);
+    _eagles(canvas, frame);
+    _pegasus(canvas, frame);
+  }
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'land') _glints(canvas, frame);
+  }
+
+  /// The eagles of Zeus wheel by the sun and on the far side of the sky.
+  void _eagles(Canvas canvas, SkyFrame frame) {
+    for (var bird = 0; bird < 4; bird++) {
+      final t = frame.time * 0.35 + bird * 1.9;
+      letters(
         canvas,
-        'cloud',
-        x.round() - 115,
-        (frame.height * (0.2 + 0.24 * i)).round(),
+        _bird[bird.isOdd ? 1 : (frame.time * 4 + bird).floor() % 4],
+        const {'a': 0xFF6A4A2C, 'b': 0xFF3A281C},
+        around((bird < 2 ? 205 : 690) + math.cos(t) * (30 + bird * 9), frame),
+        frame.height - 440 + (math.sin(t) * (10 + bird * 4)).round(),
         frame,
       );
     }
   }
 
-  @override
-  void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name != 'land') return;
-    final bolt = MythSky.trip(frame.time, every: 5, time: 0.55, first: 2);
+  /// Pegasus and another like him fly all the way round the mountain.
+  void _pegasus(Canvas canvas, SkyFrame frame) {
+    for (var horse = 0; horse < 2; horse++) {
+      final beat = (frame.time * 9).floor() % 8;
+      still(
+        canvas,
+        'horse',
+        around(frame.time * 26 + horse * ring / 2 - 120, frame, wide: 90),
+        frame.height -
+            (horse == 0 ? 330 : 385) +
+            (math.sin(frame.time * 1.6 + horse) * 7).round(),
+        frame,
+        columns: 4,
+        rows: 2,
+        column: beat % 4,
+        row: beat ~/ 4,
+      );
+    }
+  }
+
+  /// A bolt out of one of the dark clouds; it flashes twice.
+  void _lightning(Canvas canvas, SkyFrame frame) {
+    final bolt = MythSky.trip(frame.time, every: 5, time: 0.6, first: 2);
     if (bolt == null) return;
-    // It strikes twice.
     final flash = bolt.along < 0.35 || bolt.along > 0.55 ? 1 - bolt.along : 0.0;
     if (flash == 0) return;
-    block(
-      canvas,
-      0,
-      0,
-      frame.width,
-      frame.height,
-      const Color(0xFFFFFFFF),
-      0.16 * flash,
-      frame.pixel,
-    );
-    final hand = rowOf(name, 362, frame);
-    var x = 246.0;
-    for (var up = 0; up < 150; up += 3) {
-      final y = hand - up - 3;
+    // The storm that is in sight strikes, if there is one.
+    var (column, row) = _storms[bolt.trip % _storms.length];
+    for (final storm in _storms) {
+      final x = around(storm.$1, frame);
+      if (x > 20 && x < frame.width - 20) (column, row) = storm;
+    }
+    var x = around(column, frame).toDouble();
+    final top = frame.height - MythSky.pictureHeight + row;
+    for (var ring = 3; ring > 0; ring--) {
       block(
         canvas,
-        x.round() - 1,
-        y,
-        4,
-        3,
-        const Color(0xFF6CC4FF),
-        0.55 * flash,
+        x.round() - ring * 13,
+        top - ring * 5,
+        ring * 26,
+        ring * 10,
+        const Color(0xFFFFF0C8),
+        0.09 * flash,
         frame.pixel,
       );
-      block(
-        canvas,
-        x.round(),
-        y,
-        2,
-        3,
-        const Color(0xFFF4FCFF),
-        flash,
-        frame.pixel,
-      );
-      final fork = up - 30 - hash01(bolt.trip, 9) * 40;
-      if (fork > 0 && fork < 40) {
-        block(
-          canvas,
-          (x - fork * 0.9 - hash01(bolt.trip, up, 5) * 4).round(),
-          y - fork ~/ 3,
-          2,
-          2,
-          const Color(0xFFBCE8FF),
-          0.8 * flash,
-          frame.pixel,
-        );
+    }
+    for (var down = 0; down < 96; down += 3) {
+      void spark(double at, int y, int wide, int color, double opacity) =>
+          block(
+            canvas,
+            at.round(),
+            y,
+            wide,
+            3,
+            Color(color),
+            opacity * flash,
+            frame.pixel,
+          );
+      spark(x - 1, top + down, 4, 0xFFFFC860, 0.5);
+      spark(x, top + down, 2, 0xFFFFFCEC, 1);
+      final fork = down - 24 - hash01(bolt.trip, 9) * 24;
+      if (fork > 0 && fork < 30) {
+        spark(x - fork * 0.9, top + down, 2, 0xFFFFE8B0, 0.8);
       }
-      x += (hash01(bolt.trip, up, 73) - 0.56) * 7;
+      x += (hash01(bolt.trip, down, 73) - 0.5) * 8;
+    }
+  }
+
+  /// The low sun catches on gold.
+  void _glints(Canvas canvas, SkyFrame frame) {
+    for (final (i, (column, row)) in _gold.indexed) {
+      final shine = math.sin(frame.time * (0.9 + hash01(i, 31)) + i * 2.3);
+      if (shine < 0.55) continue;
+      final x = around(column, frame);
+      final y = rowOf('land', row, frame);
+      const light = Color(0xFFFFF6D0);
+      final arm = shine > 0.85 ? 2 : 1;
+      block(
+        canvas,
+        x - arm,
+        y,
+        arm * 2 + 1,
+        1,
+        light,
+        shine * 0.8,
+        frame.pixel,
+      );
+      block(
+        canvas,
+        x,
+        y - arm,
+        1,
+        arm * 2 + 1,
+        light,
+        shine * 0.8,
+        frame.pixel,
+      );
     }
   }
 }

@@ -232,7 +232,7 @@ def sphinx(layer, cx, top):
             layer.paint(box(claw, t + 98, claw + 1, t + 104), stone, 0.1)
 
 
-# --- Olympus: a Doric temple and Zeus.
+# --- A Doric temple.
 
 
 MARBLE = ramp("5A5348", "7E7466", "A0958A", "C2B7A4", "DED4BE", "F2EAD6", "FFFBEE")
@@ -290,62 +290,6 @@ def temple(layer, cx, base, wide, high, columns, stone, back, trim, deep=None):
     for x, h in ((left - 4, 6), (cx, 8), (right + 4, 6)):
         y = roof - (tall if x == cx else 0)
         layer.paint(poly((x - 3, y), (x + 3, y), (x, y - h)), GOLD, 0.7 - (X - x) * 0.12, "5E3A12")
-
-
-def zeus(layer, cx, top):
-    """Zeus bearded and wreathed, a cloak over his left shoulder, the bolt
-    ready in his raised right hand."""
-    side = -(X - cx) / 26
-    fold = np.sin((X - cx) * 1.5 + (Y - top) * 0.12) * 0.16
-    rim = "4A443E"
-    t = top
-    layer.paint(
-        box(cx - 13, t + 54, cx + 14, t + 66), MARBLE, 0.5 + side + courses(9, 6, 71) * 0.15, rim
-    )
-    layer.paint(box(cx - 15, t + 52, cx + 16, t + 55), MARBLE, 0.8 + side)
-    robe = poly((cx - 8, t + 30), (cx + 8, t + 28), (cx + 10, t + 52), (cx - 9, t + 52))
-    layer.paint(robe, MARBLE, 0.6 + side + fold, rim)
-    body = poly((cx - 9, t + 15), (cx + 9, t + 15), (cx + 7, t + 32), (cx - 6, t + 32))
-    layer.paint(body, MARBLE, 0.74 + side, rim)
-    layer.paint(stroke([(cx - 8, t + 32), (cx + 7, t + 16)], 4), MARBLE, 0.5 + side + fold)
-    layer.paint(
-        stroke([(cx - 8, t + 17), (cx - 13, t + 24), (cx - 10, t + 31)], 4), MARBLE, 0.7, rim
-    )
-    layer.paint(
-        stroke([(cx + 8, t + 17), (cx + 14, t + 11), (cx + 13, t + 2)], 4), MARBLE, 0.6, rim
-    )
-    layer.paint(oval(cx, t + 8, 5, 6), MARBLE, 0.75 + side, rim)
-    layer.paint(
-        poly((cx - 4, t + 10), (cx + 4, t + 10), (cx + 1, t + 17), (cx - 1, t + 17)),
-        MARBLE,
-        0.5 + fold,
-    )
-    layer.paint(box(cx - 5, t + 4, cx + 6, t + 6), GOLD, 0.75)
-    layer.paint(box(cx - 3, t + 7, cx - 1, t + 8) | box(cx + 1, t + 7, cx + 3, t + 8), MARBLE, 0.1)
-    bolt = [(cx + 5, t - 8), (cx + 12, t - 1), (cx + 14, t - 3), (cx + 21, t + 5)]
-    layer.paint(stroke(bolt, 3), GOLD, 0.95 - (Y % 3 == 0) * 0.2)
-    layer.paint(
-        stroke([(cx + 4, t - 10), (cx + 7, t - 6)], 1)
-        | stroke([(cx + 20, t + 4), (cx + 23, t + 8)], 1),
-        GOLD,
-        1,
-    )
-
-
-def olympus():
-    land = Layer("olympus_land")
-    land.clear(box(96, 300, 270, 392))
-    land.clear(box(217, 360, 270, 436))
-    # The ledge the god stands on.
-    red = ramp("5A1E1C", "8A3228", "B44A36", "D06A4A")
-    dim = ramp("241C1C", "3A2C28", "54403A", "6E564A")
-    temple(land, 163, 398, 96, 58, 6, MARBLE, dim, ramp("1E3A66", "2C5690", "4478B4"), red)
-    rock = poly((212, 432), (252, 432), (262, 470), (208, 470))
-    stone = ramp("3E3C3E", "58544F", "78726A", "988F80", "B8AE98")
-    crack = noise(5, 11, 61) * 0.35 + noise(3, 3, 62) * 0.1
-    land.paint(rock, stone, 0.5 - (X - 232) * 0.008 + crack)
-    zeus(land, 232, 368)
-    land.save()
 
 
 # --- Asgard: the bridge and the hall of the slain.
@@ -1418,7 +1362,7 @@ def moving_things():
     ferry()
 
 
-WORLDS = [olympus, asgard, atlantis, underworld, tengri, spirits, sun, moving_things]
+WORLDS = [asgard, atlantis, underworld, tengri, spirits, sun, moving_things]
 
 
 def main():
