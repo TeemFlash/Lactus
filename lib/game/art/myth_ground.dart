@@ -3,13 +3,13 @@ import 'dart:math' as math;
 import 'island_pixels.dart';
 import 'myth_islands.dart';
 import 'noise.dart';
-import 'sky_pixels.dart' show bayer;
 
 /// Rows above the surface of [mythGround] for what stands on it.
 const mythGroundRoom = 14;
 
-/// The hill a round in a world of myth starts on: the same turf, stone and
-/// carvings as its islands, cut through, with old things buried in it.
+/// The hill a round in a world of myth starts on, cut through like the
+/// ground of a digging game: turf, earth with pockets of stone, seams of
+/// ore, and hollows with a dark back wall and a light burning in them.
 /// Column x starts at row [tops][x]; nothing stands between columns
 /// [clearFrom] and [clearTo], where the ball starts.
 PixelImage mythGround({
@@ -24,101 +24,152 @@ PixelImage mythGround({
   final p = islandPalette(style);
   final props = islandProps(style)!;
   final random = math.Random(style.index * 131 + 7);
-  const stoneWide = 18;
-  const stoneTall = 11;
+  final seed = style.index * 17;
+  final built = props.masonry == Masonry.brick
+      ? Masonry.brick
+      : Masonry.boulders;
+
+  double field(int x, int y, double wide, double tall, int k) =>
+      smoothNoise(x / wide, y / tall, period: 512, seed: seed + k);
+
+  // Hollows: a few long ovals with ragged edges.
+  final hollows = <(double, double, double, double)>[];
+  for (var i = 0; i < 9; i++) {
+    hollows.add((
+      (i * 0.382 + 0.17) % 1 * width,
+      46.0 + i * 24 + random.nextInt(10),
+      20.0 + random.nextInt(22),
+      8.0 + random.nextInt(6),
+    ));
+  }
+  bool hollow(int x, int y) {
+    if (x < 0 || x >= width || y - tops[x] < 26) return false;
+    final down = y - tops[x];
+    final ragged = field(x, y, 6, 5, 4) * 0.7 - 0.35;
+    for (final (cx, cy, rx, ry) in hollows) {
+      final u = (x - cx) / rx;
+      // A flat floor, a round ceiling.
+      final v = (down - cy) / (down > cy ? ry * 0.6 : ry);
+      if (u * u + v * v + ragged < 1) return true;
+    }
+    return false;
+  }
+
+  int back(int x, int y) {
+    final stone = stoneShade(built, x, y, seed: seed + 5);
+    return _dim(p.soil[(4.6 + stone * 0.5).round().clamp(3, 6)], 0.62);
+  }
+
   for (var x = 0; x < width; x++) {
     final turf =
-        6 +
-        (smoothNoise(x / 7, 0, period: 512, seed: 3) * 5).floor() +
-        (hash01(x, 5) < 0.12 ? 3 : 0);
+        5 + (field(x, 0, 7, 1, 3) * 4).floor() + (hash01(x, 5) < 0.1 ? 3 : 0);
     for (var y = math.max(0, tops[x]); y < height; y++) {
       final deep = y - tops[x];
-      final mottle =
-          smoothNoise(x / 9, y / 5, period: 512, seed: 11) * 2.2 +
-          smoothNoise(x / 3, y / 2, period: 512, seed: 12) * 1.2;
       if (deep < turf) {
+        final roll = hash01(x, y, seed);
         final tone = switch (deep) {
-          0 => -1.0,
-          1 => 0.6,
-          _ => 1.2 + deep / turf * 2.6 + mottle * 0.4 - 0.6,
+          0 => -1,
+          1 => roll < 0.75 ? 0 : 1,
+          _ when deep == turf - 1 => 5,
+          _ when deep == turf - 2 => 4,
+          2 => roll < 0.6 ? 1 : 2,
+          _ => roll < 0.75 ? 2 : 3,
         };
-        image.put(
-          x,
-          y,
-          tone < 0
-              ? p.grassOutline
-              : p.grass[(tone + bayer(x, y) - 0.5).round().clamp(0, 5)],
-        );
+        image.put(x, y, tone < 0 ? p.grassOutline : p.grass[tone]);
         continue;
       }
-      var tone = 1.4 + deep * 0.022 + mottle;
-      if (deep < turf + 3) tone += 1.6;
-      if (props.blocks) {
-        final row = y ~/ stoneTall;
-        final inRow = y % stoneTall;
-        final across = x + (row.isOdd ? stoneWide ~/ 2 : 0);
-        final inStone = across % stoneWide;
-        tone += hash01(across ~/ stoneWide, row, 21) * 1.4 - 0.7;
-        if (inRow == 0 || inStone == 0) {
-          tone += 2.4;
-        } else if (inRow == 1 || inStone == 1) {
-          tone -= 1.1;
-        }
-      } else {
-        // Layers of earth, bent like the hill.
-        final layer = (deep + math.sin(x * 0.05) * 5) % 26;
-        if (layer < 2) tone += 1.8;
-        if (layer >= 2 && layer < 4) tone -= 0.9;
+      if (hollow(x, y)) {
+        image.put(x, y, back(x, y));
+        continue;
       }
-      image.put(
-        x,
-        y,
-        p.soil[(tone + (bayer(x, y) - 0.5) * 0.8).round().clamp(0, 6)],
-      );
+      if (hollow(x, y - 1) || hollow(x - 1, y) || hollow(x + 1, y)) {
+        image.put(x, y, p.soil[hollow(x, y - 1) ? 0 : 2]);
+        continue;
+      }
+      if (hollow(x, y + 1)) {
+        image.put(x, y, p.soilOutline);
+        continue;
+      }
+      // Clods of earth in flat tones, darker further down.
+      final depth = math.min(1.6, deep * 0.008) + (deep < turf + 2 ? 1.5 : 0);
+      final clod = field(x, y, 5, 4, 7) * 2.4 + field(x, y, 2, 2, 8) * 0.9;
+      final roll = hash01(x, y, seed + 9);
+      final crumb = roll < 0.03 ? -1.2 : (roll > 0.975 ? 1.4 : 0);
+      var tone = 1.2 + depth + clod + crumb;
+      // Pockets of stone, and nothing but stone where the islands are too.
+      final pocket = field(x, y, 26, 13, 10) + field(x, y, 7, 6, 11) * 0.22;
+      final edge = props.masonry == Masonry.earth ? 0.7 : 0.42;
+      if (pocket > edge) {
+        final stone = stoneShade(built, x, y, seed: seed + 2);
+        tone = 2.1 + depth + stone + field(x, y, 9, 7, 7) * 0.6;
+      } else if (pocket > edge - 0.035) {
+        tone += 1.8;
+      }
+      image.put(x, y, p.soil[tone.round().clamp(0, 6)]);
     }
   }
 
-  void stamp(Sprite sprite, int left, int top, {double fade = 0}) {
+  // Ore in small clumps, each with a dark rim.
+  for (var i = 0; i < 26; i++) {
+    final cx = random.nextInt(width);
+    final cy = tops[cx] + 18 + random.nextInt(height);
+    final size = 2 + random.nextInt(3);
+    bool ore(int i, int j) =>
+        i * i + j * j * 1.5 + hash01(cx + i, cy + j, seed) * 7 <
+        size * size + 3;
+    for (var j = -size - 2; j <= size + 2; j++) {
+      for (var k = -size - 2; k <= size + 2; k++) {
+        final x = cx + k;
+        final y = cy + j;
+        if (image.at(x, y) == 0 || hollow(x, y)) continue;
+        if (ore(k, j)) {
+          final lit = hash01(x, y, seed + 3);
+          final tone = lit < 0.2 ? 0 : (lit < 0.5 ? 1 : (lit < 0.85 ? 2 : 3));
+          image.put(x, y, p.rock[tone]);
+        } else if (ore(k - 1, j) ||
+            ore(k + 1, j) ||
+            ore(k, j - 1) ||
+            ore(k, j + 1)) {
+          image.put(x, y, p.soil[6]);
+        }
+      }
+    }
+  }
+
+  void stamp(Sprite sprite, int left, int top) {
     for (var j = 0; j < sprite.height; j++) {
       for (var i = 0; i < sprite.width; i++) {
         final color = sprite.at(i, j);
-        if (color == 0) continue;
-        if (fade > 0 && bayer(left + i, top + j) < fade) continue;
-        image.put(left + i, top + j, color);
+        if (color != 0) image.put(left + i, top + j, color);
       }
     }
   }
 
-  // A frieze of carvings, or things lost in the earth.
-  if (props.glyphs.isNotEmpty) {
-    for (var band = 0; band < 5; band++) {
-      final down = 26 + band * 33;
-      var x = random.nextInt(18);
-      while (x < width - 8) {
-        final glyph = props.glyphs[random.nextInt(props.glyphs.length)];
-        if (random.nextDouble() < 0.8) {
-          stamp(glyph, x, tops[x] + down, fade: band * 0.1);
-        }
-        x += glyph.width + 5 + random.nextInt(12);
+  // Something stands in every hollow, in a pool of light.
+  final all = [...props.small, ...props.large];
+  for (var i = 0; i < hollows.length; i++) {
+    final (hx, hy, _, _) = hollows[i];
+    final cx = hx.round().clamp(12, width - 13);
+    var floor = tops[cx] + hy.round();
+    if (!hollow(cx, floor)) continue;
+    while (hollow(cx, floor)) {
+      floor++;
+    }
+    const reach = 17;
+    for (var y = floor - reach; y < floor + reach; y++) {
+      for (var x = cx - reach; x <= cx + reach; x++) {
+        final u = x - cx;
+        final v = y - floor + 6;
+        final d = math.sqrt(u * u + v * v) / reach;
+        final now = image.at(x, y);
+        if (d >= 1 || now == 0) continue;
+        // Three flat rings of light.
+        final strength = d < 0.4 ? 0.34 : (d < 0.7 ? 0.2 : 0.09);
+        image.put(x, y, _blend(now, _glow(style), strength));
       }
     }
-  }
-  final all = [...props.large, ...props.small];
-  for (var i = 0; i < 11; i++) {
-    final thing = all[random.nextInt(all.length)];
-    final x = random.nextInt(math.max(1, width - thing.width));
-    final y = tops[x] + 40 + random.nextInt(150);
-    // A hollow round it, darker than the rock.
-    for (var j = -3; j < thing.height + 3; j++) {
-      for (var k = -3; k < thing.width + 3; k++) {
-        final u = (k - thing.width / 2) / (thing.width / 2 + 3);
-        final v = (j - thing.height / 2) / (thing.height / 2 + 3);
-        if (u * u + v * v < 1 && image.at(x + k, y + j) != 0) {
-          image.put(x + k, y + j, p.soil[6]);
-        }
-      }
-    }
-    stamp(thing, x, y, fade: 0.12);
+    final thing = all[i % all.length];
+    stamp(thing, cx - thing.width ~/ 2, floor - thing.height);
   }
 
   // What stands on top.
@@ -134,7 +185,26 @@ PixelImage mythGround({
       }
       stamp(thing, x, ground + 1 - thing.height);
     }
-    x += thing.width + 5 + random.nextInt(20);
+    x += thing.width + 9 + random.nextInt(26);
   }
   return image;
+}
+
+int _glow(IslandStyle style) => switch (style) {
+  IslandStyle.atlantis => 0xFF7CFFE8,
+  IslandStyle.underworld => 0xFF56E0C8,
+  IslandStyle.asgard => 0xFF8CD8FF,
+  _ => 0xFFFFC46A,
+};
+
+int _dim(int color, double by) => _blend(0xFF05060C, color, by);
+
+int _blend(int from, int to, double by) {
+  int mix(int shift) {
+    final a = (from >> shift) & 255;
+    final b = (to >> shift) & 255;
+    return (a + (b - a) * by).round() << shift;
+  }
+
+  return 0xFF000000 | mix(16) | mix(8) | mix(0);
 }

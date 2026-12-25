@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'moon_objects.dart';
 import 'myth_islands.dart';
+import 'noise.dart';
 import 'pixel_image.dart';
 
 export 'pixel_image.dart';
@@ -41,6 +42,55 @@ class IslandPalette {
 
   /// Cap, spots, stem.
   final List<int> mushroom;
+}
+
+/// How much darker than its surroundings pixel (x, y) of a wall is, from
+/// about -1.5 on the lit edge of a stone to 3 in the gap between two.
+double stoneShade(Masonry masonry, int x, int y, {int seed = 0}) {
+  if (masonry == Masonry.brick) {
+    const wide = 10;
+    const tall = 6;
+    final row = (y / tall).floor();
+    final inRow = y - row * tall;
+    final across = x + (row.isOdd ? wide ~/ 2 : 0) + seed % wide;
+    final brick = (across / wide).floor();
+    final inBrick = across - brick * wide;
+    final own = hash01(brick, row, seed) * 1.8 - 0.9;
+    if (inRow == tall - 1 || inBrick == wide - 1) return 2.6;
+    if (inRow == 0) return own - 1.1;
+    return inRow == tall - 2 || inBrick == wide - 2 ? own + 0.7 : own;
+  }
+  // Boulders: every pixel belongs to the nearest of a jittered grid of
+  // middles, and the pixels about halfway between two are the gap.
+  const wide = 9.0;
+  const tall = 7.0;
+  final gx = (x / wide).floor();
+  final gy = (y / tall).floor();
+  var near = 1e9;
+  var next = 1e9;
+  var own = 0.0;
+  var down = 0.0;
+  for (var j = gy - 1; j <= gy + 1; j++) {
+    for (var i = gx - 1; i <= gx + 1; i++) {
+      final mx = (i + 0.15 + hash01(i, j, seed) * 0.7) * wide;
+      final my = (j + 0.15 + hash01(i, j, seed + 1) * 0.7) * tall;
+      final dx = (x - mx) / wide;
+      final dy = (y - my) / tall;
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d < near) {
+        next = near;
+        near = d;
+        own = hash01(i, j, seed + 2) * 1.6 - 0.8;
+        down = dy * 1.2 + dx * 0.6;
+      } else if (d < next) {
+        next = d;
+      }
+    }
+  }
+  final rim = next - near;
+  if (rim < 0.12) return 3;
+  if (rim < 0.26) return own + (down < 0 ? -1.2 : 1.2);
+  return own + down;
 }
 
 /// Sampled from the owner's Gemini picture of Pixel Lands.
@@ -940,24 +990,24 @@ class _IslandBuilder {
 
   void _paintMyth(IslandProps props) {
     _paintSoil();
-    if (props.blocks) _blocks();
+    if (props.masonry != Masonry.earth) _stones(props.masonry);
     _carve(props.glyphs);
-    switch (style) {
-      case IslandStyle.olympus:
-        _paintSnow();
-        _cloudTop();
-      case IslandStyle.atlantis || IslandStyle.sands || IslandStyle.underworld:
-        _paintSnow();
-      default:
-        _paintCap();
-        _moss();
+    if (props.slab) {
+      _paintSlab();
+    } else {
+      _paintCap();
+      _mossySide();
+      _moss();
     }
     switch (style) {
       case IslandStyle.olympus:
-        _cloudUnder();
+        _overgrow(const [0xFFA8BC58, 0xFF72903A, 0xFF465E28]);
+      case IslandStyle.atlantis:
+        _overgrow(const [0xFF7CC888, 0xFF3E9070, 0xFF235C54]);
+        _roots();
       case IslandStyle.sands || IslandStyle.underworld:
-        _lavaDrips();
-      case IslandStyle.atlantis || IslandStyle.sun:
+        break;
+      case IslandStyle.sun:
         _roots();
         _vines();
       default:
@@ -968,25 +1018,83 @@ class _IslandBuilder {
     if (style == IslandStyle.tengri || style == IslandStyle.sun) _grass();
   }
 
-  /// Cut stones laid in rows, each with a lit top edge and dark joints.
-  void _blocks() {
-    final wide = style == IslandStyle.sun ? 9 : 8;
-    const tall = 6;
-    final shift = random.nextInt(wide);
+  /// Boulders or bricks in the body, each lit from above with a dark gap
+  /// round it.
+  void _stones(Masonry masonry) {
+    final seed = random.nextInt(1 << 16);
     for (var y = y0; y < image.height; y++) {
-      final row = (y - y0) ~/ tall;
-      final inRow = (y - y0) % tall;
       for (var x = 0; x < image.width; x++) {
         if (_kind(x, y) != 2 || image.at(x, y) == p.soilOutline) continue;
-        final inStone = (x + shift + (row.isOdd ? wide ~/ 2 : 0)) % wide;
         final now = p.soil.indexOf(image.at(x, y));
         if (now < 0) continue;
-        final tone = inRow == 0 || inStone == 0
-            ? now + 2
-            : inRow == 1 || inStone == 1
-            ? now - 1
-            : now;
-        image.put(x, y, p.soil[tone.clamp(0, p.soil.length - 1)]);
+        final stone = stoneShade(masonry, x, y - y0, seed: seed);
+        final tone = (1.4 + now * 0.45 + stone).round();
+        image.put(x, y, p.soil[tone.clamp(0, 6)]);
+      }
+    }
+  }
+
+  /// A cap of flat stones instead of turf.
+  void _paintSlab() {
+    final g = p.grass;
+    var joint = _range(5, 11);
+    for (var cx = 0; cx < w; cx++) {
+      final x = x0 + cx;
+      final top = y0 + capTop[cx];
+      final bottom = y0 + capBottom[cx];
+      final gap = cx == joint && cx < w - 4;
+      if (gap) joint += _range(7, 13);
+      for (var y = top; y < bottom; y++) {
+        final row = y - top;
+        final fromBottom = bottom - 1 - y;
+        final edge =
+            _kind(x, y - 1) == 0 ||
+            _kind(x - 1, y) == 0 ||
+            _kind(x + 1, y) == 0 ||
+            _kind(x, y + 1) == 0;
+        final tone = switch (row) {
+          _ when gap && row > 1 => 5,
+          1 => random.nextDouble() < 0.75 ? 0 : 1,
+          _ when fromBottom == 0 => 5,
+          _ when fromBottom == 1 => 4,
+          2 => random.nextDouble() < 0.7 ? 1 : 2,
+          _ => random.nextDouble() < 0.75 ? 2 : 3,
+        };
+        image.put(x, y, edge ? p.grassOutline : g[tone]);
+      }
+    }
+  }
+
+  /// Moss that hangs over the slab here and there and creeps down between
+  /// the stones; [green] is light, base and dark.
+  void _overgrow(List<int> green) {
+    var cx = _range(0, 5);
+    while (cx < w) {
+      final wide = _range(4, 9);
+      final deep = _range(3, 7);
+      for (var i = 0; i < wide && cx + i < w; i++) {
+        final x = x0 + cx + i;
+        final t = 1 - ((i + 0.5) / wide * 2 - 1).abs();
+        final length = (deep * math.sqrt(t)).round() + random.nextInt(2);
+        for (var k = 0; k < length; k++) {
+          final y = y0 + capTop[cx + i] + k;
+          if (_kind(x, y) == 0) break;
+          final roll = random.nextDouble();
+          final tone = k == length - 1 ? 2 : (k < 2 && roll < 0.6 ? 0 : 1);
+          image.put(x, y, green[roll > 0.92 ? 2 : tone]);
+        }
+      }
+      cx += wide + _range(6, 14);
+    }
+    for (var i = 0; i < 2 + w ~/ 12; i++) {
+      final at = _range(3, w - 4);
+      if (bodyBottom[at] < 0) continue;
+      final y = y0 + _range(capBottom[at], bodyBottom[at]);
+      for (var k = 0; k < 9; k++) {
+        final x = x0 + at + random.nextInt(4) - 1;
+        final v = y + random.nextInt(4) - 1;
+        if (_kind(x, v) != 2 || image.at(x, v) == p.soilOutline) continue;
+        image.put(x, v, green[k < 3 ? 2 : (k < 7 ? 1 : 0)]);
       }
     }
   }
@@ -1009,7 +1117,7 @@ class _IslandBuilder {
         }
       }
       if (fits) _stamp(glyph, x, y, over: true);
-      x += glyph.width + 2 + random.nextInt(4);
+      x += glyph.width + 3 + random.nextInt(6);
     }
   }
 
@@ -1062,40 +1170,6 @@ class _IslandBuilder {
         image.under(x0 + cx, y + k, p.soilOutline);
       }
       _stamp(thing, x0 + cx - thing.width ~/ 2, y + line);
-    }
-  }
-
-  /// Cloud billows a little over the marble's edge.
-  void _cloudTop() {
-    final g = p.grass;
-    for (final (from, side) in [(0, 1), (w - 1, -1)]) {
-      for (var k = 0; k < _range(4, 7); k++) {
-        final cx = from + side * k;
-        image.under(x0 + cx, y0 - 1, k.isEven ? g[2] : g[3]);
-      }
-    }
-  }
-
-  /// Puffs of cloud that the island floats on.
-  void _cloudUnder() {
-    final g = p.grass;
-    for (var i = 0; i < 2 + w ~/ 10; i++) {
-      final cx = _range(3, w - 4);
-      final base = y0 + math.max<int>(bodyBottom[cx], capBottom[cx]);
-      final rx = _range(4, 7 + w ~/ 14);
-      final ry = _range(2, 4);
-      for (var j = -ry; j <= ry; j++) {
-        for (var k = -rx; k <= rx; k++) {
-          final d = k * k / (rx * rx) + j * j / (ry * ry);
-          if (d > 1) continue;
-          final lit = k / rx * 0.4 + j / ry;
-          image.under(
-            x0 + cx + k,
-            base + 1 + j,
-            lit < -0.3 ? g[0] : (lit < 0.25 ? g[2] : (lit < 0.7 ? g[3] : g[4])),
-          );
-        }
-      }
     }
   }
 

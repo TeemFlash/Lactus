@@ -54,14 +54,15 @@ The ball and the portals are drawn on the same grid: 27 art pixels per world uni
 
 ## The worlds of myth
 
-Olympus, Asgard, Atlantis, the Underworld, the Sands of Ra, the Sky of Tengri, the Land of Spirits and the City of the Sun are drawn entirely in code, after old myths and not after any film or game. Everything of theirs is at two pixels to the art pixel (`mythScale`).
+![The eight worlds of myth](screenshots/myth_worlds.png)
+
+Olympus, Asgard, Atlantis, the Underworld, the Sands of Ra, the Sky of Tengri, the Land of Spirits and the City of the Sun follow old myths, not any film or game. Their scenery comes from a painted sheet supplied by the owner. `python3 tool/pixel_myths.py <sheet>` takes the islands, ball and score out of it, cuts each scene into layers and puts them on the art grid of the home world (270 pixels across, small palettes, dark rims). The layers and the moving things are in `assets/worlds/myth/`; everything else is drawn in code on the same grid, without dithering.
 
 | File in `lib/game/art/` | What it draws |
 | --- | --- |
-| `myth_skies.dart` | `MythSky.of(world)`: the painted sky, the layers that sink away at their own speeds, and what moves among them |
-| `myth_islands.dart` | The palette of each island style, its small and large props, carvings and hanging things |
-| `myth_ground.dart` | The hill a round starts on: turf, blocks or layers of rock, carvings and buried things |
+| `myth_skies.dart` | `MythArt` loads the pictures; `MythSky.of(world)` stacks the layers, which sink away at their own speeds, and moves things among them |
+| `myth_islands.dart` | The palette of each island style, its masonry (earth, boulders or brick), turf or slab, props, carvings and hanging things |
+| `myth_ground.dart` | The hill a round starts on: turf, earth with pockets of stone, ore, and lit hollows |
 | `myth_looks.dart` | `MythLook`: dust, ink, interface colours and the tiles that cover the screen on the way in |
-| `myth_art.dart` | The painters they share |
 
-The wind of Asgard is drawn as streaks as long as it is strong, and the dark of the Underworld as a shade with holes of light round the ball, the islands and the portals. To add a world: a `WorldId` with its `WorldRules`, an `IslandStyle` with palette and props, a `MythSky`, a `MythLook`, a `WorldMenuTheme`, a `worldCard` and a mark in `tool/pixel_portal.py`.
+The wind of Asgard is drawn as streaks as long as it is strong, and the dark of the Underworld as a shade with holes of light round the ball, the islands and the portals. To add a world: a `WorldId` with its `WorldRules`, an `IslandStyle` with palette and props, a `MythSky` with its layers in `assets/worlds/myth/`, a `MythLook`, a `WorldMenuTheme`, a `worldCard` and a mark in `tool/pixel_portal.py`.

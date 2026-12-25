@@ -3,135 +3,135 @@ import 'island_pixels.dart';
 /// Palettes, carvings and the little things that stand on the islands of
 /// the eight worlds of myth. All of it is drawn here, letter by letter.
 
-/// Cloud over white marble veined with gold.
+/// Weathered marble slabs, overgrown with moss.
 const olympusIslands = IslandPalette(
-  grassOutline: 0xFF6A86B8,
+  grassOutline: 0xFF4A463C,
   grass: [
-    0xFFFFFFFF,
-    0xFFFDFBF4,
-    0xFFF1F1F4,
-    0xFFD9E2F0,
-    0xFFB9CAE4,
-    0xFF94ABD0,
+    0xFFFFFAEC,
+    0xFFEDE5D2,
+    0xFFD6CCB6,
+    0xFFB8AD98,
+    0xFF948A78,
+    0xFF706859,
   ],
   soil: [
-    0xFFFFFFFF,
-    0xFFF4EFE4,
-    0xFFE4DCCD,
-    0xFFCFC5B6,
-    0xFFB4A99E,
-    0xFF978C88,
-    0xFF7B7278,
+    0xFFE9E1D0,
+    0xFFCFC6B4,
+    0xFFB2A998,
+    0xFF958D7F,
+    0xFF787167,
+    0xFF5B5650,
+    0xFF3E3B3A,
   ],
-  soilOutline: 0xFF4A4660,
+  soilOutline: 0xFF2A2724,
   rock: [0xFFFFF0A8, 0xFFF2C64A, 0xFFC98E22, 0xFF8E5C18],
   rockOutline: 0xFF4E3214,
-  root: [0xFFFFFFFF, 0xFFDDE6F4, 0xFFA9BEDD],
+  root: [0xFFA8BC58, 0xFF72903A, 0xFF465E28],
   flowers: [(0xFFF2C64A, 0xFFFFFFFF), (0xFFB8D47A, 0xFFF1F1F4)],
 );
 
-/// Dark northern rock with runes of light in it, under blue-green turf.
+/// Dark northern rock with runes of light in it, under pine-green turf.
 const asgardIslands = IslandPalette(
-  grassOutline: 0xFF10292E,
+  grassOutline: 0xFF16240F,
   grass: [
-    0xFFB6F0C0,
-    0xFF7FD6A4,
-    0xFF4FB08C,
-    0xFF348A78,
-    0xFF246862,
-    0xFF1B4C4E,
+    0xFFB4D468,
+    0xFF86B044,
+    0xFF5F8C36,
+    0xFF45702C,
+    0xFF325424,
+    0xFF243E1E,
   ],
   soil: [
-    0xFF9AA6C4,
-    0xFF76829F,
-    0xFF5C6684,
-    0xFF4A526E,
-    0xFF3B4159,
-    0xFF2E3347,
-    0xFF232738,
+    0xFF8E8690,
+    0xFF6E6670,
+    0xFF565058,
+    0xFF443F47,
+    0xFF35313A,
+    0xFF28252D,
+    0xFF1C1A22,
   ],
-  soilOutline: 0xFF141724,
+  soilOutline: 0xFF100F16,
   rock: [0xFFC9D0E2, 0xFF98A2BC, 0xFF6C7590, 0xFF474E66],
   rockOutline: 0xFF1C2030,
   root: [0xFFA88862, 0xFF7E6146, 0xFF523D2E],
   flowers: [(0xFFFFE27A, 0xFFFFFFFF), (0xFF9FE8FF, 0xFFFFFFFF)],
 );
 
-/// Sand and coral over the sunken walls of a city.
+/// Slabs of a sunken city, green with age, on sea rock.
 const atlantisIslands = IslandPalette(
-  grassOutline: 0xFF17455A,
+  grassOutline: 0xFF123038,
   grass: [
-    0xFFFFF3CC,
-    0xFFF2DDA4,
-    0xFFDBC088,
-    0xFFB99E74,
-    0xFF8C8068,
-    0xFF66685E,
+    0xFFD8F0D0,
+    0xFFA8D4BC,
+    0xFF7CB4A4,
+    0xFF5A9088,
+    0xFF42706E,
+    0xFF2F5456,
   ],
   soil: [
-    0xFFA8EAD8,
-    0xFF6FC9BC,
-    0xFF4AA5A2,
-    0xFF388689,
-    0xFF2C6B74,
-    0xFF23535F,
-    0xFF1B3F4C,
+    0xFF9CD4C8,
+    0xFF6CAAA4,
+    0xFF4C8886,
+    0xFF3A6E70,
+    0xFF2E585E,
+    0xFF24454C,
+    0xFF1A343C,
   ],
-  soilOutline: 0xFF0D2634,
+  soilOutline: 0xFF0C2028,
   rock: [0xFFFFC2B0, 0xFFF08A7C, 0xFFC85A62, 0xFF8A3850],
   rockOutline: 0xFF3E1830,
   root: [0xFF9BE08A, 0xFF4FA868, 0xFF27705A],
   flowers: [(0xFFFF8FA8, 0xFFFFE2EA), (0xFFFFC04A, 0xFFFFF2C0)],
 );
 
-/// Ash and bone over violet rock.
+/// Slate over black rock.
 const underworldIslands = IslandPalette(
-  grassOutline: 0xFF1A1428,
+  grassOutline: 0xFF0A1216,
   grass: [
-    0xFFE4DCEA,
-    0xFFBCB0CC,
-    0xFF978AAE,
-    0xFF766A90,
-    0xFF584E70,
-    0xFF423A58,
+    0xFF9CB4B4,
+    0xFF748C90,
+    0xFF566C72,
+    0xFF425660,
+    0xFF33444E,
+    0xFF26343E,
   ],
   soil: [
-    0xFF8E74B4,
-    0xFF6C5692,
-    0xFF544376,
-    0xFF43355F,
-    0xFF352A4C,
-    0xFF29203C,
-    0xFF1F182E,
+    0xFF7C9498,
+    0xFF5A7078,
+    0xFF465A64,
+    0xFF364852,
+    0xFF2A3A44,
+    0xFF1F2C36,
+    0xFF161F28,
   ],
-  soilOutline: 0xFF0D0918,
+  soilOutline: 0xFF080D12,
   rock: [0xFFF2ECDC, 0xFFD0C6B4, 0xFF9C9086, 0xFF6A605E],
   rockOutline: 0xFF241C2A,
   root: [0xFFC8FFF0, 0xFF56E0C8, 0xFF228C8E],
-  flowers: [(0xFF56E0C8, 0xFFE8FFFA), (0xFFB07CFF, 0xFFEBD8FF)],
+  flowers: [(0xFF56E0C8, 0xFFE8FFFA), (0xFFFFB04A, 0xFFFFF0C0)],
 );
 
-/// Desert sand over carved sandstone.
+/// Sandstone slabs over courses of sandstone brick.
 const sandsIslands = IslandPalette(
-  grassOutline: 0xFF8A5424,
+  grassOutline: 0xFF4A2A16,
   grass: [
-    0xFFFFF2C2,
-    0xFFFBDF96,
-    0xFFF0C56E,
-    0xFFDCA652,
-    0xFFBC8240,
-    0xFF9C6632,
+    0xFFFFE8B0,
+    0xFFF4CC88,
+    0xFFDEAC66,
+    0xFFC08C4E,
+    0xFF9C6C3C,
+    0xFF7A502E,
   ],
   soil: [
-    0xFFF8D9A0,
-    0xFFE4B878,
-    0xFFCE9C60,
-    0xFFB6824E,
-    0xFF9A6A42,
-    0xFF7E5438,
-    0xFF62402E,
+    0xFFF2CC90,
+    0xFFD8A868,
+    0xFFBC8850,
+    0xFFA0703F,
+    0xFF845834,
+    0xFF68442A,
+    0xFF4C3020,
   ],
-  soilOutline: 0xFF3E2418,
+  soilOutline: 0xFF2C1A12,
   rock: [0xFF8FE0E8, 0xFF3AA6C4, 0xFF22709E, 0xFF184A74],
   rockOutline: 0xFF10283E,
   root: [0xFFFFE8A8, 0xFFF0C56E, 0xFFC89048],
@@ -169,27 +169,27 @@ const tengriIslands = IslandPalette(
   ],
 );
 
-/// Moss and fallen petals over temple stone.
+/// Moss over grey boulders.
 const spiritsIslands = IslandPalette(
-  grassOutline: 0xFF1E3A34,
+  grassOutline: 0xFF16240F,
   grass: [
-    0xFFFFC8DC,
-    0xFFA8D88C,
-    0xFF74B474,
-    0xFF4F9064,
-    0xFF386E56,
-    0xFF2A5248,
+    0xFFB4D468,
+    0xFF86B044,
+    0xFF5F8C36,
+    0xFF45702C,
+    0xFF325424,
+    0xFF243E1E,
   ],
   soil: [
-    0xFFC0B4C8,
-    0xFF968AA4,
-    0xFF786C88,
-    0xFF625672,
-    0xFF4E445E,
-    0xFF3E354C,
-    0xFF30283C,
+    0xFFA8A4B4,
+    0xFF827E92,
+    0xFF68647A,
+    0xFF545064,
+    0xFF423F52,
+    0xFF323040,
+    0xFF232230,
   ],
-  soilOutline: 0xFF1A1426,
+  soilOutline: 0xFF12101A,
   rock: [0xFFFF9C7A, 0xFFE8503A, 0xFFB42E2E, 0xFF761E2A],
   rockOutline: 0xFF33101C,
   root: [0xFF9C7A6A, 0xFF6E5250, 0xFF463238],
@@ -457,19 +457,21 @@ const _shell = Sprite([
 const _urchin = Sprite(['V.V.V', '.VVV.', 'VVvVV', '.VVV.', 'V.V.V'], _sea);
 
 const _dead = {
-  'o': 0xFF140E20,
+  'o': 0xFF0C1218,
   '1': 0xFFF8F2E4,
   '2': 0xFFD6CCBC,
   '3': 0xFFA49890,
   '4': 0xFF6A605E,
   'k': 0xFF0A0612,
-  't': 0xFFE8FFFA,
+  't': 0xFFFFF6D0,
+  'y': 0xFFFFB83C,
+  'Y': 0xFFE8641E,
   'c': 0xFF6CF0D8,
   'C': 0xFF1FA0A0,
   'v': 0xFFB07CFF,
   'V': 0xFF6A3CB8,
-  'b': 0xFF5C4C7C,
-  'B': 0xFF3A2E54,
+  'b': 0xFF5A6A74,
+  'B': 0xFF35424C,
 };
 
 const _skull = Sprite([
@@ -499,6 +501,21 @@ const _brazier = Sprite([
   'obbbBBo',
 ], _dead);
 
+const _torch = Sprite([
+  '...y...',
+  '..yy...',
+  '..yty..',
+  '.ytty..',
+  '.yttyY.',
+  '..tyY..',
+  '.obbBo.',
+  '..obo..',
+  '..obo..',
+  '..obo..',
+  '..obo..',
+  '.obbBo.',
+], _dead);
+
 const _tomb = Sprite([
   '..ooooo..',
   '.obbbbBo.',
@@ -519,19 +536,6 @@ const _ribs = Sprite([
   '1...2.1..2.3',
   '.2..2.2..3.3',
   '122222223333',
-], _dead);
-
-const _ghostTree = Sprite([
-  'B....B...B.',
-  '.B.B.B..B..',
-  '..BB.BB.B.B',
-  'B..BBB.BBB.',
-  '.BB.BBBB...',
-  '...BBBb....',
-  '....Bb.....',
-  '....Bb.....',
-  '....Bbb....',
-  '...BBbbb...',
 ], _dead);
 
 const _egypt = {
@@ -610,6 +614,20 @@ const _jackal = Sprite([
   '.kkk..kkkk',
   'o3333333o.',
   'o2b3r4b4o.',
+], _egypt);
+
+const _sandTorch = Sprite([
+  '...g...',
+  '..gg...',
+  '..g1g..',
+  '.g11g..',
+  '.g11gG.',
+  '..1gG..',
+  '.oTTTo.',
+  '..tTo..',
+  '..tTo..',
+  '..tTo..',
+  '.o34o..',
 ], _egypt);
 
 const _jar = Sprite([
@@ -861,6 +879,9 @@ const _jungleFlower = Sprite([
   '..LL.',
 ], _jungle);
 
+/// What a hill or an island is made of under its turf.
+enum Masonry { earth, boulders, brick }
+
 /// The large things on the islands of a world, one to an island, and the
 /// small ones around them.
 class IslandProps {
@@ -869,7 +890,8 @@ class IslandProps {
     required this.small,
     this.glyphs = const [],
     this.hanging,
-    this.blocks = false,
+    this.masonry = Masonry.earth,
+    this.slab = false,
   });
 
   final List<Sprite> large;
@@ -881,8 +903,11 @@ class IslandProps {
   /// What hangs from it on a line.
   final Sprite? hanging;
 
-  /// Whether the body is built of cut stone.
-  final bool blocks;
+  /// What the body is made of.
+  final Masonry masonry;
+
+  /// Whether a stone slab covers it instead of turf.
+  final bool slab;
 }
 
 const _runeInk = {'c': 0xFF8CF4FF};
@@ -894,39 +919,17 @@ const _runes = [
   Sprite(['ccc', '..c', '.c.', 'c..', 'ccc'], _runeInk),
 ];
 
-const _egyptInk = {'b': 0xFF2A7CA8, 'k': 0xFF5E3A26, 'r': 0xFFB8402E};
-const _hieroglyphs = [
-  // An eye, a bird, water, the key of life.
-  Sprite(['.kkk.', 'kbbkk', '.kkk.', '.k.k.'], _egyptInk),
-  Sprite(['kk...', '.kkk.', '..rkk', '..k..', '.kk..'], _egyptInk),
-  Sprite(['b.b.b', '.b.b.', 'b.b.b', '.b.b.'], _egyptInk),
-  Sprite(['.k.', 'k.k', '.k.', 'kkk', '.k.', '.k.'], _egyptInk),
-];
-
 const _hornInk = {'y': 0xFFFFD84A};
 const _horns = [
   Sprite(['yy.yy', 'y.y.y', '..y..', '.yyy.'], _hornInk),
   Sprite(['.yyy.', '..y..', 'y.y.y', 'yy.yy'], _hornInk),
 ];
 
-const _sunInk = {'g': 0xFFF6C23C, 'k': 0xFF3A2C32, 't': 0xFF2CB49C};
+const _sunInk = {'g': 0xFFE8B84A, 'G': 0xFFA87426, 'k': 0xFF2E2428};
 const _sunGlyphs = [
-  Sprite(['kkkkk', 'kgkgk', 'kkkkk', 'ktttk', 'kkkkk'], _sunInk),
-  Sprite(['ggggg', 'g...g', 'g.g.g', 'g...g', 'ggggg'], _sunInk),
-  Sprite(['kkkk.', 'k..k.', 'k.kk.', 'k....', 'kkkkk'], _sunInk),
-];
-
-const _goldInk = {'g': 0xFFF2C64A, 'G': 0xFFB97C1E};
-const _meanders = [
-  Sprite(['ggggg.', 'g...g.', 'g.g.g.', 'g.ggg.', 'g.....'], _goldInk),
-  Sprite(['.g.g.', 'g.g.g', '.gGg.', '..G..'], _goldInk),
-];
-
-const _boneInk = {'1': 0xFFD6CCBC, '3': 0xFF8E8288, 'c': 0xFF56E0C8};
-const _bones = [
-  Sprite(['.111.', '1.1.1', '11311', '.1.1.'], _boneInk),
-  Sprite(['1...1', '.111.', '1...1'], _boneInk),
-  Sprite(['.c.', 'ccc', '.c.'], _boneInk),
+  // Small windows with a light behind them.
+  Sprite(['kkkkk', 'kgkgk', 'kGkGk', 'kkkkk'], _sunInk),
+  Sprite(['kkkk', 'kggk', 'kGGk', 'kkkk'], _sunInk),
 ];
 
 const _lantern = Sprite([
@@ -940,16 +943,14 @@ const _lantern = Sprite([
   '.Y.',
 ], _japan);
 
-const _lamp = Sprite(['.k.', 'cCc', 'ctc', 'cCc', '.k.'], _dead);
-
 /// The things on the islands of a style; null for the older worlds, which
 /// have their own.
 IslandProps? islandProps(IslandStyle style) => switch (style) {
   IslandStyle.olympus => const IslandProps(
     large: [_temple, _column, _brokenColumn],
     small: [_amphora, _olive, _brokenColumn, _column],
-    glyphs: _meanders,
-    blocks: true,
+    masonry: Masonry.boulders,
+    slab: true,
   ),
   IslandStyle.asgard => const IslandProps(
     large: [_hall, _runestone, _fir],
@@ -959,19 +960,20 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
   IslandStyle.atlantis => const IslandProps(
     large: [_seaArch, _coral, _fan],
     small: [_coral, _fan, _shell, _urchin],
-    blocks: true,
+    masonry: Masonry.boulders,
+    slab: true,
   ),
   IslandStyle.underworld => const IslandProps(
-    large: [_ghostTree, _brazier, _ribs],
-    small: [_skull, _tomb, _brazier],
-    glyphs: _bones,
-    hanging: _lamp,
+    large: [_brazier, _torch, _ribs],
+    small: [_skull, _tomb, _brazier, _torch],
+    masonry: Masonry.boulders,
+    slab: true,
   ),
   IslandStyle.sands => const IslandProps(
     large: [_pyramid, _obelisk, _palm],
-    small: [_jackal, _jar, _palm],
-    glyphs: _hieroglyphs,
-    blocks: true,
+    small: [_jackal, _jar, _palm, _sandTorch],
+    masonry: Masonry.brick,
+    slab: true,
   ),
   IslandStyle.tengri => const IslandProps(
     large: [_yurt, _balbal, _eagle],
@@ -981,13 +983,14 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
   IslandStyle.spirits => const IslandProps(
     large: [_torii, _cherry, _stoneLantern],
     small: [_fox, _stoneLantern],
+    masonry: Masonry.boulders,
     hanging: _lantern,
   ),
   IslandStyle.sun => const IslandProps(
     large: [_stepPyramid, _stela, _sunDisc],
     small: [_agave, _jungleFlower, _stela],
     glyphs: _sunGlyphs,
-    blocks: true,
+    masonry: Masonry.boulders,
   ),
   _ => null,
 };

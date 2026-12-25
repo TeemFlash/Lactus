@@ -90,6 +90,7 @@ class HoopFlickGame extends FlameGame {
 
   /// The skies of the worlds of myth, made when first seen.
   final _mythSkies = <WorldId, MythSky>{};
+  MythArt? _mythArt;
   StadiumPicture? _arena;
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
@@ -150,6 +151,7 @@ class HoopFlickGame extends FlameGame {
           .then((image) => _moonSky.impact = image),
       _load('assets/images/shards.png')
           .then((image) => _moonSky.shards = image),
+      MythArt.load(_load).then((art) => _mythArt = art),
       StadiumPicture.load(_load).then((picture) => _arena = picture),
     ]);
   }
@@ -465,6 +467,8 @@ class HoopFlickGame extends FlameGame {
       sky.dispose();
     }
     _mythSkies.clear();
+    _mythArt?.dispose();
+    _mythArt = null;
     _shade?.dispose();
     _shade = null;
     _arena?.dispose();
@@ -567,7 +571,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.moon => _moonSky,
     WorldId.fire => _fireSky,
     WorldId.stadium => null,
-    _ => _mythSkies[world] ??= MythSky.of(world)!,
+    _ => (_mythSkies[world] ??= MythSky.of(world)!)..art = _mythArt,
   };
 
   void _paintBackdrop(Canvas canvas) {
@@ -914,7 +918,7 @@ class HoopFlickGame extends FlameGame {
     final light = _shade ??= rasterizePixels(_lampLight());
     final area = Rect.fromLTWH(0, 0, size.x, size.y);
     canvas.saveLayer(area, Paint());
-    _dot.color = const Color(0xDC080618);
+    _dot.color = const Color(0x66060A14);
     canvas.drawRect(area, _dot);
     final paint = Paint()
       ..blendMode = BlendMode.dstOut
@@ -1421,11 +1425,11 @@ class HoopFlickGame extends FlameGame {
           WorldId.olympus => (0.6, 0.62, 0.56),
           WorldId.asgard => (0.5, 0.52, 0.95),
           WorldId.atlantis => (0.45, 0.78, 0.8),
-          WorldId.underworld => (0.5, 0.78, 0.62),
+          WorldId.underworld => (0.5, 0.74, 0.8),
           WorldId.sands => (0.4, 0.72, 0.8),
           WorldId.tengri => (0.66, 0.68, 0.7),
           WorldId.spirits => (0.5, 0.62, 0.95),
-          WorldId.sun => (0.5, 0.45, 0.72),
+          WorldId.sun => (0.5, 0.72, 0.9),
           _ => (0.45, 0.36, 0.9),
         };
         frame(Offset(tall.width * x, tall.height * y), tall.width * across);
