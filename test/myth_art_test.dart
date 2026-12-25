@@ -18,10 +18,12 @@ void main() {
       final art = await MythArt.load((path) async {
         final codec = await instantiateImageCodec(File(path).readAsBytesSync());
         final image = (await codec.getNextFrame()).image;
-        if (RegExp('_(sky|far|land|near).png').hasMatch(path)) {
+        if (RegExp('_(sky|far|land|mist|near).png').hasMatch(path)) {
           layers++;
-          // Egypt goes all the way round.
-          final round = RegExp('sands_|olympus_').hasMatch(path) ? 4 : 1;
+          // These go all the way round.
+          final round = RegExp('sands_|olympus_|asgard_').hasMatch(path)
+              ? 4
+              : 1;
           expect(image.width, 270 * round, reason: path);
           expect(
             image.height,
@@ -31,7 +33,7 @@ void main() {
         }
         return image;
       });
-      expect(layers, 27);
+      expect(layers, 28);
       expect(art['wheel'].width, 172 * 6);
       art.dispose();
     });

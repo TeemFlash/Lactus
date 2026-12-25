@@ -292,89 +292,6 @@ def temple(layer, cx, base, wide, high, columns, stone, back, trim, deep=None):
         layer.paint(poly((x - 3, y), (x + 3, y), (x, y - h)), GOLD, 0.7 - (X - x) * 0.12, "5E3A12")
 
 
-# --- Asgard: the bridge and the hall of the slain.
-
-
-def asgard():
-    land = Layer("asgard_land")
-    land.clear(Y < 349)
-    # The bridge burns: the Prose Edda gives it three colours, and the red is
-    # fire. It ends at the halls of the gods.
-    u, v = (X - 82) / 100, (Y - 350) / 226
-    d = np.hypot(u, v) + 1e-6
-    out = (d - 1) * d / (np.hypot(u / 100, v / 226) + 1e-9)
-    fire = ramp("7E1E1C", "B8301E", "E8561E", "FF9A2E", "FFD860")
-    tongues = noise(3, 3, 82) * 2.2 + noise(7, 7, 80) * 1.6
-    for inner, outer, colors in (
-        (-4, 3 + tongues, fire),
-        (-10, -4, ramp("B07A1E", "E0A62C", "F8D254", "FFF0A0")),
-        (-16, -10, ramp("1E6A5C", "2E9A7C", "5CC8A0", "A8F0CC")),
-    ):
-        band = (out >= inner) & (out < outer) & (Y < 350)
-        shine = 0.5 + noise(9, 9, 81) * 0.25 + (out - inner) * 0.06
-        land.paint(band, colors, shine)
-    # Valhalla: a long hall with a bowed ridge, shields for shingles, spears
-    # for rafters, many doors, an eagle over it.
-    left, right, base, wall = 180, 264, 351, 331
-    wood = ramp("2A1810", "44281A", "643E26", "865836", "A8764A", "C89860")
-    planks = np.where(np.floor(X) % 4 == 0, -0.3, 0.05) + noise(2, 9, 83) * 0.1
-    front = box(left + 4, wall - 2, right - 4, base)
-    land.paint(front, wood, 0.42 + planks, "1C100A")
-    for x in range(left + 13, right - 8, 14):
-        door = box(x - 3, base - 13, x + 4, base) | oval(x, base - 13, 3.4, 3)
-        land.paint(door, ramp("A8501C", "E08A2C", "FFC850", "FFF0B0"), 0.3 + (Y - base + 15) / 18)
-        land.paint(
-            box(x - 4, base - 13, x - 3, base) | box(x + 4, base - 13, x + 5, base), wood, 0.85
-        )
-    bow = ((X - 222) / 42) ** 2
-    ridge = 301 + 3 * (1 - bow) * -1 + bow * 0
-    roof = (Y >= ridge) & (Y < wall + 2) & (np.abs(X - 222) < 34 + (Y - 300) * 0.4)
-    row = np.floor((Y - 298) / 5)
-    u = (X + (row % 2) * 3.5) % 7 - 3
-    v = (Y - 298) % 5 - 2
-    scale = np.hypot(u, v * 1.2)
-    tone = 0.74 - scale * 0.16 - (u + v) * 0.05 + np.where(scale < 1, 0.2, 0)
-    tone -= (X - 222) / 260 + (Y - 300) / 200
-    land.paint(roof, GOLD, tone, "5E3A12")
-    for x in range(left + 6, right - 2, 10):
-        land.paint(box(x, wall + 1, x + 1, wall + 5), ramp("9AA4B4", "E4ECF4"), 0.8)
-    for way in (-1, 1):
-        # Dragon heads on crossed gable boards.
-        end = 222 + way * 34
-        neck = [
-            (end - way * 3, 306),
-            (end + way * 3, 297),
-            (end + way * 4, 291),
-            (end + way * 9, 290),
-        ]
-        land.paint(stroke(neck, 3), wood, 0.8 - (Y - 290) * 0.02)
-        land.paint(
-            box(
-                min(end + way * 8, end + way * 11), 291, max(end + way * 8, end + way * 11) + 1, 293
-            ),
-            wood,
-            0.5,
-        )
-        land.paint((np.round(X) == end + way * 5) & (np.round(Y) == 290), GOLD, 1)
-        land.paint(stroke([(end, 302), (end + way * 12, 332)], 2), wood, 0.7)
-    eagle = [
-        "...hhh...",
-        "..hkhhy..",
-        "..hhhyy..",
-        ".kbhhbk..",
-        "kbbbbbbk.",
-        "kbkbbkbk.",
-        "kbkbbkbk.",
-        "kkbbbbkk.",
-        ".kkbbkk..",
-        "..y.ky...",
-        "...kk....",
-        "...kk....",
-    ]
-    stamp(land, eagle, {"k": "2E1C12", "b": "7E5834", "h": "C89048", "y": "FFD04A"}, 218, 289)
-    land.save()
-
-
 def stamp(layer, rows, colors, left, top, big=1):
     """A drawing in letters; '.' is left out."""
     for j, line in enumerate(rows):
@@ -1362,7 +1279,7 @@ def moving_things():
     ferry()
 
 
-WORLDS = [asgard, atlantis, underworld, tengri, spirits, sun, moving_things]
+WORLDS = [atlantis, underworld, tengri, spirits, sun, moving_things]
 
 
 def main():

@@ -211,74 +211,8 @@ def stars(d, n, seed, ymax, lo=150):
     return d
 
 
-# --- Olympus, Asgard and Atlantis without their islands.
+# --- Atlantis without its islands.
 S = {}
-# asgard
-a = P["asgard"]
-hall = mirror(a, 206)
-hs = (
-    isl(10, 78, 33, 76, 18)
-    | PAUSE
-    | SIX
-    | box(12, 66, 88, 100)
-    | isl(110, 186, 117, 157, 22)
-    | box(106, 118, 126, 166)
-    | box(104, 294, 166, 354)
-    | isl(136, 206, 489, 520, 24)
-    | box(36, 142, 70, 162)
-    | box(76, 418, 126, 450)
-    | isl(3, 72, 390, 428, 26)
-)
-land = poly(
-    (0, 186),
-    (20, 176),
-    (64, 164),
-    (110, 176),
-    (150, 200),
-    (190, 256),
-    (256, 256),
-    (256, 512),
-    (0, 512),
-)
-rb = poly((90, 190), (150, 130), (256, 86), (256, 126), (190, 140), (130, 190))
-g = grad(
-    a,
-    ~(hs | land | rb) | (box(84, 300, 160, 410) & ~hs) | (box(216, 396, 256, 412)),
-    4,
-    430,
-)
-s = a.copy()
-s = clear(s, g, hs | land & (Y < 404) | rb | (Y < 100), 3)
-s = paste(s, g, Y > 400, 8)
-s = stars(s, 150, 4, 235)
-for l, t, r, b, dx, dy, f in [
-    (80, 320, 160, 346, 0, 0, False),
-    (80, 346, 160, 378, 0, 0, False),
-    (124, 402, 186, 424, 0, 0, False),
-    (86, 344, 160, 378, 96, 60, True),
-    (84, 320, 160, 346, -84, 30, False),
-    (212, 236, 256, 262, 0, 0, False),
-]:
-    s = stamp(s, a, g, l, t, r, b, dx, dy, f, 14, no=hs | (land & (X > 158) & (Y < 404)))
-S["asgard"] = s
-c = a.copy()
-c = paste(c, hall, box(162, 262, 187, 356), 0.6)
-c = paste(c, fill(a, isl(136, 206, 489, 520, 30)), isl(136, 206, 489, 520, 24), 3)
-c = paste(c, shift(a, -72, 14), isl(4, 72, 219, 254, 20), 2)
-c = paste(c, mirror(a, 171 - 0), box(300, 0, 301, 1), 0)
-c = paste(c, s, box(0, 352, 46, 430) | box(76, 352, 92, 432), 1)
-mt = fill(c, box(0, 352, 44, 430))
-c = paste(
-    c,
-    shift(a, -196, 14),
-    poly((0, 428), (16, 420), (30, 424), (43, 436), (43, 440), (0, 440)),
-    2,
-)
-c = paste(c, s, box(88, 414, 130, 446), 2)
-T = poly((43, 358), (76, 358), (78, 395), (79, 426), (42, 426), (44, 395))
-c = paste(c, shift(a, 1, 64), T & (Y > 404), 1)
-c = paste(c, shift(a, 0, 48), T & (Y <= 406), 1.5)
-P["asgard"] = c
 # atlantis
 a = P["atlantis"]
 hs = (
@@ -632,103 +566,6 @@ def mirrordown(n, m, y):
 
 
 L = {}
-# asgard
-A = P["asgard"]
-far = cut(
-    "asgard",
-    poly(
-        (0, 426),
-        (14, 420),
-        (28, 418),
-        (42, 432),
-        (60, 452),
-        (92, 464),
-        (110, 455),
-        (122, 462),
-        (142, 454),
-        (165, 430),
-        (194, 408),
-        (214, 430),
-        (226, 432),
-        (250, 416),
-        (256, 414),
-        (256, 512),
-        (0, 512),
-    ),
-    16,
-    2,
-)
-cf = paste(
-    A,
-    fill(A, poly((0, 512), (30, 470), (40, 425), (84, 425), (100, 470), (126, 512))),
-    poly((0, 512), (30, 470), (40, 425), (84, 425), (100, 470), (126, 512)),
-    2,
-)
-hall = cut(
-    "asgard",
-    poly(
-        (160, 340),
-        (166, 306),
-        (166, 292),
-        (186, 300),
-        (190, 270),
-        (200, 260),
-        (212, 260),
-        (222, 270),
-        (226, 300),
-        (246, 290),
-        (248, 306),
-        (256, 320),
-        (256, 340),
-        (236, 366),
-        (208, 396),
-        (196, 380),
-        (178, 352),
-    ),
-    30,
-    0,
-)
-gb = (A[..., 1] - A[..., 2] > -4) | (A.mean(-1) < 62)
-can = gb & poly(
-    (0, 186),
-    (20, 174),
-    (56, 186),
-    (64, 166),
-    (98, 168),
-    (108, 186),
-    (150, 200),
-    (190, 250),
-    (176, 276),
-    (150, 272),
-    (118, 300),
-    (100, 306),
-    (80, 322),
-    (42, 322),
-    (0, 300),
-)
-can = cv2.morphologyEx(can.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5))) > 0
-tr = poly(
-    (46, 300),
-    (76, 306),
-    (74, 340),
-    (75, 395),
-    (78, 426),
-    (82, 446),
-    (90, 468),
-    (102, 490),
-    (118, 512),
-    (8, 512),
-    (28, 482),
-    (38, 455),
-    (44, 430),
-    (44, 395),
-    (44, 340),
-)
-L["asgard"] = [
-    ("far", cf, far | (Y > 470), 0.03),
-    ("land", A, hall, 0.07),
-    ("near", A, can | tr, 0.12),
-]
 # atlantis
 B = P["atlantis"]
 far = (
@@ -1189,7 +1026,7 @@ def save(z, f):
 OPT = {"underworld": dict(lift=26, con=1.4, sat=1.3), "atlantis": dict(lift=6, sat=1.3)}
 if __name__ == "__main__":
     for n in W:
-        if n in ("olympus", "sands"):  # drawn from pictures of their own
+        if n in ("olympus", "asgard", "sands"):  # drawn from pictures of their own
             continue
         o = OPT.get(n, {})
         sky = pixelize(
@@ -1197,9 +1034,9 @@ if __name__ == "__main__":
             np.ones((512, 256), bool),
             26,
             edge=False,
-            med=0 if n in ("asgard", "spirits") else 3,
+            med=0 if n == "spirits" else 3,
             sharp=0.5,
-            mode=n not in ("asgard", "spirits"),
+            mode=n != "spirits",
             **o,
         )
         save(sky[..., :3], OUT + n + "_sky.png")

@@ -16,7 +16,7 @@ class MythArt {
 
   static const _layersOf = [
     ['olympus_sky', 'olympus_land', 'olympus_near'],
-    ['asgard_sky', 'asgard_far', 'asgard_land', 'asgard_near'],
+    ['asgard_sky', 'asgard_far', 'asgard_land', 'asgard_mist', 'asgard_near'],
     ['atlantis_sky', 'atlantis_far', 'atlantis_near'],
     ['underworld_sky', 'underworld_land', 'underworld_near'],
     ['sands_sky', 'sands_far', 'sands_land', 'sands_near'],
@@ -226,6 +226,18 @@ abstract class MythSky extends WorldSky {
   /// What moves just in front of layer [name].
   void among(Canvas canvas, SkyFrame frame, String name) {}
 
+  /// A small star of light at art pixel ([x], [y]), seen while [shine] is
+  /// near 1.
+  void glint(Canvas canvas, int x, int y, double shine, SkyFrame frame) {
+    if (shine < 0.55) return;
+    const light = Color(0xFFFFF6D0);
+    final arm = shine > 0.85 ? 2 : 1;
+    final long = arm * 2 + 1;
+    final opacity = shine * 0.8;
+    block(canvas, x - arm, y, long, 1, light, opacity, frame.pixel);
+    block(canvas, x, y - arm, 1, long, light, opacity, frame.pixel);
+  }
+
   /// Draws [rows] of letters as pixels of [colors]; a space is left out.
   void letters(
     Canvas canvas,
@@ -409,31 +421,12 @@ class OlympusSky extends MythSky {
   /// The low sun catches on gold.
   void _glints(Canvas canvas, SkyFrame frame) {
     for (final (i, (column, row)) in _gold.indexed) {
-      final shine = math.sin(frame.time * (0.9 + hash01(i, 31)) + i * 2.3);
-      if (shine < 0.55) continue;
-      final x = around(column, frame);
-      final y = rowOf('land', row, frame);
-      const light = Color(0xFFFFF6D0);
-      final arm = shine > 0.85 ? 2 : 1;
-      block(
+      glint(
         canvas,
-        x - arm,
-        y,
-        arm * 2 + 1,
-        1,
-        light,
-        shine * 0.8,
-        frame.pixel,
-      );
-      block(
-        canvas,
-        x,
-        y - arm,
-        1,
-        arm * 2 + 1,
-        light,
-        shine * 0.8,
-        frame.pixel,
+        around(column, frame),
+        rowOf('land', row, frame),
+        math.sin(frame.time * (0.9 + hash01(i, 31)) + i * 2.3),
+        frame,
       );
     }
   }
@@ -441,11 +434,65 @@ class OlympusSky extends MythSky {
 
 // ── Asgard ────────────────────────────────────────────────────────────────
 
-/// The world tree at dusk, the burning bridge to the hall roofed with
-/// shields, two ravens, and a squirrel on the trunk.
+/// The golden city of the gods above the mist, under the rainbow bridge;
+/// all the way round, the hall of the slain and the world tree.
 class AsgardSky extends MythSky {
   AsgardSky()
-    : super(WorldId.asgard, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
+    : super(WorldId.asgard, const {
+        'far': 0.03,
+        'land': 0.06,
+        'mist': 0.09,
+        'near': 0.12,
+      });
+
+  @override
+  int get ring => 1080;
+
+  /// However high the ball climbs, the city never sinks out of sight.
+  @override
+  int rowOf(String name, int y, SkyFrame frame) =>
+      frame.height -
+      MythSky.pictureHeight +
+      y +
+      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
+
+  /// The mist goes by slowly.
+  @override
+  double drift(String name, SkyFrame frame) =>
+      name == 'mist' ? frame.time * 2 : 0;
+
+  /// The column of the world tree.
+  static const _tree = 675;
+
+  /// Waterfalls: a column, the first row and the last, and how wide.
+  static const _falls = [
+    (178, 394, 484, 4),
+    (189, 362, 412, 3),
+    (252, 424, 490, 2),
+    (248, 201, 230, 2),
+    (42, 298, 324, 2),
+    (922, 409, 480, 4),
+    (933, 378, 428, 3),
+    (538, 401, 470, 4),
+    (528, 370, 420, 3),
+  ];
+
+  /// Where the low sun catches on gold: spires, domes and the hall's roof.
+  static const _gold = [
+    (157, 74),
+    (163, 142),
+    (216, 137),
+    (18, 224),
+    (248, 256),
+    (111, 294),
+    (158, 380),
+    (170, 398),
+    (92, 199),
+    (114, 280),
+    (420, 280),
+    (455, 292),
+    (860, 268),
+  ];
 
   static const _squirrel = [
     [
@@ -471,23 +518,62 @@ class AsgardSky extends MythSky {
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name == 'land') {
-      for (var bird = 0; bird < 2; bird++) {
-        final t = frame.time * 0.34 + bird * 2.6;
-        letters(
+    if (name != 'land') return;
+    _water(canvas, frame);
+    _glints(canvas, frame);
+    _worldTree(canvas, frame);
+    _ravens(canvas, frame);
+  }
+
+  void _water(Canvas canvas, SkyFrame frame) {
+    for (final (i, (column, top, bottom, wide)) in _falls.indexed) {
+      final x = around(column, frame);
+      if (x + wide < 0 || x >= frame.width) continue;
+      for (var k = 0; k < (bottom - top) ~/ 6; k++) {
+        final fall = (hash01(i, k, 5) + frame.time * 0.55) % 1;
+        block(
           canvas,
-          _bird[(frame.time * 7 + bird * 2).floor() % 4],
-          const {'a': 0xFF4A4E74, 'b': 0xFF14142A},
-          (frame.width * (0.55 + math.sin(t) * 0.4)).round(),
-          (frame.height * (0.24 + bird * 0.07) + math.sin(t * 2.3) * 14)
-              .round(),
-          frame,
+          x + (hash01(i, k, 6) * wide).floor(),
+          rowOf('land', top + (fall * (bottom - top - 6)).round(), frame),
+          1,
+          3 + (hash01(i, k, 7) * 4).floor(),
+          Color(k.isEven ? 0xFFFFFFFF : 0xFFD4E4F0),
+          0.7 * math.sin(fall * math.pi),
+          frame.pixel,
+        );
+      }
+      // Spray where it goes into the mist.
+      for (var k = 0; k < 5; k++) {
+        final life = (frame.time * 0.4 + k / 5) % 1;
+        block(
+          canvas,
+          x + ((hash01(i, k, 8) - 0.3) * wide * 2 + life * 3).round(),
+          rowOf('land', bottom - (life * 9).round(), frame),
+          2,
+          2,
+          const Color(0xFFF2F4F6),
+          0.4 * (1 - life),
+          frame.pixel,
         );
       }
     }
-    if (name != 'near') return;
-    // Ratatoskr runs up and down the trunk with gossip.
-    final run = (frame.time * 0.06) % 1;
+  }
+
+  void _glints(Canvas canvas, SkyFrame frame) {
+    for (final (i, (column, row)) in _gold.indexed) {
+      glint(
+        canvas,
+        around(column, frame),
+        rowOf('land', row, frame),
+        math.sin(frame.time * (0.8 + hash01(i, 31)) + i * 2.3),
+        frame,
+      );
+    }
+  }
+
+  /// Ratatoskr runs up and down the trunk with gossip, and leaves come off.
+  void _worldTree(Canvas canvas, SkyFrame frame) {
+    final run = (frame.time * 0.05) % 1;
     final up = run < 0.5;
     letters(
       canvas,
@@ -498,30 +584,44 @@ class AsgardSky extends MythSky {
         'c': 0xFFFFE0B8,
         'k': 0xFF1C100C,
       },
-      62 + (math.sin(run * 40) * 2).round(),
-      rowOf(
-        name,
-        up ? 500 - (run * 300).round() : 350 + (run * 300 - 150).round(),
-        frame,
-      ),
+      around(_tree + 3 + (math.sin(run * 40) * 3).round(), frame),
+      rowOf('land', 460 - ((up ? run : 1 - run) * 300).round(), frame),
       frame,
       flip: !up,
     );
-    // Leaves come off the tree.
-    for (var k = 0; k < 16; k++) {
-      final life = (frame.time * 0.09 + hash01(k, 61)) % 1;
+    for (var k = 0; k < 18; k++) {
+      final life = (frame.time * 0.07 + hash01(k, 61)) % 1;
       block(
         canvas,
-        (frame.width * (0.1 + hash01(k, 62) * 0.4) +
-                life * 120 +
-                math.sin(life * 14 + k) * 6)
-            .round(),
-        (frame.height * (0.36 + life * 0.6)).round(),
+        around(
+          _tree -
+              110 +
+              hash01(k, 62) * 200 +
+              life * 60 +
+              math.sin(life * 14 + k) * 6,
+          frame,
+        ),
+        rowOf('land', 210 + (life * 240).round(), frame),
         k.isEven ? 2 : 1,
         1,
         Color(_leaves[k % 4]),
         life < 0.9 ? 1 : 0,
         frame.pixel,
+      );
+    }
+  }
+
+  /// Huginn and Muninn: a pair over the city, seen again by the tree.
+  void _ravens(Canvas canvas, SkyFrame frame) {
+    for (var bird = 0; bird < 4; bird++) {
+      final t = frame.time * 0.34 + bird * 2.6;
+      letters(
+        canvas,
+        _bird[(frame.time * 6 + bird * 2).floor() % 4],
+        const {'a': 0xFF3E4258, 'b': 0xFF14141E},
+        around((bird < 2 ? 190 : 560) + math.sin(t) * 62, frame),
+        frame.height - 420 + bird % 2 * 26 + (math.sin(t * 2.3) * 12).round(),
+        frame,
       );
     }
   }

@@ -63,7 +63,7 @@ The painted sheet is not true to the sources everywhere, so `tool/myth_monuments
 | World | What the drawing follows |
 | --- | --- |
 | Olympus | A temple with columns all round and a low gable, on a mountain above the clouds; the eagles and the bolts of Zeus; Pegasus |
-| Asgard | The Eddas: a hall roofed with shields, with many doors and an eagle over it; a bridge of three colours whose red is fire; Ratatoskr on the trunk. The runes on the islands are real ones |
+| Asgard | The Eddas: a city of gold; the rainbow as the bridge of the gods; a hall roofed with shields, with many doors and an eagle over it; two ravens; Ratatoskr on the trunk of the world tree. The runes on the islands are real ones |
 | Atlantis | Plato's *Critias*: rings of wall in bronze, tin and orichalcum, a silver temple with gold pinnacles, a golden Poseidon with dolphins |
 | Underworld | The palace of Hades, Cerberus with a snake for a tail, black poplars, asphodel, Charon's boat; Greek grave stones |
 | Sky of Tengri | The tree of life with Samruk's golden egg on top and a serpent below; round-domed Kazakh yurts; a golden eagle, not a bald one |
@@ -74,9 +74,13 @@ The Sands of Ra have a picture of their own, also from the owner. `python3 tool/
 
 ![Egypt all the way round](screenshots/egypt_panorama.png)
 
-Olympus is made the same way from the owner's third picture: `python3 tool/pixel_olympus.py <picture>`. The picture is tall and narrow, so the tool draws on what it leaves out: the long side of the temple and the rock below it, the sun, a second temple far off, terraces that rise out of the clouds elsewhere, and clouds that meet on the far side. The bank of cloud nearest the player drifts by itself (`drift` in `OlympusSky`). What the two tools share is in `tool/panorama.py`.
+Olympus is made the same way from the owner's third picture: `python3 tool/pixel_olympus.py <picture>`. The picture is tall and narrow, so the tool draws on what it leaves out: the long side of the temple and the rock below it, the sun, a second temple far off, terraces that rise out of the clouds elsewhere, and clouds that meet on the far side. The bank of cloud nearest the player drifts by itself (`drift` in `OlympusSky`). What these tools share is in `tool/panorama.py`.
 
 ![Olympus all the way round](screenshots/olympus_panorama.png)
+
+Asgard is the third one: `python3 tool/pixel_asgard.py <picture>`. At the edges of the picture the city goes on in a mirror image and sinks into mist, which the tool rolls out all the way round in the picture's colours. The hall of the slain and the world tree are kept from the first Asgard, in `tool/asgard_hall.png` and `tool/asgard_tree.png`. The mist in front is a layer of its own and drifts.
+
+![Asgard all the way round](screenshots/asgard_panorama.png)
 
 Its layers are 1080 columns wide and join up with themselves: `MythSky.ring` says so, `SkyFrame.turn` turns them, and `MythSky.around` places what moves among them. The picture is the first quarter; the tool builds the rest from its pieces, with dunes, the Sphinx, and on the horizon the step pyramid of Saqqara and the Red and the Bent Pyramid of Dahshur. `ui/look_around.dart` is the view that a finger turns.
 
