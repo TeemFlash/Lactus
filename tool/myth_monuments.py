@@ -137,6 +137,101 @@ class Layer:
         image.save(OUT + name + ".png")
 
 
+# --- Giza, for tool/pixel_egypt.py.
+
+
+def sphinx(layer, cx, top):
+    """The Great Sphinx from the front, facing east, away from the pyramids:
+    the striped royal headcloth, the broken nose, no beard, a chest worn in
+    layers, long lion's paws and the Dream Stele of Thutmose IV between."""
+    stone = ramp("4E2818", "6E3C20", "8E542C", "AC6E3A", "C88A4A", "E0A65E", "F2C67C")
+    rim = "43210F"
+    rough = noise(6, 3, 41) * 0.08 + grain(42) * 0.05
+    side = -(X - cx) / 90  # the light comes from the left
+    t = top
+
+    # The haunches and the back, behind.
+    back = oval(cx, t + 76, 36, 24) & (Y < t + 82)
+    strata = np.where((Y + noise(12, 5, 43) * 2) % 7 < 2, -0.16, 0.03)
+    layer.paint(back, stone, 0.3 + side + rough + strata, rim)
+
+    # The chest and shoulders.
+    chest = poly((cx - 14, t + 36), (cx + 14, t + 36), (cx + 27, t + 78), (cx - 27, t + 78))
+    layer.paint(chest, stone, 0.5 + side + rough + strata, rim)
+
+    # The headcloth: a flat dome, wings down to the shoulders, stripes.
+    cloth = poly(
+        (cx - 11, t),
+        (cx + 11, t),
+        (cx + 17, t + 5),
+        (cx + 20, t + 16),
+        (cx + 25, t + 34),
+        (cx + 23, t + 43),
+        (cx + 12, t + 45),
+        (cx - 12, t + 45),
+        (cx - 23, t + 43),
+        (cx - 25, t + 34),
+        (cx - 20, t + 16),
+        (cx - 17, t + 5),
+    )
+    bent = Y + np.abs(X - cx) * 0.35
+    stripes = np.where(np.floor(bent) % 4 < 2, 0.16, -0.12)
+    layer.paint(cloth, stone, 0.52 + side + rough + stripes, rim)
+
+    # The face.
+    neck = box(cx - 9, t + 34, cx + 10, t + 46)
+    layer.paint(neck, stone, 0.2 + side + rough)
+    face = poly(
+        (cx - 12, t + 8),
+        (cx + 12, t + 8),
+        (cx + 14, t + 20),
+        (cx + 12, t + 31),
+        (cx + 7, t + 38),
+        (cx - 7, t + 38),
+        (cx - 12, t + 31),
+        (cx - 14, t + 20),
+    )
+    layer.paint(face, stone, 0.68 + side * 1.6 + rough, "6E3C20")
+    band = box(cx - 13, t + 6, cx + 14, t + 9)
+    layer.paint(band, stone, 0.9 + side)
+    layer.paint(box(cx - 1, t + 3, cx + 2, t + 7), stone, 0.2)  # the lost cobra
+    for way in (-1, 1):
+        ear = oval(cx + way * 16, t + 21, 2.6, 5)
+        layer.paint(ear, stone, 0.62 + side, "6E3C20")
+        eye = cx + way * 6
+        layer.paint(box(eye - 3, t + 15, eye + 4, t + 16), stone, 0.12)
+        layer.paint(box(eye - 3, t + 18, eye + 4, t + 21), stone, 0.05)
+        layer.paint(box(eye - 1, t + 19, eye + 2, t + 20), stone, 0.75)
+        layer.paint(box(eye - 3, t + 22, eye + 4, t + 23), stone, 0.4)
+    nose = poly((cx - 1, t + 17), (cx + 1, t + 17), (cx + 4, t + 28), (cx - 4, t + 28))
+    layer.paint(nose, stone, 0.2 + noise(2, 2, 44) * 0.14)
+    layer.paint(box(cx - 5, t + 31, cx + 6, t + 32), stone, 0.05)
+    layer.paint(box(cx - 4, t + 32, cx + 5, t + 34), stone, 0.62 + side)
+    layer.paint(box(cx - 3, t + 34, cx + 4, t + 35), stone, 0.3)
+
+    # The stele, then the paws that reach towards us on both sides of it.
+    floor = poly((cx - 14, t + 76), (cx + 14, t + 76), (cx + 20, t + 98), (cx - 20, t + 98))
+    layer.paint(floor, stone, 0.3 + rough)
+    slab = box(cx - 5, t + 64, cx + 6, t + 82) | oval(cx, t + 64, 5.4, 4)
+    granite = ramp("4A2A28", "6A3E38", "8A564A", "A87060")
+    lines = np.where(np.floor(Y) % 3 == 0, -0.3, 0.1)
+    layer.paint(slab, granite, 0.6 + lines, "3A1E1C")
+    for way in (-1, 1):
+        leg = poly(
+            (cx + way * 12, t + 72),
+            (cx + way * 27, t + 72),
+            (cx + way * 38, t + 96),
+            (cx + way * 17, t + 96),
+        )
+        joints = courses(7, 4, 45 + way) * 0.12
+        layer.paint(leg, stone, 0.66 + side + joints, rim)
+        foot = oval(cx + way * 28, t + 98, 12, 7) & (Y < t + 104)
+        layer.paint(foot, stone, 0.78 + side - (Y - t - 94) * 0.03, rim)
+        for toe in (-5, 0, 5):
+            claw = cx + way * 28 + toe
+            layer.paint(box(claw, t + 98, claw + 1, t + 104), stone, 0.1)
+
+
 # --- Olympus: a Doric temple and Zeus.
 
 

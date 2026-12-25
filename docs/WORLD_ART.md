@@ -72,6 +72,10 @@ The painted sheet is not true to the sources everywhere, so `tool/myth_monuments
 
 The Sands of Ra have a picture of their own, also from the owner. `python3 tool/pixel_egypt.py <picture>` brings it onto the grid with one palette of 64 colours and cuts it into sky, pyramids, town with the river, and near bank. It fills in what the layers and the boats hid, so that the layers can move apart and the boats can sail.
 
+![Egypt all the way round](screenshots/egypt_panorama.png)
+
+Its layers are 1080 columns wide and join up with themselves: `MythSky.ring` says so, `SkyFrame.turn` turns them, and `MythSky.around` places what moves among them. The picture is the first quarter; the tool builds the rest from its pieces, with dunes, the Sphinx, and on the horizon the step pyramid of Saqqara and the Red and the Bent Pyramid of Dahshur. `ui/look_around.dart` is the view that a finger turns.
+
 | File in `lib/game/art/` | What it draws |
 | --- | --- |
 | `myth_skies.dart` | `MythArt` loads the pictures; `MythSky.of(world)` stacks the layers, which sink away at their own speeds, and moves things among them |

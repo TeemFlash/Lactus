@@ -84,6 +84,10 @@ abstract class MythSky extends WorldSky {
   static const pictureWidth = 270;
   static const pictureHeight = 540;
 
+  /// Art pixels once round the world, when its layers go all the way round
+  /// the player; null when there is only the view ahead.
+  int? get ring => null;
+
   /// Null until the pictures have loaded.
   MythArt? art;
 
@@ -100,18 +104,43 @@ abstract class MythSky extends WorldSky {
     final sky = art!['${world.name}_sky'];
     final wide = math.max(frame.width, pictureWidth);
     // Below the picture its last row goes on; the land covers it.
-    _stretch(canvas, sky, pictureHeight - 1, wide, frame);
-    part(canvas, sky, 0, 0, sky.width, sky.height, 0, 0, frame);
+    if (ring == null) {
+      _stretch(canvas, sky, pictureHeight - 1, wide, frame);
+      _across(canvas, sky, 0, frame);
+    } else {
+      // The sun stands on the horizon, so this sky is laid on the land; on
+      // a tall screen its first row goes on above.
+      final top = frame.height - sky.height;
+      for (var y = 0; y < top; y++) {
+        _across(canvas, sky, y, frame, rows: 1);
+      }
+      _across(canvas, sky, top, frame);
+    }
     behind(canvas, frame);
     for (final name in parallax.keys) {
       final image = art!['${world.name}_$name'];
       final y = rowOf(name, pictureHeight - image.height, frame);
       if (y < frame.height) {
-        part(canvas, image, 0, 0, image.width, image.height, 0, y, frame);
+        _across(canvas, image, y, frame);
       }
       among(canvas, frame, name);
     }
   }
+
+  /// Draws a layer from row [y] down; one that goes all the way round is
+  /// turned, and joined to its own beginning.
+  void _across(Canvas canvas, Image image, int y, SkyFrame frame, {int? rows}) {
+    var x = ring == null ? 0 : -(frame.turn.round() % image.width);
+    do {
+      part(canvas, image, 0, 0, image.width, rows ?? image.height, x, y, frame);
+      x += image.width;
+    } while (ring != null && x < frame.width);
+  }
+
+  /// Where column [x] of the ring is on the screen now; something up to
+  /// [wide] across that starts there is seen coming in on the left.
+  int around(num x, SkyFrame frame, {int wide = 80}) =>
+      ((x - frame.turn.round() + wide) % ring!).round() - wide;
 
   void _stretch(Canvas canvas, Image image, int row, int wide, SkyFrame frame) {
     if (frame.height <= pictureHeight) return;
@@ -556,10 +585,23 @@ class UnderworldSky extends MythSky {
 // ── the Sands of Ra ───────────────────────────────────────────────────────
 
 /// Egypt on the Nile, from the owner's picture: pyramids behind a temple and
-/// its town, sails on the river, and a market under the palms.
+/// its town, sails on the river, and a market under the palms. It goes all
+/// the way round: the sun sets to the right, and behind lie the desert and
+/// the Sphinx.
 class SandsSky extends MythSky {
   SandsSky()
     : super(WorldId.sands, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
+
+  @override
+  int get ring => 1080;
+
+  /// However high the ball climbs, the land never sinks out of sight.
+  @override
+  int rowOf(String name, int y, SkyFrame frame) =>
+      frame.height -
+      MythSky.pictureHeight +
+      y +
+      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
 
   /// The far bank of the river: a column and the row where water begins.
   static const _bank = [
@@ -574,6 +616,36 @@ class SandsSky extends MythSky {
 
   /// The road past the market stalls.
   static const _road = [(184, 523), (217, 506), (240, 482), (263, 455)];
+
+  /// The crest of the dune the caravan follows.
+  static const _dune = [(420, 319), (600, 315), (720, 331), (850, 326)];
+
+  static const _camel = [
+    [
+      '   w       ',
+      '  www      ',
+      '  wrw    k ',
+      ' crrrc  ccc',
+      'cccccccccc ',
+      'ccccccccc  ',
+      'ccdddcc    ',
+      'c d  dc    ',
+      'd c  c d   ',
+      'd c  c d   ',
+    ],
+    [
+      '   w       ',
+      '  www      ',
+      '  wrw    k ',
+      ' crrrc  ccc',
+      'cccccccccc ',
+      'ccccccccc  ',
+      'ccdddcc    ',
+      ' cd  cd    ',
+      ' cd  cd    ',
+      ' dc  dc    ',
+    ],
+  ];
 
   static const _walker = [
     [' k ', ' k ', 'www', 'wwv', 'wwv', 'wwv', 'wwv', 'k  '],
@@ -603,7 +675,7 @@ class SandsSky extends MythSky {
         canvas,
         _bird[bird == 1 ? 1 : (frame.time * 4 + bird).floor() % 4],
         const {'a': 0xFF5A4A40, 'b': 0xFF2E2622},
-        (frame.width * 0.62 + math.cos(t) * (40 + bird * 14)).round(),
+        around((bird == 1 ? 640 : 167) + math.cos(t) * (40 + bird * 14), frame),
         (frame.height * 0.3 + math.sin(t) * (12 + bird * 5)).round(),
         frame,
       );
@@ -628,13 +700,15 @@ class SandsSky extends MythSky {
       );
       _sail(canvas, frame, 'boat_3', from: 2, line: 430, deck: 51, speed: 4.4);
     }
+    if (name == 'land') _caravan(canvas, frame);
     if (name == 'near') _walkers(canvas, frame);
   }
 
   /// Red pennants on the masts before the temple gate.
   void _flags(Canvas canvas, SkyFrame frame) {
     final foot = rowOf('land', 270, frame);
-    for (final x in const [53, 63, 86, 94]) {
+    for (final mast in const [53, 63, 86, 94]) {
+      final x = around(mast, frame);
       block(canvas, x, foot - 9, 1, 9, const Color(0xFF4A2C1A), 1, frame.pixel);
       for (var i = 0; i < 5; i++) {
         block(
@@ -642,7 +716,7 @@ class SandsSky extends MythSky {
           x + 1 + i,
           foot -
               9 +
-              (math.sin(frame.time * 5 - i * 0.6 + x) * i * 0.16).round(),
+              (math.sin(frame.time * 5 - i * 0.6 + mast) * i * 0.16).round(),
           1,
           i < 4 ? 3 : 2,
           Color(i < 3 ? 0xFFE04A30 : 0xFFB8322A),
@@ -660,7 +734,7 @@ class SandsSky extends MythSky {
         final life = (frame.time * 0.09 + k / 9) % 1;
         block(
           canvas,
-          (x + life * 13 + math.sin(life * 6 + k) * 2).round(),
+          around(x + life * 13 + math.sin(life * 6 + k) * 2, frame),
           (rowOf('land', y, frame) - life * 40).round(),
           2 + (life * 4).floor(),
           2 + (life * 3).floor(),
@@ -674,15 +748,16 @@ class SandsSky extends MythSky {
 
   /// The evening light on the ripples.
   void _glitter(Canvas canvas, SkyFrame frame) {
-    for (var k = 0; k < 46; k++) {
-      final x = hash01(k, 21) * frame.width;
-      final top = _along(_bank, x) + 5;
+    for (var k = 0; k < 104; k++) {
+      final x = hash01(k, 21) * 590 - 190;
+      // The river goes on in a mirror image on both sides.
+      final top = _along(_bank, x > 270 ? 540 - x : x.abs()) + 5;
       final y = top + hash01(k, 22) * (486 - top);
       final shine = math.sin(frame.time * (1 + hash01(k, 23)) + k * 1.9);
       if (shine < 0.1) continue;
       block(
         canvas,
-        (x + math.sin(frame.time * 0.5 + k) * 3).round(),
+        around(x + math.sin(frame.time * 0.5 + k) * 3, frame),
         rowOf('land', y.round(), frame),
         2 + ((y - 300) / 40 + hash01(k, 24) * 3).round(),
         1,
@@ -693,7 +768,8 @@ class SandsSky extends MythSky {
     }
   }
 
-  /// A boat that sails across and comes round again. It starts at column
+  /// A boat that sails down the river and, once out of sight behind the reeds,
+  /// comes round again. It starts at column
   /// [from], floats on row [line] and its picture reaches [deck] rows up.
   void _sail(
     Canvas canvas,
@@ -705,8 +781,11 @@ class SandsSky extends MythSky {
     required double speed,
   }) {
     final boat = art![name];
-    final span = frame.width + 90.0;
-    final x = ((from + 60 + frame.time * speed) % span).round() - 60;
+    const first = -200, last = 262;
+    final way = (from - first + frame.time * speed) % (last - first);
+    final shown = math.min(way, last - first - way) / 24;
+    final opacity = shown.clamp(0.0, 1.0);
+    final x = around(first + way, frame);
     final water = rowOf('land', line, frame);
     final bob = (math.sin(frame.time * 1.1 + from) * 0.8).round();
     // Its image in the water, broken up by the ripples.
@@ -725,7 +804,7 @@ class SandsSky extends MythSky {
                 .round(),
         water + row,
         frame,
-        opacity: 0.42 * (1 - row / 22),
+        opacity: 0.42 * (1 - row / 22) * opacity,
       );
     }
     part(
@@ -738,6 +817,7 @@ class SandsSky extends MythSky {
       x,
       water - deck + bob,
       frame,
+      opacity: opacity,
     );
     // The wake behind it.
     for (var k = 0; k < 7; k++) {
@@ -749,8 +829,31 @@ class SandsSky extends MythSky {
         4,
         1,
         const Color(0xFFBCD0CC),
-        0.5 * (1 - k / 7),
+        0.5 * (1 - k / 7) * opacity,
         frame.pixel,
+      );
+    }
+  }
+
+  /// A caravan on the way home over the dunes.
+  void _caravan(Canvas canvas, SkyFrame frame) {
+    for (var k = 0; k < 4; k++) {
+      final x = 820 - (frame.time * 2.2 + 150 - k * 17) % 380;
+      final step = (frame.time * 2.4 + k * 0.7).floor() % 2;
+      letters(
+        canvas,
+        _camel[step],
+        {
+          'c': 0xFF9A6638,
+          'd': 0xFF5E3A20,
+          'k': 0xFF3A2014,
+          'r': k.isEven ? 0xFFB8382C : 0xFF2C6E88,
+          'w': 0xFFF2E6CC,
+        },
+        around(x, frame),
+        rowOf('land', _along(_dune, x + 5).round() - 9, frame),
+        frame,
+        flip: true,
       );
     }
   }
@@ -765,7 +868,7 @@ class SandsSky extends MythSky {
       for (var i = 1; i < 6; i++) {
         block(
           canvas,
-          x.round() - i,
+          around(x, frame) - i,
           foot - 1 + i ~/ 3,
           1,
           1,
@@ -778,7 +881,7 @@ class SandsSky extends MythSky {
         canvas,
         _walker[(frame.time * 3 + k).floor() % 2],
         _robes[k % 3],
-        x.round(),
+        around(x, frame),
         foot - 8,
         frame,
         flip: k.isOdd,

@@ -53,6 +53,74 @@ class HoopFlickGame extends FlameGame {
     }
   }
 
+  /// How far the player has turned the world and looked up while looking
+  /// round it, in art pixels; null while playing.
+  double? _lookTurn;
+  double _lookUp = 0;
+  double _lookSpeed = 0;
+  double _lookTime = 0;
+  bool _lookHeld = false;
+
+  /// Whether the player is looking round the world. The round stands still
+  /// meanwhile, and only the scenery is shown.
+  bool get looking => _lookTurn != null;
+
+  /// Whether the ball is in a world that is painted all the way round.
+  bool get canLookAround => switch (_skyOf(core.world)) {
+    final MythSky sky => sky.ring != null && sky.art != null,
+    _ => false,
+  };
+
+  void startLooking() {
+    if (looking || !canLookAround) return;
+    _lookTurn = _turn;
+    _lookUp = 0;
+    _lookSpeed = 0;
+    resumeEngine();
+  }
+
+  void stopLooking() {
+    if (!looking) return;
+    _lookTurn = null;
+    if (_menuPaused) pauseEngine();
+  }
+
+  /// The view follows the finger: [dx] and [dy] in screen pixels.
+  void dragLook(double dx, double dy) {
+    final turn = _lookTurn;
+    if (turn == null) return;
+    _lookHeld = true;
+    _lookSpeed = 0;
+    _lookTurn = turn - dx / _pixel;
+    _lookUp = (_lookUp + dy / _pixel * 4).clamp(0.0, 1400.0);
+  }
+
+  /// Lets go of the view; it turns on by itself and slows down. [speed] is
+  /// that of the finger, in screen pixels a second.
+  void releaseLook(double speed) {
+    _lookHeld = false;
+    _lookSpeed = (-speed / _pixel).clamp(-900.0, 900.0);
+  }
+
+  void _updateLook(double dt) {
+    _lookTime += dt;
+    if (_lookHeld) return;
+    _lookTurn = _lookTurn! + _lookSpeed * dt;
+    _lookSpeed *= math.exp(-2.2 * dt);
+  }
+
+  /// Art pixels the camera has climbed since the ball came to this world.
+  double get _climb =>
+      math.max(0.0, core.cameraBottom - _arrivalCamera) *
+      GameConfig.islandPixelsPerUnit;
+
+  /// A world painted all the way round turns as the ball climbs: once round
+  /// in some forty islands.
+  double get _turn => _climb * 0.3;
+
+  /// How far the view is turned now, in art pixels.
+  double get viewTurn => _lookTurn ?? _turn;
+
   /// A new round, in [world].
   void restart({WorldId world = WorldId.home}) {
     core.reset(world: world);
@@ -374,6 +442,10 @@ class HoopFlickGame extends FlameGame {
   @override
   void update(double dt) {
     super.update(dt);
+    if (looking) {
+      _updateLook(dt);
+      return;
+    }
     if (turning) {
       _turnLeft -= dt;
       if (!turning) changes.value++;
@@ -561,6 +633,7 @@ class HoopFlickGame extends FlameGame {
   void renderTree(Canvas canvas) {
     if (size.x <= 0 || size.y <= 0) return super.renderTree(canvas);
     _paintBackdrop(canvas);
+    if (looking) return;
     _paintIslands(canvas);
     super.renderTree(canvas);
   }
@@ -590,15 +663,14 @@ class HoopFlickGame extends FlameGame {
         SkyFrame(
           size: Size(size.x, size.y),
           pixel: _pixel,
-          climb:
-              math.max(0.0, core.cameraBottom - _arrivalCamera) *
-              GameConfig.islandPixelsPerUnit,
-          time: core.simulationTime,
+          climb: looking ? _lookUp : _climb,
+          turn: viewTurn,
+          time: core.simulationTime + _lookTime,
           since: core.simulationTime - _arrivalTime,
           eruption: core.eruption,
         ),
       );
-      _paintFarGround(canvas);
+      if (!looking) _paintFarGround(canvas);
       return;
     }
     final backdrop = _backdrop;
@@ -838,6 +910,7 @@ class HoopFlickGame extends FlameGame {
   @override
   void render(Canvas canvas) {
     super.render(canvas);
+    if (looking) return;
     if (size.x <= 0 || size.y <= 0) return;
     if (core.rules.windy) _drawWind(canvas);
     if (core.rules.dark) _drawDark(canvas);

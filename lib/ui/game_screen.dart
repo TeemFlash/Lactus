@@ -16,6 +16,7 @@ import '../game/hoop_flick_game.dart';
 import '../game_core/game_session.dart';
 import 'game_background.dart';
 import 'game_menu.dart';
+import 'look_around.dart';
 import 'menu_theme.dart';
 import 'pixel_border.dart';
 
@@ -344,8 +345,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game.restart();
   }
 
+  /// From the pause menu, round the world and back.
+  void _look(bool on) {
+    setState(() => on ? _game.startLooking() : _game.stopLooking());
+  }
+
   void _back() {
-    if (_challengeResult) {
+    if (_game.looking) {
+      _look(false);
+    } else if (_challengeResult) {
       _home();
     } else if (_pages.isNotEmpty) {
       setState(() => _menu = _pages.removeLast());
@@ -558,7 +566,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   /// Light system bar icons over the night court, the painted sky of the
   /// islands and the other worlds while playing; dark ones over the menus.
-  bool get _lightSystemBars => _menu == null && _lightHud;
+  bool get _lightSystemBars => (_menu == null || _game.looking) && _lightHud;
 
   Color get _navigationBarColor => !_lightSystemBars
       ? const Color(GameConfig.backgroundColor)
@@ -734,7 +742,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                if (_menu case final page?)
+                if (_game.looking)
+                  LookAround(
+                    game: _game,
+                    closeLabel: _t('Назад', 'Back'),
+                    onClose: () => _look(false),
+                  )
+                else if (_menu case final page?)
                   GameMenu(
                     page: page,
                     best: _best,
@@ -750,6 +764,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     onChallenge: (id) => _start(challenge: id),
                     onRestart: () =>
                         _start(challenge: _challenge?.definition.id),
+                    onLook: _game.canLookAround ? () => _look(true) : null,
                     importingPhoto: _importingPhoto,
                     theme: WorldMenuTheme.of(_game.core.world),
                   ),

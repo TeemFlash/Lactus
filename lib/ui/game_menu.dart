@@ -41,6 +41,7 @@ class GameMenu extends StatelessWidget {
     this.onMode,
     this.best,
     this.onRestart,
+    this.onLook,
     this.importingPhoto = false,
     this.theme = WorldMenuTheme.classic,
   });
@@ -64,6 +65,10 @@ class GameMenu extends StatelessWidget {
 
   /// Starts the round over from the pause menu.
   final VoidCallback? onRestart;
+
+  /// Looks round the world from the pause menu, where it goes all the way
+  /// round.
+  final VoidCallback? onLook;
   final bool importingPhoto;
 
   /// The look of every page but the start screen, which stays [WorldMenuTheme.classic].
@@ -399,6 +404,13 @@ class GameMenu extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
+                  if (onLook case final look?)
+                    _textAction(
+                      key: 'look-around',
+                      label: _t('ОСМОТРЕТЬСЯ', 'LOOK AROUND'),
+                      icon: Icons.threesixty_rounded,
+                      onTap: look,
+                    ),
                   _textAction(
                     key: 'open-balls',
                     label: _t('МОЙ МЯЧ', 'MY BALL'),

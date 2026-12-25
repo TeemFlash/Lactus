@@ -20,8 +20,14 @@ void main() {
         final image = (await codec.getNextFrame()).image;
         if (RegExp('_(sky|far|land|near).png').hasMatch(path)) {
           layers++;
-          expect(image.width, 270, reason: path);
-          expect(image.height, lessThanOrEqualTo(540), reason: path);
+          // Egypt goes all the way round.
+          final round = path.contains('sands_') ? 4 : 1;
+          expect(image.width, 270 * round, reason: path);
+          expect(
+            image.height,
+            lessThanOrEqualTo(round == 4 ? 640 : 540),
+            reason: path,
+          );
         }
         return image;
       });

@@ -19,6 +19,7 @@ class SkyFrame {
     required this.climb,
     required this.time,
     this.since = 0,
+    this.turn = 0,
     this.eruption,
   });
 
@@ -38,6 +39,10 @@ class SkyFrame {
 
   /// Seconds of play since the ball came to this world.
   final double since;
+
+  /// Art pixels the view has turned to the right, in a world painted all the
+  /// way round.
+  final double turn;
 
   int get width => (size.width / pixel).ceil();
   int get height => (size.height / pixel).ceil();
