@@ -25,7 +25,7 @@ void main() {
         }
         return image;
       });
-      expect(layers, 26);
+      expect(layers, 27);
       expect(art['wheel'].width, 172 * 6);
       art.dispose();
     });

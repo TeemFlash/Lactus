@@ -576,20 +576,6 @@ const _obelisk = Sprite([
   'o11344o',
 ], _egypt);
 
-const _pyramid = Sprite([
-  '........g........',
-  '.......gGG.......',
-  '......112444.....',
-  '......112444.....',
-  '.....11214545....',
-  '....112214444....',
-  '....1122145454...',
-  '...11222144444...',
-  '..1122121454544..',
-  '..11222214444444.',
-  '.112212221454544.',
-], _egypt);
-
 const _palm = Sprite([
   '.pp...pp...',
   'pPPp.pPPpp.',
@@ -603,6 +589,35 @@ const _palm = Sprite([
   '....tT.....',
   '.....tT....',
   '.....tT....',
+], _egypt);
+
+const _sphinx = Sprite([
+  '...gBg...........',
+  '..gBgBg..........',
+  '..b1k2b..........',
+  '..g123B..........',
+  '..b223g..........',
+  '..g13BB..........',
+  '...1223...111....',
+  '..112233111223...',
+  '..1223322223344..',
+  '..1233.223334444.',
+  '1112333333344444p',
+  '1222334444455555.',
+], _egypt);
+
+/// Papyrus from the river.
+const _papyrus = Sprite([
+  '..p.p.....',
+  '.pPpPp.p.p',
+  '..pPp.pPpP',
+  'p.pP...pPp',
+  'PpP.P..Pp.',
+  '.P..P..P..',
+  '.P..P.P...',
+  '..P.P.P...',
+  '..P.PP....',
+  '..PPPP....',
 ], _egypt);
 
 const _jackal = Sprite([
@@ -976,8 +991,8 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
     slab: true,
   ),
   IslandStyle.sands => const IslandProps(
-    large: [_pyramid, _obelisk, _palm],
-    small: [_jackal, _jar, _palm, _sandTorch],
+    large: [_sphinx, _obelisk, _palm],
+    small: [_jackal, _jar, _papyrus, _palm, _sandTorch],
     masonry: Masonry.brick,
     slab: true,
   ),

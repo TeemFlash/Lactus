@@ -19,7 +19,7 @@ class MythArt {
     ['asgard_sky', 'asgard_far', 'asgard_land', 'asgard_near'],
     ['atlantis_sky', 'atlantis_far', 'atlantis_near'],
     ['underworld_sky', 'underworld_land', 'underworld_near'],
-    ['sands_sky', 'sands_far', 'sands_near'],
+    ['sands_sky', 'sands_far', 'sands_land', 'sands_near'],
     ['tengri_sky', 'tengri_far', 'tengri_near'],
     ['spirits_sky', 'spirits_far', 'spirits_land', 'spirits_near'],
     ['sun_sky', 'sun_far', 'sun_near'],
@@ -36,6 +36,9 @@ class MythArt {
     'bough_right',
     'wheel',
     'ferry',
+    'boat_1',
+    'boat_2',
+    'boat_3',
   ];
 
   static Future<MythArt> load(Future<Image> Function(String) load) async {
@@ -136,8 +139,9 @@ abstract class MythSky extends WorldSky {
     int h,
     int x,
     int y,
-    SkyFrame frame,
-  ) => canvas.drawImageRect(
+    SkyFrame frame, {
+    double opacity = 1,
+  }) => canvas.drawImageRect(
     image,
     Rect.fromLTWH(sx.toDouble(), sy.toDouble(), w.toDouble(), h.toDouble()),
     Rect.fromLTWH(
@@ -146,7 +150,7 @@ abstract class MythSky extends WorldSky {
       w * frame.pixel,
       h * frame.pixel,
     ),
-    _paint,
+    _paint..color = Color.fromRGBO(0, 0, 0, opacity),
   );
 
   /// Frame [column] of a sheet of [columns] by [rows].
@@ -551,21 +555,56 @@ class UnderworldSky extends MythSky {
 
 // ── the Sands of Ra ───────────────────────────────────────────────────────
 
-/// The three pyramids of Giza and the sphinx at sunset, sand on the wind.
+/// Egypt on the Nile, from the owner's picture: pyramids behind a temple and
+/// its town, sails on the river, and a market under the palms.
 class SandsSky extends MythSky {
-  SandsSky() : super(WorldId.sands, const {'far': 0.04, 'near': 0.12});
+  SandsSky()
+    : super(WorldId.sands, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
+
+  /// The far bank of the river: a column and the row where water begins.
+  static const _bank = [
+    (0, 384),
+    (50, 372),
+    (107, 368),
+    (143, 354),
+    (178, 343),
+    (228, 327),
+    (270, 316),
+  ];
+
+  /// The road past the market stalls.
+  static const _road = [(184, 523), (217, 506), (240, 482), (263, 455)];
+
+  static const _walker = [
+    [' k ', ' k ', 'www', 'wwv', 'wwv', 'wwv', 'wwv', 'k  '],
+    [' k ', ' k ', 'www', 'wwv', 'wwv', 'wwv', 'wwv', '  k'],
+  ];
+  static const _robes = [
+    {'k': 0xFF3A2014, 'w': 0xFFF6ECD8, 'v': 0xFFC4AE90},
+    {'k': 0xFF3A2014, 'w': 0xFFC4583A, 'v': 0xFF8A3426},
+    {'k': 0xFF3A2014, 'w': 0xFFE8D6B4, 'v': 0xFFA88C68},
+  ];
+
+  static double _along(List<(int, int)> line, double x) {
+    for (var i = 1; i < line.length; i++) {
+      final (x0, y0) = line[i - 1];
+      final (x1, y1) = line[i];
+      if (x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+    return line.last.$2.toDouble();
+  }
 
   @override
   void behind(Canvas canvas, SkyFrame frame) {
-    // Vultures wheel before the sun.
+    // Vultures wheel high over the desert.
     for (var bird = 0; bird < 3; bird++) {
       final t = frame.time * 0.3 + bird * 2.1;
       letters(
         canvas,
         _bird[bird == 1 ? 1 : (frame.time * 4 + bird).floor() % 4],
-        const {'a': 0xFFB0602C, 'b': 0xFF7A3A20},
-        (frame.width * 0.52 + math.cos(t) * (44 + bird * 16)).round(),
-        (frame.height * 0.44 + math.sin(t) * (16 + bird * 5)).round(),
+        const {'a': 0xFF5A4A40, 'b': 0xFF2E2622},
+        (frame.width * 0.62 + math.cos(t) * (40 + bird * 14)).round(),
+        (frame.height * 0.3 + math.sin(t) * (12 + bird * 5)).round(),
         frame,
       );
     }
@@ -573,23 +612,176 @@ class SandsSky extends MythSky {
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name != 'near') return;
-    for (var k = 0; k < 40; k++) {
-      final speed = 26 + hash01(k, 21) * 34;
-      final x =
-          (hash01(k, 22) * frame.width + frame.time * speed) % frame.width;
-      final y =
-          frame.height * (0.72 + hash01(k, 23) * 0.28) +
-          math.sin(frame.time * 1.6 + k) * 4;
+    if (name == 'land') {
+      _flags(canvas, frame);
+      _smoke(canvas, frame);
+      _glitter(canvas, frame);
+      _sail(canvas, frame, 'boat_1', from: 22, line: 393, deck: 38, speed: 3.4);
+      _sail(
+        canvas,
+        frame,
+        'boat_2',
+        from: 132,
+        line: 424,
+        deck: 44,
+        speed: 4.4,
+      );
+      _sail(canvas, frame, 'boat_3', from: 2, line: 430, deck: 51, speed: 4.4);
+    }
+    if (name == 'near') _walkers(canvas, frame);
+  }
+
+  /// Red pennants on the masts before the temple gate.
+  void _flags(Canvas canvas, SkyFrame frame) {
+    final foot = rowOf('land', 270, frame);
+    for (final x in const [53, 63, 86, 94]) {
+      block(canvas, x, foot - 9, 1, 9, const Color(0xFF4A2C1A), 1, frame.pixel);
+      for (var i = 0; i < 5; i++) {
+        block(
+          canvas,
+          x + 1 + i,
+          foot -
+              9 +
+              (math.sin(frame.time * 5 - i * 0.6 + x) * i * 0.16).round(),
+          1,
+          i < 4 ? 3 : 2,
+          Color(i < 3 ? 0xFFE04A30 : 0xFFB8322A),
+          1,
+          frame.pixel,
+        );
+      }
+    }
+  }
+
+  /// Smoke from the hearths of the town.
+  void _smoke(Canvas canvas, SkyFrame frame) {
+    for (final (x, y) in const [(161, 276), (201, 272)]) {
+      for (var k = 0; k < 9; k++) {
+        final life = (frame.time * 0.09 + k / 9) % 1;
+        block(
+          canvas,
+          (x + life * 13 + math.sin(life * 6 + k) * 2).round(),
+          (rowOf('land', y, frame) - life * 40).round(),
+          2 + (life * 4).floor(),
+          2 + (life * 3).floor(),
+          const Color(0xFF8E7C6C),
+          0.45 * (1 - life),
+          frame.pixel,
+        );
+      }
+    }
+  }
+
+  /// The evening light on the ripples.
+  void _glitter(Canvas canvas, SkyFrame frame) {
+    for (var k = 0; k < 46; k++) {
+      final x = hash01(k, 21) * frame.width;
+      final top = _along(_bank, x) + 5;
+      final y = top + hash01(k, 22) * (486 - top);
+      final shine = math.sin(frame.time * (1 + hash01(k, 23)) + k * 1.9);
+      if (shine < 0.1) continue;
       block(
         canvas,
-        x.round(),
-        y.round(),
-        2 + k % 4,
+        (x + math.sin(frame.time * 0.5 + k) * 3).round(),
+        rowOf('land', y.round(), frame),
+        2 + ((y - 300) / 40 + hash01(k, 24) * 3).round(),
         1,
-        const Color(0xFFFFE0A0),
-        0.25 + hash01(k, 24) * 0.4,
+        Color(k % 3 == 0 ? 0xFFF4D9A4 : 0xFFA9C6C8),
+        shine * 0.55,
         frame.pixel,
+      );
+    }
+  }
+
+  /// A boat that sails across and comes round again. It starts at column
+  /// [from], floats on row [line] and its picture reaches [deck] rows up.
+  void _sail(
+    Canvas canvas,
+    SkyFrame frame,
+    String name, {
+    required int from,
+    required int line,
+    required int deck,
+    required double speed,
+  }) {
+    final boat = art![name];
+    final span = frame.width + 90.0;
+    final x = ((from + 60 + frame.time * speed) % span).round() - 60;
+    final water = rowOf('land', line, frame);
+    final bob = (math.sin(frame.time * 1.1 + from) * 0.8).round();
+    // Its image in the water, broken up by the ripples.
+    for (var row = 0; row < 22; row++) {
+      final source = deck - 1 - row * 2;
+      if (source < 0) break;
+      part(
+        canvas,
+        boat,
+        0,
+        source,
+        boat.width,
+        1,
+        x +
+            (math.sin(frame.time * 2.4 + row * 1.1) * (0.6 + row * 0.07))
+                .round(),
+        water + row,
+        frame,
+        opacity: 0.42 * (1 - row / 22),
+      );
+    }
+    part(
+      canvas,
+      boat,
+      0,
+      0,
+      boat.width,
+      boat.height,
+      x,
+      water - deck + bob,
+      frame,
+    );
+    // The wake behind it.
+    for (var k = 0; k < 7; k++) {
+      final back = k * 4 + (frame.time * 6) % 4;
+      block(
+        canvas,
+        (x + 6 - back).round(),
+        water + 1 + k ~/ 3 + (k.isEven ? 0 : 2),
+        4,
+        1,
+        const Color(0xFFBCD0CC),
+        0.5 * (1 - k / 7),
+        frame.pixel,
+      );
+    }
+  }
+
+  /// People on the road along the market.
+  void _walkers(Canvas canvas, SkyFrame frame) {
+    final first = _road.first.$1, last = _road.last.$1;
+    for (var k = 0; k < 4; k++) {
+      final way = (frame.time * (0.03 + 0.006 * k) + k * 0.27) % 1;
+      final x = first + (last - first) * (k.isEven ? way : 1 - way);
+      final foot = rowOf('near', (_along(_road, x) + k * 2).round(), frame);
+      for (var i = 1; i < 6; i++) {
+        block(
+          canvas,
+          x.round() - i,
+          foot - 1 + i ~/ 3,
+          1,
+          1,
+          const Color(0xFF4A2A14),
+          0.5,
+          frame.pixel,
+        );
+      }
+      letters(
+        canvas,
+        _walker[(frame.time * 3 + k).floor() % 2],
+        _robes[k % 3],
+        x.round(),
+        foot - 8,
+        frame,
+        flip: k.isOdd,
       );
     }
   }

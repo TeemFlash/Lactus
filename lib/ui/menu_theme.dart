@@ -276,23 +276,23 @@ class WorldMenuTheme {
     scenery: WorldId.underworld,
   );
 
-  /// The Sands of Ra: evening sand and lapis.
+  /// The Sands of Ra: the dusk over the Nile and gold.
   static const sands = WorldMenuTheme(
-    background: Color(0xFF5A3044),
-    card: Color(0xFF7C4650),
+    background: Color(0xFF1F4552),
+    card: Color(0xFF2C5C68),
     cardBorder: Color(0xFFF0C56E),
     ink: Color(0xFFFFF2DC),
-    muted: Color(0xFFDCB098),
+    muted: Color(0xFFBFD0C8),
     title: Color(0xFFFFE27A),
-    primary: Color(0xFF22709E),
-    secondary: Color(0xFFB0602C),
+    primary: Color(0xFFC4762C),
+    secondary: Color(0xFF3A8494),
     accent: Color(0xFFFFE05A),
-    choice: Color(0xFF6C3C4A),
-    choiceSelected: Color(0xFF96584E),
-    choiceBorder: Color(0xFFB07858),
+    choice: Color(0xFF24505C),
+    choiceSelected: Color(0xFF3F7480),
+    choiceBorder: Color(0xFF5C909A),
     switchThumb: Color(0xFFFFE27A),
-    switchTrack: Color(0xFF22709E),
-    switchOff: Color(0xFF86605E),
+    switchTrack: Color(0xFFC4762C),
+    switchOff: Color(0xFF4C7078),
     titleFont: 'PressStart2P',
     scenery: WorldId.sands,
   );

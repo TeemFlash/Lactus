@@ -100,8 +100,8 @@ MythLook? mythLook(WorldId world) => switch (world) {
       0xFF885A3C,
     ],
     dust: (0xFFFBDF96, 0xFFDCA652),
-    ink: 0xFF6A3A4C,
-    bar: 0xFF6A4048,
+    ink: 0xFF1E3A44,
+    bar: 0xFF1C424C,
     ride: [0xFFFFE8A0, 0xFFF0C56E, 0xFFDCA652, 0xFFB6824E, 0xFF7E5438],
   ),
   WorldId.tengri => const MythLook(

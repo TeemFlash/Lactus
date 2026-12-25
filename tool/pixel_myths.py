@@ -445,47 +445,6 @@ for i in range(1, n_):
 
 P["underworld"] = c
 S["underworld"] = s
-# sands
-a = P["sands"]
-hs = (
-    isl(134, 201, 18, 50, 20)
-    | PAUSE
-    | SIX
-    | isl(10, 88, 88, 126, 24)
-    | box(60, 86, 120, 126)
-    | isl(110, 186, 159, 196, 18)
-    | isl(5, 73, 245, 281, 18)
-    | isl(118, 186, 326, 362, 18)
-)
-sun = ell(133, 236, 74, 76)
-g = grad(a, ~(grow(hs, 4) | ell(133, 236, 80, 82) | (Y > 345)), 4, 350, 0.3)
-s = clear(a, g, hs, 3)
-s = paste(s, g, Y > 335, 8)
-inn = paste(a, mirror(a, 133), isl(5, 73, 245, 281, 24), 1)
-inn = paste(inn, shift(cv2.flip(a, 0), 0, 236 * 2 - 511), Y < 206, 5)
-s = paste(s, inn, sun, 1.2)
-S["sands"] = s
-rn = np.random.RandomState(5)
-bricks = np.zeros((512, 256), np.float32)
-for y in range(512):
-    r = y // 4
-    for x in range(256):
-        u = (x + (r % 2) * 4) // 8
-        bricks[y, x] = (
-            ((r * 7919 + u * 104729) % 17 - 8) * 1.3
-            - (12 if y % 4 == 0 else 0)
-            - (7 if (x + (r % 2) * 4) % 8 == 0 else 0)
-        )
-face = fill(a, isl(5, 72, 404, 430, 40) | (Y > 470) | poly((0, 0), (0, 412), (62, 343), (62, 0)))
-c = paste(a, s, poly((0, 340), (62, 340), (0, 408)), 0.7)
-hole = poly((62, 350), (66, 436), (0, 436), (0, 412)) & (isl(3, 72, 403, 432, 36))
-c = paste(c, np.clip(face + bricks[..., None] * np.array([1, 0.8, 0.6]), 0, 255), hole, 1)
-rip = np.sin(Y * 1.1 + np.sin(X * 0.11) * 3) * 7
-sand = fill(
-    a, isl(136, 206, 482, 520, 8) | poly((100, 500), (100, 470), (140, 470), (140, 512))
-) + rip[..., None] * np.array([1, 0.8, 0.55])
-c = paste(c, np.clip(sand + 8, 0, 255), isl(136, 206, 484, 520, 3), 1.5)
-P["sands"] = c
 # tengri
 a = P["tengri"]
 hs = (
@@ -1018,47 +977,6 @@ wat = (
 )
 c, _ = mirrordown("underworld", cas, 462)
 L["underworld"] = [("land", c, cas, 0.05), ("near", U, wat, 0.10)]
-# sands
-D = P["sands"]
-far = cut(
-    "sands",
-    poly(
-        (0, 408),
-        (62, 341),
-        (148, 437),
-        (170, 446),
-        (221, 403),
-        (256, 440),
-        (256, 512),
-        (0, 512),
-    ),
-    16,
-    1,
-)
-lum = D.mean(-1)
-loc = cv2.GaussianBlur(lum, (0, 0), 9)
-palm = (box(8, 430, 52, 482) | box(32, 450, 66, 482) | box(102, 456, 136, 482)) & (
-    (lum < loc - 7) | (D[..., 1] - D[..., 2] * 1.0 > 40) & (lum < 118) & (lum < loc)
-)
-near = (
-    below((0, 472), (60, 466), (100, 476), (160, 474), (230, 470), (256, 472))
-    | poly(
-        (122, 478),
-        (124, 446),
-        (128, 436),
-        (140, 431),
-        (152, 433),
-        (162, 455),
-        (166, 470),
-        (200, 472),
-        (214, 480),
-    )
-    | poly((87, 512), (88, 420), (91, 412), (94, 420), (96, 512))
-    | poly((233, 512), (234, 410), (238, 401), (243, 410), (245, 512))
-    | palm
-)
-c = paste(D, shift(D, 24, 0), poly((82, 480), (86, 410), (98, 410), (100, 480)), 1)
-L["sands"] = [("far", c, far, 0.04), ("near", D, near, 0.12)]
 # tengri
 T = P["tengri"]
 far = cut(
@@ -1313,8 +1231,6 @@ THS = {
     ("tengri", "far"): 46,
     ("underworld", "land"): 0,
     ("underworld", "near"): 0,
-    ("sands", "far"): 12,
-    ("sands", "near"): 0,
     ("spirits", "land"): 0,
     ("sun", "near"): 14,
     ("tengri", "near"): 16,
@@ -1405,6 +1321,8 @@ def save(z, f):
 OPT = {"underworld": dict(lift=26, con=1.4, sat=1.3), "atlantis": dict(lift=6, sat=1.3)}
 if __name__ == "__main__":
     for n in W:
+        if n == "sands":  # drawn by tool/pixel_egypt.py from a picture of its own
+            continue
         o = OPT.get(n, {})
         sky = pixelize(
             S[n],

@@ -1426,7 +1426,7 @@ class HoopFlickGame extends FlameGame {
           WorldId.asgard => (0.5, 0.52, 0.95),
           WorldId.atlantis => (0.45, 0.78, 0.8),
           WorldId.underworld => (0.5, 0.74, 0.8),
-          WorldId.sands => (0.4, 0.72, 0.8),
+          WorldId.sands => (0.42, 0.48, 0.8),
           WorldId.tengri => (0.66, 0.68, 0.7),
           WorldId.spirits => (0.5, 0.62, 0.95),
           WorldId.sun => (0.5, 0.72, 0.9),

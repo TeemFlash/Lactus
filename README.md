@@ -78,7 +78,7 @@ Islands are solid rock, pixel for pixel: a ball that hits one from below or from
 | Asgard | The world tree, a rune wheel above | Points ×2. A wind blows one way, dies down and turns, there and back in nine seconds; the streaks in the air show it and the preview counts it in. The world tree with its squirrel, the burning bridge, the hall roofed with shields and two ravens |
 | Atlantis | The sunken city, a trident above | Points ×2. Under water the ball sinks slowly, the water slows it down, and one more throw may be made on the way. The rings of wall, the silver temple and the golden Poseidon of Plato's tale, with shoals and a whale |
 | The Underworld | The palace of the dead, a skull above | Points ×3. It is dark: the ball lights what is near it, and the islands and portals only glow. The palace of Hades with Cerberus at its steps, and Charon's boat on the river |
-| Sands of Ra | The pyramids, an ankh above | Points ×3. The ball is one and a half times as heavy, and an island sinks under it, faster and faster, until it falls apart. The three pyramids of Giza and the Great Sphinx as they stand today, at sunset |
+| Sands of Ra | The pyramids, an ankh above | Points ×3. The ball is one and a half times as heavy, and an island sinks under it, faster and faster, until it falls apart. Egypt in its great days: pyramids behind a temple with obelisks, sails on the Nile and a market under the palms |
 | Sky of Tengri | The steppe, a sun above | Points ×2. There are no side walls: a ball that flies out on one side comes back in on the other. The tree of life with the golden egg on top and a serpent at its foot, Kazakh yurts, a golden eagle and a winged horse under snowy peaks |
 | Land of Spirits | The lake, a red gate above | Points ×2. Left and right are swapped, as in a mirror: the ball flies to the side it was pulled to. The full moon with its real seas, Fuji, a five-storey pagoda, a red gate, cherry boughs, lanterns on the water and wandering souls |
 | City of the Sun | The Great Temple, a pyramid above | Points ×2. The islands glide from side to side, but while you aim they almost stop. The Great Temple of the Mexica with its two shrines; the Sun Stone turns in the sky and a feathered serpent winds across |
@@ -106,7 +106,7 @@ Close the app or leave it mid-round and the climb is kept: the next launch opens
     <td align="center"><img src="docs/screenshots/underworld.png" width="230" alt="A dark cavern lit round the ball, with the palace of Hades over a dark river"><br><b>The Underworld</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/sands.png" width="230" alt="The pyramids of Giza and the Great Sphinx at sunset"><br><b>Sands of Ra</b></td>
+    <td align="center"><img src="docs/screenshots/sands.png" width="230" alt="Pyramids and a temple over the Nile, with sailing boats and a market"><br><b>Sands of Ra</b></td>
     <td align="center"><img src="docs/screenshots/tengri.png" width="230" alt="A tree with a golden egg, yurts and a winged horse"><br><b>Sky of Tengri</b></td>
   </tr>
   <tr>
