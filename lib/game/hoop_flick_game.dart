@@ -14,6 +14,9 @@ import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/castaway.dart';
 import 'art/moon_art.dart';
+import 'art/myth_ground.dart';
+import 'art/myth_looks.dart';
+import 'art/myth_skies.dart';
 import 'art/moon_ground.dart';
 import 'art/sky_pixels.dart';
 import 'art/spark_portal.dart';
@@ -84,6 +87,9 @@ class HoopFlickGame extends FlameGame {
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
   final _fireSky = FireSky();
+
+  /// The skies of the worlds of myth, made when first seen.
+  final _mythSkies = <WorldId, MythSky>{};
   StadiumPicture? _arena;
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
@@ -187,8 +193,8 @@ class HoopFlickGame extends FlameGame {
     if (activePointer == null && !paused && isLoaded && !turning) {
       if (core.state == GameState.gameOver) {
         final previousCamera = core.cameraBottom;
-        // Lost in a world, the ball tries again in the same one.
-        restart(world: core.world);
+        // Lost on a journey, the ball tries again in the same world.
+        restart(world: core.retryWorld);
         // The Listener converted this point before resetting the camera.
         position = Vec2(position.x, position.y - previousCamera);
       }
@@ -409,7 +415,8 @@ class HoopFlickGame extends FlameGame {
           eruptionWarning != _lastEruption ||
           _matchPoints != _lastPoints ||
           matchEnding != _lastEnding ||
-          (trackClock && core.simulationTime.floor() != _lastClockSecond)) {
+          ((trackClock || core.timeLeft != null) &&
+              core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
       }
       _lastClockSecond = core.simulationTime.floor();
@@ -454,6 +461,12 @@ class HoopFlickGame extends FlameGame {
     _iceSky.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
+    for (final sky in _mythSkies.values) {
+      sky.dispose();
+    }
+    _mythSkies.clear();
+    _shade?.dispose();
+    _shade = null;
     _arena?.dispose();
     _arena = null;
     _lava.dispose();
@@ -554,6 +567,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.moon => _moonSky,
     WorldId.fire => _fireSky,
     WorldId.stadium => null,
+    _ => _mythSkies[world] ??= MythSky.of(world)!,
   };
 
   void _paintBackdrop(Canvas canvas) {
@@ -625,7 +639,11 @@ class HoopFlickGame extends FlameGame {
       _groundImage?.dispose();
       final moon = core.world == WorldId.moon;
       // Room for boulders on the skyline of the Moon.
-      _groundRoom = moon ? 12 : 0;
+      _groundRoom = moon
+          ? 12
+          : core.world.isMyth
+          ? mythGroundRoom
+          : 0;
       final rows = (hillTop * ppu).ceil() + 2 + _groundRoom;
       final tops = [
         for (var x = 0; x < width; x++)
@@ -636,6 +654,8 @@ class HoopFlickGame extends FlameGame {
       _groundImage = rasterizePixels(
         moon
             ? moonGround(height: rows, tops: tops, seed: 3)
+            : core.world.isMyth
+            ? mythGround(height: rows, tops: tops, style: styleOf(core.world))
             : groundFill(
                 height: rows,
                 tops: tops,
@@ -815,6 +835,8 @@ class HoopFlickGame extends FlameGame {
   void render(Canvas canvas) {
     super.render(canvas);
     if (size.x <= 0 || size.y <= 0) return;
+    if (core.rules.windy) _drawWind(canvas);
+    if (core.rules.dark) _drawDark(canvas);
     for (var i = 0; i < _preview.length; i++) {
       _drawAimDot(canvas, _preview[i], 1 - i / GameConfig.previewDots);
     }
@@ -844,6 +866,98 @@ class HoopFlickGame extends FlameGame {
       _dot.color = const Color(0xFF14285E);
       canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), _dot);
     }
+  }
+
+  /// Streaks of wind over everything: long and quick while it blows hard,
+  /// gone as it turns. They show the player which way it pushes.
+  void _drawWind(Canvas canvas) {
+    final wind = core.wind / GameConfig.windPush;
+    if (wind.abs() < 0.12) return;
+    final pixel = _pixel;
+    final width = (size.x / pixel).ceil();
+    final height = (size.y / pixel).ceil();
+    _windRun += wind * 190 * (core.simulationTime - _windSeen).clamp(0.0, 0.1);
+    _windSeen = core.simulationTime;
+    for (var i = 0; i < 26; i++) {
+      final long = ((10 + hash01(i, 81) * 26) * wind.abs()).round();
+      final span = width + 80;
+      final pace = 0.7 + hash01(i, 82) * 0.6;
+      final x = (hash01(i, 83) * span + _windRun * pace) % span - 40;
+      final y = hash01(i, 84) * height + math.sin(x * 0.05 + i) * 5;
+      _dot.color = Color.fromRGBO(255, 255, 255, 0.16 + 0.3 * wind.abs());
+      for (var k = 0; k < long; k += 6) {
+        final dy = (math.sin((x + k) * 0.06 + i) * 2).round();
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (x + k).roundToDouble() * pixel,
+            (y + dy).roundToDouble() * pixel,
+            math.min(6, long - k) * pixel,
+            pixel,
+          ),
+          _dot,
+        );
+      }
+    }
+  }
+
+  double _windRun = 0;
+  double _windSeen = 0;
+
+  /// The shade of the Underworld, with holes of light in it.
+  Image? _shade;
+  static const _shadeSize = 128;
+
+  /// Everything is dark but round the ball, the portals, and faintly each
+  /// island, whose crystals glow.
+  void _drawDark(Canvas canvas) {
+    if (core.state == GameState.warping) return;
+    final light = _shade ??= rasterizePixels(_lampLight());
+    final area = Rect.fromLTWH(0, 0, size.x, size.y);
+    canvas.saveLayer(area, Paint());
+    _dot.color = const Color(0xDC080618);
+    canvas.drawRect(area, _dot);
+    final paint = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..filterQuality = FilterQuality.none;
+    void lamp(double x, double y, double radius, double strength) {
+      final r = radius * _unit;
+      final at = Offset(_screenX(x), _screenY(y));
+      if (at.dy < -r || at.dy > size.y + r) return;
+      paint.color = Color.fromRGBO(0, 0, 0, strength);
+      canvas.drawImageRect(
+        light,
+        Rect.fromLTWH(0, 0, _shadeSize * 1.0, _shadeSize * 1.0),
+        Rect.fromCircle(center: at, radius: r),
+        paint,
+      );
+    }
+
+    final flicker = 1 + math.sin(core.simulationTime * 7) * 0.015;
+    final ball = core.ball.position;
+    lamp(ball.x, ball.y, 4.3 * flicker, 1);
+    for (final island in core.islands) {
+      final pulse = 0.72 + 0.12 * math.sin(core.simulationTime * 2 + island.id);
+      lamp(island.x, island.top, island.halfWidth * 1.4, pulse);
+    }
+    for (final portal in [core.portal, core.strayPortal]) {
+      if (portal != null) lamp(portal.x, portal.y, 2.6, 1);
+    }
+    canvas.restore();
+  }
+
+  /// A round light that fades outwards in dithered rings.
+  static PixelImage _lampLight() {
+    final image = PixelImage(_shadeSize, _shadeSize);
+    const c = _shadeSize / 2 - 0.5;
+    for (var y = 0; y < _shadeSize; y++) {
+      for (var x = 0; x < _shadeSize; x++) {
+        final d = math.sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+        final glow = ((1 - d) * 1.9).clamp(0.0, 1.0);
+        final step = (glow * 8 + (bayer(x, y) - 0.5)).round().clamp(0, 8);
+        if (step > 0) image.put(x, y, (step * 255 ~/ 8) << 24);
+      }
+    }
+    return image;
   }
 
   /// Which of the picture's five wizards [flyer] looks like: the three on
@@ -1185,6 +1299,10 @@ class HoopFlickGame extends FlameGame {
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
       WorldId.fire => const [Color(0xFFFFA02E), Color(0xFF6A5A58)],
       WorldId.stadium => const [Color(0xFF4FA848), Color(0xFF946D50)],
+      final world => [
+        Color(mythLook(world)!.dust.$1),
+        Color(mythLook(world)!.dust.$2),
+      ],
     };
     final k = age / 0.35;
     for (var i = 0; i < 6; i++) {
@@ -1300,6 +1418,14 @@ class HoopFlickGame extends FlameGame {
         final (x, y, across) = switch (world) {
           WorldId.ice => (0.45, 0.72, 0.9),
           WorldId.moon => (0.66, 0.3, 0.62),
+          WorldId.olympus => (0.6, 0.62, 0.56),
+          WorldId.asgard => (0.5, 0.52, 0.95),
+          WorldId.atlantis => (0.45, 0.78, 0.8),
+          WorldId.underworld => (0.5, 0.78, 0.62),
+          WorldId.sands => (0.4, 0.72, 0.8),
+          WorldId.tengri => (0.66, 0.68, 0.7),
+          WorldId.spirits => (0.5, 0.62, 0.95),
+          WorldId.sun => (0.5, 0.45, 0.72),
           _ => (0.45, 0.36, 0.9),
         };
         frame(Offset(tall.width * x, tall.height * y), tall.width * across);

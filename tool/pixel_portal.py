@@ -3,8 +3,9 @@
 
 Writes assets/images/portals/<world>_mark.png, the sign that bobs above a
 portal to say where it leads: a house for home, a snowflake for Ice Peak, a
-crescent for the Moon, a flame for the Ember Lands and a goal ring for the
-Wizard Stadium. The portals themselves are drawn by the game
+crescent for the Moon, a flame for the Ember Lands, a goal ring for the
+Wizard Stadium, and for the worlds of myth a bolt, a rune, a trident, a
+skull, the key of life, a sun, a red gate and a stepped pyramid. The portals themselves are drawn by the game
 (lib/game/art/spark_portal.dart).
 
 Everything comes from this script: no outside art. Run from the repository
@@ -69,6 +70,102 @@ PALETTES = {
         (232, 184, 74),
         (255, 230, 160),
         (255, 255, 240),
+    ],
+    # Sky, marble and gold.
+    'olympus': [
+        (18, 30, 70),
+        (36, 64, 126),
+        (60, 100, 170),
+        (90, 140, 205),
+        (130, 175, 225),
+        (190, 205, 225),
+        (242, 198, 74),
+        (255, 236, 150),
+        (255, 255, 255),
+    ],
+    # Dusk and runes of light.
+    'asgard': [
+        (16, 14, 40),
+        (30, 28, 82),
+        (50, 48, 120),
+        (70, 80, 150),
+        (60, 130, 170),
+        (80, 180, 200),
+        (255, 216, 90),
+        (150, 244, 255),
+        (255, 255, 255),
+    ],
+    # Deep water.
+    'atlantis': [
+        (6, 24, 44),
+        (14, 50, 86),
+        (20, 80, 124),
+        (30, 120, 160),
+        (50, 160, 190),
+        (90, 200, 210),
+        (240, 220, 130),
+        (200, 255, 250),
+        (255, 255, 255),
+    ],
+    # Violet dark and cold fire.
+    'underworld': [
+        (8, 4, 20),
+        (26, 20, 40),
+        (50, 38, 80),
+        (80, 60, 120),
+        (60, 120, 130),
+        (60, 180, 170),
+        (86, 224, 200),
+        (176, 124, 255),
+        (242, 236, 220),
+    ],
+    # Sand and lapis.
+    'sands': [
+        (30, 16, 14),
+        (74, 42, 26),
+        (120, 70, 40),
+        (170, 110, 60),
+        (210, 150, 80),
+        (240, 190, 110),
+        (58, 166, 196),
+        (255, 224, 90),
+        (255, 244, 200),
+    ],
+    # The great blue sky and its sun.
+    'tengri': [
+        (4, 40, 70),
+        (8, 70, 120),
+        (0, 110, 160),
+        (0, 150, 190),
+        (0, 175, 202),
+        (110, 210, 225),
+        (255, 216, 74),
+        (255, 236, 140),
+        (255, 255, 230),
+    ],
+    # A red gate in a spring night.
+    'spirits': [
+        (20, 10, 40),
+        (50, 20, 60),
+        (90, 30, 80),
+        (140, 40, 80),
+        (190, 50, 60),
+        (226, 76, 60),
+        (242, 104, 74),
+        (255, 190, 210),
+        (255, 240, 246),
+    ],
+    # Stone, jungle and gold.
+    'sun': [
+        (14, 36, 30),
+        (26, 60, 46),
+        (40, 100, 60),
+        (70, 140, 80),
+        (120, 120, 90),
+        (180, 150, 100),
+        (246, 194, 60),
+        (76, 224, 192),
+        (255, 244, 190),
     ],
     # The grass of Pixel Lands with a golden rim: the way home.
     'home': [
@@ -143,6 +240,94 @@ MARKS = {
         '..wwp....',
         '...www...',
     ],
+    'olympus': [
+        '.....ww..',
+        '....ww...',
+        '...ww....',
+        '..ww.....',
+        '.wwwwww..',
+        '....ww...',
+        '...ww....',
+        '..ww.....',
+        '..w......',
+    ],
+    'asgard': [
+        '..wwwww..',
+        '.w..p..w.',
+        'w.p.p.p.w',
+        'w..ppp..w',
+        'w.p.p.p.w',
+        'w...p...w',
+        '.w..p..w.',
+        '..wwwww..',
+        '....p....',
+    ],
+    'atlantis': [
+        'w...w...w',
+        'ww..w..ww',
+        'w...w...w',
+        'w...w...w',
+        'ww..w..ww',
+        '.wwwwwww.',
+        '....p....',
+        '....p....',
+        '....p....',
+    ],
+    'underworld': [
+        '..wwwww..',
+        '.wwwwwww.',
+        'wwwwwwwww',
+        'w.a.w.a.w',
+        'w...w...w',
+        'wwww.wwww',
+        '.wwwwwww.',
+        '..w.w.w..',
+        '..w.w.w..',
+    ],
+    'sands': [
+        '...www...',
+        '..w...w..',
+        '..w...w..',
+        '...w.w...',
+        'wwwwwwwww',
+        'wwwwwwwww',
+        '...pwp...',
+        '...www...',
+        '...www...',
+    ],
+    'tengri': [
+        'w...w...w',
+        '.w..w..w.',
+        '...www...',
+        '..wpppw..',
+        'wwwpapwww',
+        '..wpppw..',
+        '...www...',
+        '.w..w..w.',
+        'w...w...w',
+    ],
+    'spirits': [
+        'wwwwwwwww',
+        '.ppppppp.',
+        '...p.p...',
+        '.ppppppp.',
+        '..p...p..',
+        '..p...p..',
+        '..p...p..',
+        '..p...p..',
+        '..w...w..',
+    ],
+    'sun': [
+        '....w....',
+        '...wpw...',
+        '...wpw...',
+        '..wwpww..',
+        '..wwpww..',
+        '.wwwpwww.',
+        '.wwwpwww.',
+        'wwwwpwwww',
+        'wwwwpwwww',
+    ],
 }
 
 
@@ -159,6 +344,10 @@ def mark(name: str, palette: list) -> Image.Image:
     if name == 'fire':
         # A flame: pale gold outside, a hot white heart.
         tones = {'w': palette[6], 'p': palette[7], 'a': palette[8]}
+    if name in ('olympus', 'tengri'):
+        tones = {'w': palette[6], 'p': palette[7], 'a': palette[8]}
+    if name == 'spirits':
+        tones = {'w': palette[8], 'p': palette[6], 'a': palette[7]}
     h, w = len(rows), len(rows[0])
     image = Image.new('RGBA', (w + 2, h + 2))
     filled = {(x + 1, y + 1) for y, row in enumerate(rows)

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
 
@@ -23,7 +25,7 @@ Vec2 dragOnto(
   for (final shift in [0.0, 0.25, -0.25, 0.5, -0.5]) {
     final y = target.top + GameConfig.ballRadius;
     for (final steepness in [-5.0, -2.5, -8.0]) {
-      final steep = steepness * core.world.speedScale;
+      final steep = steepness * core.rules.speedScale;
       for (var t = 0.25; t < 4.5; t += 0.01) {
         final there = target.x;
         final aim =
@@ -46,11 +48,20 @@ Vec2 dragOnto(
         if (vy - gravity * t > steep) continue;
         final velocity = Vec2(vx, vy);
         if (velocity.length > top * 0.98) continue;
-        final drag = velocity * (-GameConfig.maxDrag / top);
+        final pull = velocity * (-GameConfig.maxDrag / top);
+        // In the Land of Spirits left is right.
+        final drag = core.rules.mirrors ? Vec2(-pull.x, pull.y) : pull;
         final landing = core.predictLanding(drag);
         if (landing == null || landing.touch.island != target) continue;
-        // What floats over the Moon has no level top: hop and roll it out.
-        if (core.world.drifts) {
+        // Where there is no level top, or the island springs, moves or the
+        // wind blows, the hops and the roll are played out.
+        final rules = core.rules;
+        if (rules.moves ||
+            rules.springs ||
+            rules.windy ||
+            rules.swims ||
+            rules.wraps ||
+            core.world == WorldId.moon) {
           if (core.predictRest(drag)?.island == target) return drag;
           continue;
         }
@@ -71,7 +82,22 @@ Vec2 dragOnto(
     }
   }
   if (fallback != null) return fallback;
+  if (_searchDrag(core, target) case final drag?) return drag;
   throw StateError('Island ${target.id} is out of reach');
+}
+
+/// Wind and water bend the arcs: tries drags one after another instead.
+Vec2? _searchDrag(GameSession core, Island target) {
+  for (var pull = GameConfig.maxDrag; pull > 1.4; pull -= 0.15) {
+    for (var lean = 0.0; lean < 1.2; lean += 0.04) {
+      for (final side in [-1, 1]) {
+        final drag = Vec2(side * pull * math.sin(lean), -pull * math.cos(lean));
+        if (core.predictLanding(drag)?.touch.island != target) continue;
+        if (core.predictRest(drag)?.island == target) return drag;
+      }
+    }
+  }
+  return null;
 }
 
 /// Lets the current flight finish, and a roll after it; returns the
@@ -90,7 +116,17 @@ int settle(GameSession core, {int limit = 2400}) {
 /// aimed point rather than coming to rest there.
 Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
   final target = core.nextIsland!;
-  final drag = dragOnto(core, target, offset: offset, roll: roll);
+  var drag = const Vec2.zero();
+  // Where the wind turns or the islands glide, a player waits for the moment.
+  for (var wait = 0; ; wait++) {
+    try {
+      drag = dragOnto(core, target, offset: offset, roll: roll);
+      break;
+    } on StateError {
+      if (wait == 8 || !(core.rules.windy || core.rules.moves)) rethrow;
+      core.update(0.5);
+    }
+  }
   core.beginAim(const Vec2.zero());
   core.releaseAim(drag);
   settle(core);

@@ -163,7 +163,7 @@ void main() {
     expect(game.worldVisits, rides);
     // Every world comes first in some round.
     final first = <WorldId>{};
-    for (var seed = 0; seed < 60; seed++) {
+    for (var seed = 0; seed < 200; seed++) {
       final core = GameSession(seed: seed)..resize(20);
       first.add(core.openPortal().destination);
     }
@@ -523,7 +523,8 @@ void main() {
         final speed = core.launchSpeed * 0.9;
         final time = off.length / speed;
         final velocity = off * (1 / time) + Vec2(0, core.gravity * time / 2);
-        final drag = velocity * (-GameConfig.maxDrag / core.launchSpeed);
+        final pull = velocity * (-GameConfig.maxDrag / core.launchSpeed);
+        final drag = core.rules.mirrors ? Vec2(-pull.x, pull.y) : pull;
         core.beginAim(const Vec2.zero());
         core.releaseAim(drag);
         settle(core, limit: 240);

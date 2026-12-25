@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../data/background_photo.dart';
 import '../data/challenges.dart';
+import '../data/mode_catalog.dart';
 import '../data/player_profile.dart';
+import '../game/art/myth_looks.dart';
 import '../game/game_feedback.dart';
 import '../game/hoop_flick_game.dart';
 import '../game_core/game_session.dart';
@@ -102,7 +104,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _challenge = null;
     _challengeResult = false;
     _roundRecorded = false;
-    _bestBefore = _profile.bestScore;
+    _bestBefore = _best;
     _seenLandings = core.landings;
     _seenTouchdowns = core.touchdowns;
     _seenMisses = core.misses;
@@ -151,7 +153,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         (_roundRecorded && core.state == GameState.aiming)) {
       // A new round started.
       _roundRecorded = false;
-      _bestBefore = _profile.bestScore;
+      _bestBefore = _best;
       _seenLandings = 0;
       _seenTouchdowns = 0;
       _seenMisses = 0;
@@ -234,11 +236,29 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   String _t(String ru, String en) => _profile.language.text(ru, en);
 
+  /// Which record this round is after: null for the journey's and the
+  /// challenges', which share one table.
+  String? get _modeKey => _challenge != null
+      ? null
+      : switch (_game.core.mode) {
+          GameMode.journey => null,
+          GameMode.single => 'single:${_game.core.singleWorld.name}',
+          final mode => mode.name,
+        };
+
+  int get _best => switch (_modeKey) {
+    null => _profile.bestScore,
+    final key => _profile.modeBest(key),
+  };
+
   void _recordRound() {
     if (_roundRecorded) return;
     _roundRecorded = true;
     unawaited(
-      _profile.recordScore(_game.core.score).catchError((Object error) {
+      switch (_modeKey) {
+        null => _profile.recordScore(_game.core.score),
+        final key => _profile.recordModeScore(key, _game.core.score),
+      }.catchError((Object error) {
         if (mounted) {
           _message(
             _t(
@@ -251,17 +271,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _start({String? challenge}) {
+  /// Starts a round: a [challenge], a [mode] picked in the menu (in [world]
+  /// for a single dimension), or the last mode again.
+  void _start({String? challenge, GameMode? mode, WorldId? world}) {
     _recordRound();
     unawaited(_profile.saveRound(null).catchError((_) {}));
     _savedLandings = -1;
     _challenge = null;
     _challengeResult = false;
-    // A classic round starts again in the world it was in; from the main
-    // menu that is Pixel Lands.
-    _game.restart(world: challenge == null ? _game.core.world : WorldId.home);
+    final core = _game.core;
+    if (challenge != null) {
+      core.mode = GameMode.journey;
+    } else if (mode != null) {
+      core.mode = mode;
+      core.singleWorld = world ?? WorldId.home;
+    }
+    core.portalsEnabled = challenge == null;
+    // A journey starts again in the world it was in; from the main menu
+    // that is Pixel Lands.
+    _game.restart(world: challenge == null ? core.retryWorld : WorldId.home);
     _roundRecorded = false;
-    _bestBefore = _profile.bestScore;
+    _bestBefore = _best;
     _seenLandings = 0;
     _seenTouchdowns = 0;
     _seenMisses = 0;
@@ -274,7 +304,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         );
       }
       _game.trackClock = _challenge?.definition.timeLimit != null;
-      _game.core.portalsEnabled = _challenge == null;
       _menu = null;
       _pages.clear();
     });
@@ -309,6 +338,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _menu = MenuPage.home;
       _pages.clear();
     });
+    _game.core
+      ..mode = GameMode.journey
+      ..portalsEnabled = true;
     _game.restart();
   }
 
@@ -402,6 +434,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WorldId.moon => const Color(0xFF2A1B4F),
     WorldId.fire => const Color(0xFF3A0E0A),
     WorldId.stadium => const Color(0xFF14285E),
+    _ => Color(mythLook(world)!.ink),
   };
 
   Widget _score(double height, bool night) => SizedBox(
@@ -509,6 +542,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         : null,
   );
 
+  /// What a mode counts besides points: the seconds of a sprint, the
+  /// dimensions of a tour.
+  String? get _modeCount {
+    final core = _game.core;
+    if (_challenge != null) return null;
+    if (core.timeLeft case final left?) return '${left.ceil()}';
+    if (core.mode != GameMode.tour) return null;
+    return '${core.toured.length}/${core.mode.worlds.length}';
+  }
+
   String? get _challengeLabel => _challenge == null
       ? null
       : '${_challenge!.definition.playerNameFor(_profile.language)}\n${_challenge!.labelFor(_profile.language)}';
@@ -528,6 +571,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             _profile.selectedBackground == 'night'
                 ? const Color(0xFF172230)
                 : const Color(0xFF12301F),
+          final world => Color(mythLook(world)!.bar),
         };
 
   @override
@@ -617,6 +661,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                         night,
                                       ),
                                     ),
+                                  if (_modeCount case final count?)
+                                    Text(
+                                      count,
+                                      key: const Key('mode-count'),
+                                      style: _hudTextStyle(night).copyWith(
+                                        fontFamily: 'PressStart2P',
+                                        fontSize: 18,
+                                        color: (_game.core.timeLeft ?? 99) < 10
+                                            ? const Color(0xFFFFB347)
+                                            : null,
+                                      ),
+                                    ),
                                   if (_challengeLabel case final label?)
                                     Text(
                                       label,
@@ -681,6 +737,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 if (_menu case final page?)
                   GameMenu(
                     page: page,
+                    best: _best,
+                    onMode: (mode, world) => _start(mode: mode, world: world),
                     profile: _profile,
                     score: _game.core.score,
                     onPlay: () => _start(),
@@ -717,7 +775,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// games show it. It lets touches through: a drag starts the next round.
   Widget _gameOverCard() {
     final score = _game.core.score;
-    final best = math.max(score, _profile.bestScore);
+    final best = math.max(score, _best);
     final record = score > 0 && score > _bestBefore;
     return DecoratedBox(
       key: const Key('game-over'),
@@ -736,7 +794,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              record
+              _game.core.finished
+                  ? _t('КРУГОСВЕТКА ПРОЙДЕНА!', 'TOUR COMPLETE!')
+                  : record
                   ? _t('НОВЫЙ РЕКОРД!', 'NEW RECORD!')
                   : _t('ИГРА ОКОНЧЕНА', 'GAME OVER'),
               textAlign: TextAlign.center,
@@ -747,6 +807,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 letterSpacing: 1,
               ),
             ),
+            if (_challenge == null && _game.core.mode != GameMode.journey)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  switch (_game.core.mode) {
+                    GameMode.single => worldCard(_game.core.singleWorld),
+                    final mode => modeCard(mode),
+                  }.nameFor(_profile.language),
+                  key: const Key('game-over-mode'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFB4E8D8),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             if (_game.core.match case final match?)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

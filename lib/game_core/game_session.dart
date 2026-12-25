@@ -4,12 +4,14 @@ import '../config/game_config.dart';
 import '../game/art/moon_objects.dart' show moonObjectOf;
 import 'island_bodies.dart';
 import 'shot_score.dart';
+import 'game_mode.dart';
 import 'match.dart';
 import 'portals.dart';
 import 'terrain.dart';
 import 'worlds.dart';
 
 export 'island_bodies.dart';
+export 'game_mode.dart';
 export 'match.dart';
 export 'portals.dart';
 export 'terrain.dart';
@@ -92,6 +94,9 @@ class Island {
   /// When floating began, for islands that float.
   double motionStart = 0;
 
+  /// How far it has sunk into the sand below where it was made.
+  double sunk = 0;
+
   IslandBody? _body;
   WorldId? _bodyWorld;
 
@@ -126,6 +131,7 @@ class GameSession {
            bodyOf ??
            ((island, world) =>
                islandBodyFromArt(island.seed, island.halfWidth, world)) {
+    roundSeed = seed ?? _seeds.nextInt(1 << 31);
     _startRound();
   }
 
@@ -208,6 +214,78 @@ class GameSession {
   bool _warpSwitched = false;
 
   WorldId _world = WorldId.home;
+
+  /// The rules of play now: the world's own, unless the mode changes them.
+  WorldRules get rules => _rules;
+  WorldRules _rules = WorldId.home.rules;
+
+  /// Whose rules they are, where it is not [world] itself (chaos).
+  WorldId get rulesOf => _rulesOf;
+  WorldId _rulesOf = WorldId.home;
+
+  /// How the round is played. It takes effect with the next [reset].
+  GameMode mode = GameMode.journey;
+
+  /// The dimension of [GameMode.single].
+  WorldId singleWorld = WorldId.home;
+
+  /// Where a lost round of this mode is tried again.
+  WorldId get retryWorld => switch (mode) {
+    GameMode.journey => _world,
+    GameMode.single => singleWorld,
+    _ => WorldId.home,
+  };
+
+  /// Seconds left in a sprint; null in other modes. The clock waits for the
+  /// first throw, and while the ball rides a portal.
+  double? get timeLeft => _timeLeft;
+  double? _timeLeft;
+  bool _clockRuns = false;
+
+  /// The dimensions a tour has been through, the present one included.
+  List<WorldId> get toured => List.unmodifiable(_toured);
+  final _toured = <WorldId>[];
+
+  /// Whether the round is over because a tour came to its end.
+  bool get finished => _finished;
+  bool _finished = false;
+
+  /// How long the gliding islands have been held back while the player aimed.
+  double _heldBack = 0;
+
+  /// Seconds the flight being planned is ahead of the round.
+  double _ahead0 = 0;
+
+  /// The push of the wind now, in u/s², + to the right: it blows one way,
+  /// dies down and turns.
+  double get wind => _windAt(_simulationTime + _ahead0);
+
+  double _windAt(double time) {
+    if (!_rules.windy) return 0;
+    final wave = math.sin(
+      (time - _worldSince) / GameConfig.windTurn * 2 * math.pi + roundSeed % 7,
+    );
+    return GameConfig.windPush * (wave * 1.6).clamp(-1.0, 1.0);
+  }
+
+  void _setWorld(WorldId world) {
+    _world = world;
+    _rulesOf = world;
+    if (mode == GameMode.chaos && !world.wide) {
+      // Any rules but the plain ones of home, and not the last ones again.
+      final others = [
+        for (final other in mode.worlds)
+          if (!other.isHome && other != world && other != _lastRules) other,
+      ];
+      _rulesOf =
+          others[hash(roundSeed + worldVisits * 5711 + 77) % others.length];
+      _lastRules = _rulesOf;
+    }
+    _rules = _rulesOf.rules;
+    if (mode == GameMode.flood && !world.wide) _rules = _rules.withLava();
+  }
+
+  WorldId? _lastRules;
   WorldId _warpFrom = WorldId.home;
 
   /// World changes this round, the way home included.
@@ -300,10 +378,10 @@ class GameSession {
   WorldId get warpFrom => _warpFrom;
 
   /// Gravity in the current world.
-  double get gravity => GameConfig.gravity * _world.gravityScale;
+  double get gravity => GameConfig.gravity * _rules.gravityScale;
 
   /// Launch speed of a full drag in the current world.
-  double get maxLaunchSpeed => GameConfig.vMax * _world.speedScale;
+  double get maxLaunchSpeed => GameConfig.vMax * _rules.speedScale;
 
   /// Speed of a rolling ball along the ground, + to the right; zero when
   /// it holds still.
@@ -313,9 +391,9 @@ class GameSession {
   /// Friction that slows a rolling ball, in u/s²: far less on ice, and less
   /// where gravity is weak, as the ball presses on the ground less.
   double get rollFriction =>
-      (_world.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
+      (_rules.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
       (_uneven ? GameConfig.crownGrip : 1) *
-      _world.gravityScale;
+      _rules.gravityScale;
 
   /// Whether the ball stands on something without a level top.
   bool get _uneven => switch (standing) {
@@ -325,7 +403,7 @@ class GameSession {
 
   /// Share of its speed along the ground that a landing ball keeps.
   double get rollKeep =>
-      _world.slides ? GameConfig.iceKeep : GameConfig.rollKeep;
+      _rules.slides ? GameConfig.iceKeep : GameConfig.rollKeep;
 
   /// Launch speed of a full drag right now: weaker while the ball rolls,
   /// and on ice once it starts to freeze.
@@ -337,7 +415,7 @@ class GameSession {
   /// How frozen the ball is, 0 to 1: on Ice Peak it freezes when it stands
   /// still too long, and thaws as soon as it flies.
   double get frost {
-    if (!_world.freezes ||
+    if (!_rules.freezes ||
         (_state != GameState.idle && _state != GameState.aiming)) {
       return 0;
     }
@@ -346,10 +424,12 @@ class GameSession {
         .clamp(0.0, 1.0);
   }
 
+  bool get _hasRoads => portalsEnabled && mode.portals;
+
   /// Islands left in this world's road before the portal; null on an
   /// endless road.
-  int? get islandsLeft => portalsEnabled && !_world.plays
-      ? GameConfig.islandsPerWorld - (standing?.road ?? 0)
+  int? get islandsLeft => _hasRoads && !_world.plays
+      ? mode.roadLength - (standing?.road ?? 0)
       : null;
 
   /// Whether the match in the arena is being played.
@@ -473,18 +553,24 @@ class GameSession {
       _state = GameState.idle;
       return _match!.fling(pull);
     }
+    _hopping = false;
     if (_midAir) {
       _airThrows -= 1;
       _midAir = false;
     } else {
       ball.position = _launchOrigin;
-      _airThrows = _world.wide ? GameConfig.arenaAirThrows : 0;
+      _airThrows = _world.wide
+          ? GameConfig.arenaAirThrows
+          : _rules.swims
+          ? 1
+          : 0;
     }
     ball.velocity = _launchVelocity;
     _aimStart = null;
     _accumulator = 0;
     wallBounces = 0;
     _rollSpeed = 0;
+    _clockRuns = true;
     _state = GameState.flying;
     return true;
   }
@@ -502,7 +588,13 @@ class GameSession {
   /// Where a throw starts: the ball itself in mid-air.
   Vec2 get _throwOrigin => airborne ? ball.position : _launchOrigin;
 
-  Vec2 get _launchVelocity => _drag * (-launchSpeed / GameConfig.maxDrag);
+  Vec2 get _launchVelocity => throwOf(_drag);
+
+  /// How fast, and which way, a [drag] throws the ball right now.
+  Vec2 throwOf(Vec2 drag) {
+    final flung = drag * (-launchSpeed / GameConfig.maxDrag);
+    return _rules.mirrors ? Vec2(-flung.x, flung.y) : flung;
+  }
 
   /// The first moments of the flight the current drag would launch.
   List<Vec2> previewTrajectory() {
@@ -540,10 +632,7 @@ class GameSession {
   /// physics against the islands as they are now; null if it falls off the
   /// screen first. Tests and the bot use it to plan throws.
   ({Touchdown touch, Vec2 velocity})? predictLanding(Vec2 drag) {
-    final ball = Ball(
-      position: _throwOrigin,
-      velocity: drag * (-launchSpeed / GameConfig.maxDrag),
-    );
+    final ball = Ball(position: _throwOrigin, velocity: throwOf(drag));
     return _ahead((advance) {
       for (var tick = 1; tick <= 1200; tick++) {
         advance(tick);
@@ -562,12 +651,13 @@ class GameSession {
   ({Island? island, Vec2 at})? predictRest(Vec2 drag) {
     if (_state != GameState.idle && _state != GameState.aiming) return null;
     final saved = (standing, _state, _rollSpeed, _launchOrigin, _restSince);
+    final hop = (_hopping, _airThrows);
     final aim = (_aimStart, _drag, _dragLength, wallBounces);
     final at = ball.position;
     final speed = ball.velocity;
     try {
       ball.position = _launchOrigin;
-      ball.velocity = drag * (-launchSpeed / GameConfig.maxDrag);
+      ball.velocity = throwOf(drag);
       _rollSpeed = 0;
       _state = GameState.flying;
       return _ahead((advance) {
@@ -575,8 +665,7 @@ class GameSession {
           advance(tick);
           if (_state == GameState.flying) {
             if (_flightTick(ball) case final touch?) {
-              _state = GameState.idle;
-              _putDown(touch);
+              _state = _putDown(touch) ? GameState.flying : GameState.idle;
             }
             if (ball.position.y < cameraBottom - 2 && ball.velocity.y < 0) {
               return null;
@@ -597,6 +686,8 @@ class GameSession {
       _rollSpeed = saved.$3;
       _launchOrigin = saved.$4;
       _restSince = saved.$5;
+      _hopping = hop.$1;
+      _airThrows = hop.$2;
       _aimStart = aim.$1;
       _drag = aim.$2;
       _dragLength = aim.$3;
@@ -622,6 +713,7 @@ class GameSession {
       _moveIslands();
       _crumble();
       if (_lavaTop != null) _riseLava();
+      _runClock();
       if (_strayPortal?.closesAt case final closes?
           when closes <= _simulationTime) {
         _strayPortal = null;
@@ -636,6 +728,22 @@ class GameSession {
       }
       if (_match != null) _playMatch();
     }
+  }
+
+  /// The clock of a sprint.
+  void _runClock() {
+    final left = _timeLeft;
+    if (left == null ||
+        !_clockRuns ||
+        _state == GameState.warping ||
+        _state == GameState.gameOver) {
+      return;
+    }
+    _timeLeft = math.max(0, left - GameConfig.fixedDt);
+    if (_timeLeft! > 0) return;
+    _dropAim();
+    _rollSpeed = 0;
+    _state = GameState.gameOver;
   }
 
   void _fly() {
@@ -667,8 +775,15 @@ class GameSession {
     void Function()? onWall,
     void Function(Vec2 previous)? onStep,
   }) {
-    final previous = target.position;
+    var previous = target.position;
     if (_advance(target, GameConfig.fixedDt)) onWall?.call();
+    if (_rules.wraps) {
+      // Round the edge of the world: it came from beyond the other side.
+      final leap = target.position.x - previous.x;
+      if (leap.abs() > worldWidth / 2) {
+        previous += Vec2(worldWidth * leap.sign, 0);
+      }
+    }
     if (_touchdown(previous, target) case final touch?) return touch;
     final end = target.position;
     final travel = end - previous;
@@ -833,7 +948,10 @@ class GameSession {
 
   /// A step of free flight; returns whether a side wall bounced the ball.
   bool _advance(Ball target, double dt) {
-    target.velocity = target.velocity - Vec2(0, gravity * dt);
+    target.velocity = target.velocity + Vec2(wind * dt, -gravity * dt);
+    if (_rules.swims) {
+      target.velocity = target.velocity * (1 - GameConfig.waterDrag * dt);
+    }
     target.position = target.position + target.velocity * dt;
     final left = ballRadius;
     final right = worldWidth - ballRadius;
@@ -842,6 +960,13 @@ class GameSession {
     if (_world.wide && target.position.y > lid && target.velocity.y > 0) {
       target.position = Vec2(target.position.x, lid);
       target.velocity = Vec2(target.velocity.x, -target.velocity.y * 0.3);
+    }
+    if (_rules.wraps && target.position.y > _hillTop + 2 * ballRadius) {
+      // No walls, but down among the hills, where the sides do not meet.
+      final x = target.position.x;
+      final round = x < 0 ? worldWidth : (x > worldWidth ? -worldWidth : 0.0);
+      target.position = Vec2(x + round, target.position.y);
+      return false;
     }
     if (target.position.x >= left && target.position.x <= right) return false;
     final edge = target.position.x < left ? left : right;
@@ -900,8 +1025,9 @@ class GameSession {
   }
 
   /// Puts the ball down where it [touch]es. Inertia: it keeps part of its
-  /// speed along the ground and rolls on, much further on ice.
-  void _putDown(Touchdown touch) {
+  /// speed along the ground and rolls on, much further on ice. Returns
+  /// whether springy ground throws it up again instead.
+  bool _putDown(Touchdown touch) {
     final island = touch.island;
     final incoming = ball.velocity;
     final r = ballRadius;
@@ -918,14 +1044,27 @@ class GameSession {
     final along =
         (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
     final speed = along * rollKeep;
+    if (_rules.springs && -incoming.y > GameConfig.springFrom) {
+      _rollSpeed = 0;
+      ball.velocity = Vec2(speed, -incoming.y * GameConfig.springBack);
+      _hopping = true;
+      _airThrows = 1;
+      return true;
+    }
+    _hopping = false;
     _rollSpeed = speed.abs() > GameConfig.rollStopSpeed ? speed : 0;
     _startRollingIfLoose();
+    return false;
   }
+
+  /// Whether the ball is hopping on springy ground where it landed.
+  bool _hopping = false;
 
   void _land(Touchdown touch) {
     final island = touch.island;
     final fromTop = standingTop;
-    _putDown(touch);
+    final again = _hopping && island == standing;
+    final springs = _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
     _restSince = _simulationTime;
@@ -934,9 +1073,15 @@ class GameSession {
       island.crumbleStart ??= _simulationTime;
     }
     // Aimed in mid-air, it goes on being aimed from where it lies now.
-    if (!_midAir) _state = GameState.idle;
-    _midAir = false;
-    _airThrows = 0;
+    if (springs) {
+      if (!_midAir) _state = GameState.flying;
+    } else {
+      if (!_midAir) _state = GameState.idle;
+      _midAir = false;
+      _airThrows = 0;
+    }
+    // A hop on the spot is no new try.
+    if (again) return;
     // In the arena the grass is just grass: points hang in the air.
     if (_world.wide) return;
     final scored =
@@ -959,8 +1104,14 @@ class GameSession {
     lastAward = scoring.land(
       perfect: perfect,
       wallBounces: wallBounces,
-      multiplier: _world.scoreMultiplier,
+      multiplier: _rules.scoreMultiplier,
     );
+    if (_timeLeft case final left?) {
+      _timeLeft = math.min(
+        GameConfig.sprintTime,
+        left + GameConfig.sprintIsland,
+      );
+    }
     _maybeStrayPortal(island);
     awardTime = _simulationTime;
     _cameraFrom = cameraBottom;
@@ -1144,8 +1295,12 @@ class GameSession {
       island.lastX = island.x;
       island.lastTop = island.top;
     }
-    if (!_world.drifts) return;
-    _poseIslands(_simulationTime);
+    if (!_rules.moves) return;
+    if (_rules.sweeps && _state == GameState.aiming && !_midAir) {
+      _heldBack += GameConfig.fixedDt * (1 - GameConfig.sweepAiming);
+    }
+    if (_rules.sinks) _sink();
+    _poseIslands(_simulationTime - _heldBack);
     if (_state == GameState.idle || _state == GameState.aiming) _ride();
   }
 
@@ -1158,13 +1313,41 @@ class GameSession {
     }
   }
 
+  /// The sand gives way under a ball that rests on it, faster and faster,
+  /// until the island falls apart.
+  void _sink() {
+    final island = standing;
+    if (island == null ||
+        island.end ||
+        (_state != GameState.idle && _state != GameState.aiming) ||
+        _midAir) {
+      return;
+    }
+    island.sunk +=
+        (GameConfig.sinkSpeed + island.sunk * GameConfig.sinkGain) *
+        GameConfig.fixedDt;
+    if (island.sunk > GameConfig.sinkDepth && _ahead0 == 0) {
+      island.crumbleStart ??= _simulationTime;
+    }
+  }
+
   /// Puts moving islands where they are at [time]: on the Moon each one
   /// sways on its own slow loop about where it was made. The last island of
   /// a road stays put under its portal.
+  /// In the City of the Sun they glide from side to side, neighbours the
+  /// opposite way, and rest a moment at each end.
   void _poseIslands(double time) {
     for (final island in islands) {
-      if (island.end) continue;
+      if (_rules.sinks) island.top = island.baseTop - island.sunk;
+      if (island.end || !(_rules.drifts || _rules.sweeps)) continue;
       final t = time - island.motionStart;
+      if (_rules.sweeps) {
+        final side = island.id.isEven ? 1 : -1;
+        final pace = 0.8 + (hash(island.seed) & 255) / 255 * 0.5;
+        final swing = (math.sin(pace * t) * 1.25).clamp(-1.0, 1.0);
+        island.x = island.baseX + side * GameConfig.sweepX * swing;
+        continue;
+      }
       final h = hash(island.seed);
       final side = (h >> 16).isEven ? 1 : -1;
       final wx = 0.5 + (h & 255) / 255 * 0.3;
@@ -1178,27 +1361,37 @@ class GameSession {
   /// calls [tick], so a planned flight meets them where they will be; puts
   /// them back afterwards.
   T _ahead<T>(T Function(void Function(int ticks) tick) fly) {
-    if (!_world.drifts) return fly((_) {});
+    if (!_rules.moves) {
+      try {
+        return fly((ticks) => _ahead0 = ticks * GameConfig.fixedDt);
+      } finally {
+        _ahead0 = 0;
+      }
+    }
     final saved = [
       for (final island in islands)
-        (island.x, island.top, island.lastX, island.lastTop),
+        (island.x, island.top, island.lastX, island.lastTop, island.sunk),
     ];
     try {
       return fly((ticks) {
+        _ahead0 = ticks * GameConfig.fixedDt;
         for (final island in islands) {
           island.lastX = island.x;
           island.lastTop = island.top;
         }
-        _poseIslands(_simulationTime + ticks * GameConfig.fixedDt);
+        if (_rules.sinks) _sink();
+        _poseIslands(_simulationTime - _heldBack + _ahead0);
       });
     } finally {
+      _ahead0 = 0;
       for (var i = 0; i < islands.length; i++) {
         final pose = saved[i];
         islands[i]
           ..x = pose.$1
           ..top = pose.$2
           ..lastX = pose.$3
-          ..lastTop = pose.$4;
+          ..lastTop = pose.$4
+          ..sunk = pose.$5;
       }
     }
   }
@@ -1288,7 +1481,7 @@ class GameSession {
         multiplier:
             (match.homePoints - before) ~/
             GameConfig.goalPoints *
-            _world.scoreMultiplier,
+            _rules.scoreMultiplier,
       );
       awardTime = _simulationTime;
       landings += 1;
@@ -1316,7 +1509,6 @@ class GameSession {
   // ── islands ─────────────────────────────────────────────────────────────
 
   void _startRound() {
-    roundSeed = seed ?? _seeds.nextInt(1 << 31);
     _random = math.Random(roundSeed);
     islands.clear();
     debris.clear();
@@ -1357,10 +1549,7 @@ class GameSession {
   Island _nextIsland(Island? previous) {
     _worldIslands += 1;
     // A chase has no end to its road: its portal opens when it is won.
-    final end =
-        portalsEnabled &&
-        !_world.plays &&
-        _worldIslands >= GameConfig.islandsPerWorld;
+    final end = _hasRoads && !_world.plays && _worldIslands >= mode.roadLength;
     final hard = (_islandCount / GameConfig.difficultyIslands).clamp(0.0, 1.0);
     double lerp(double a, double b) => a + (b - a) * hard;
     final halfWidth =
@@ -1375,12 +1564,18 @@ class GameSession {
       GameConfig.islandGapHardMax,
     );
     final gap =
-        (gapMin + _random.nextDouble() * (gapMax - gapMin)) * _world.reachScale;
+        (gapMin + _random.nextDouble() * (gapMax - gapMin)) *
+        _rules.reachScale *
+        _rules.gapScale;
     final fromX = previous?.baseX ?? GameConfig.startX;
     final fromTop =
         previous?.baseTop ?? groundHeight(ground, GameConfig.startX);
     // Floating islands keep room to float in.
-    final drift = _world.drifts ? GameConfig.driftX : 0.0;
+    final drift = _rules.drifts
+        ? GameConfig.driftX
+        : _rules.sweeps
+        ? GameConfig.sweepX
+        : 0.0;
     final minX = halfWidth + GameConfig.islandEdgeMargin + drift;
     final maxX = GameConfig.worldWidth - minX;
     // Wherever the ball stops on this island, it must be able to rise past
@@ -1430,7 +1625,7 @@ class GameSession {
       cracked: !end && _worldIslands > 2 && crackRoll < crackedShare,
       end: end,
     );
-    island.motionStart = _simulationTime;
+    island.motionStart = _simulationTime - _heldBack;
     island.road = _worldIslands;
     return island;
   }
@@ -1498,11 +1693,28 @@ class GameSession {
     _strayPortal = null;
     _warpPortal = null;
     _warpSwitched = false;
-    _world = world;
-    _warpFrom = world;
     worldVisits = 0;
+    roundSeed = seed ?? _seeds.nextInt(1 << 31);
+    _lastRules = null;
+    // A round of chaos starts with the plain rules of home.
+    if (mode == GameMode.chaos && world.isHome) {
+      _world = world;
+      _rulesOf = world;
+      _rules = world.rules;
+    } else {
+      _setWorld(world);
+    }
+    _warpFrom = world;
+    _toured
+      ..clear()
+      ..add(world);
+    _finished = false;
+    _timeLeft = mode == GameMode.sprint ? GameConfig.sprintTime : null;
+    _clockRuns = false;
+    _heldBack = 0;
+    _hopping = false;
     _rollSpeed = 0;
-    _lavaTop = world.risingLava ? -GameConfig.lavaLag : null;
+    _lavaTop = _rules.risingLava ? -GameConfig.lavaLag : null;
     _lavaSince = _simulationTime;
     _match = null;
     _lastMade = null;
@@ -1592,17 +1804,26 @@ class GameSession {
   /// Where the next portal leads: any world but this one and the one the
   /// ball came from. The same for a round and its save.
   WorldId _randomWorld([int salt = 0]) {
-    final worlds = [
-      for (final world in WorldId.values)
-        if (world != _world && world != _warpFrom) world,
-    ];
+    // A tour goes on to where it has not been, and home when it has been
+    // everywhere.
+    final fresh = mode == GameMode.tour
+        ? mode.worlds.where((world) => !_toured.contains(world)).toList()
+        : null;
+    if (fresh != null && fresh.isEmpty) return WorldId.home;
+    if (mode == GameMode.single) return singleWorld;
+    final worlds =
+        fresh ??
+        [
+          for (final world in mode.worlds)
+            if (world != _world && world != _warpFrom) world,
+        ];
     final random = math.Random(hash(roundSeed + worldVisits * 7717 + salt));
     return worlds[random.nextInt(worlds.length)];
   }
 
   /// After a landing on a new island, now and then opens a stray portal.
   void _maybeStrayPortal(Island island) {
-    if (!portalsEnabled || island.end || _strayPortal != null) return;
+    if (!_hasRoads || island.end || _strayPortal != null) return;
     final random = math.Random(hash(roundSeed + island.id * 3571));
     if (random.nextDouble() >= strayPortalChance) return;
     openStrayPortal();
@@ -1750,6 +1971,12 @@ class GameSession {
       _warpPortal = null;
       _warpSwitched = false;
       _state = GameState.idle;
+      if (mode == GameMode.tour &&
+          _world.isHome &&
+          mode.worlds.every(_toured.contains)) {
+        _finished = true;
+        _state = GameState.gameOver;
+      }
     }
   }
 
@@ -1782,14 +2009,22 @@ class GameSession {
     for (final island in islands) {
       island.baseX = island.x;
       island.baseTop = island.top;
-      island.motionStart = _simulationTime;
+      island.sunk = 0;
+      island.motionStart = _simulationTime - _heldBack;
     }
-    _world = world;
     worldVisits += 1;
+    _setWorld(world);
+    if (!_toured.contains(world)) _toured.add(world);
+    if (_timeLeft case final left?) {
+      _timeLeft = math.min(
+        GameConfig.sprintTime,
+        left + GameConfig.sprintPortal,
+      );
+    }
     _worldIslands = 0;
     _worldSince = _simulationTime;
     _restSince = _simulationTime;
-    _lavaTop = _world.risingLava ? cameraBottom - GameConfig.lavaLag : null;
+    _lavaTop = _rules.risingLava ? cameraBottom - GameConfig.lavaLag : null;
     _lavaSince = _simulationTime;
     _match = null;
     _portalIsland = null;
@@ -1861,6 +2096,11 @@ class GameSession {
       'v': 1,
       'seed': roundSeed,
       'world': _world.name,
+      'mode': mode.name,
+      'single': singleWorld.name,
+      'rules': _rulesOf.name,
+      'timeLeft': _timeLeft,
+      'toured': [for (final world in _toured) world.name],
       'worldVisits': worldVisits,
       'worldIslands': _worldIslands,
       'islandCount': _islandCount,
@@ -1891,7 +2131,7 @@ class GameSession {
           [
             island.id,
             island.baseX,
-            island.baseTop,
+            island.baseTop - island.sunk,
             island.halfWidth,
             island.seed,
             island.cracked ? 1 : 0,
@@ -1908,9 +2148,28 @@ class GameSession {
   bool restore(Map<String, Object?> save) {
     try {
       if (save['v'] != 1) return false;
+      // Rounds saved before there were modes are journeys.
+      mode = GameMode.values.byName(save['mode'] as String? ?? 'journey');
+      singleWorld = WorldId.values.byName(save['single'] as String? ?? 'home');
       reset();
       roundSeed = save['seed']! as int;
       _world = WorldId.values.byName(save['world']! as String);
+      _rulesOf = switch (save['rules']) {
+        final String of => WorldId.values.byName(of),
+        _ => _world,
+      };
+      _lastRules = _rulesOf;
+      _rules = _rulesOf.rules;
+      if (mode == GameMode.flood && !_world.wide) _rules = _rules.withLava();
+      if (mode == GameMode.sprint) {
+        _timeLeft = (save['timeLeft']! as num).toDouble();
+        _clockRuns = _timeLeft! < GameConfig.sprintTime;
+      }
+      if (save['toured'] case final List<Object?> names) {
+        _toured
+          ..clear()
+          ..addAll(names.map((name) => WorldId.values.byName(name! as String)));
+      }
       worldVisits = save['worldVisits']! as int;
       _worldIslands = save['worldIslands']! as int;
       _islandCount = save['islandCount']! as int;
@@ -1963,7 +2222,7 @@ class GameSession {
               )
               ..visited = fields[6] == 1
               ..road = fields[8] as int;
-        island.motionStart = _simulationTime;
+        island.motionStart = _simulationTime - _heldBack;
         islands.add(island);
       }
       Island? byId(Object? id) =>
@@ -2006,7 +2265,7 @@ class GameSession {
       _worldSince = _simulationTime;
       _restSince = _simulationTime;
       final lava = save['lava'] as num?;
-      _lavaTop = _world.risingLava
+      _lavaTop = _rules.risingLava
           ? _cameraTo + (lava?.toDouble() ?? -GameConfig.lavaLag)
           : null;
       _lavaSince = _simulationTime;

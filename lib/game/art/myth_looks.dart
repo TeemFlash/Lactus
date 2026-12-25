@@ -1,0 +1,152 @@
+import '../../game_core/worlds.dart';
+
+/// The colours of a world of myth outside its sky and islands.
+class MythLook {
+  const MythLook({
+    required this.ground,
+    required this.dust,
+    required this.ink,
+    required this.bar,
+    required this.ride,
+    this.falling = false,
+  });
+
+  /// The starting hill, lightest first, as `groundFill` takes it.
+  final List<int> ground;
+
+  /// What a landing throws up.
+  final (int, int) dust;
+
+  /// The shadow of the score.
+  final int ink;
+
+  /// The system bar under the game.
+  final int bar;
+
+  /// The tiles that close over the screen on the way there.
+  final List<int> ride;
+
+  /// Whether those tiles fall from the top; otherwise they rise.
+  final bool falling;
+}
+
+/// Null for the older worlds, which have their own.
+MythLook? mythLook(WorldId world) => switch (world) {
+  WorldId.olympus => const MythLook(
+    ground: [
+      0xFFFFFFFF,
+      0xFFF4F4F8,
+      0xFFDDE6F4,
+      0xFFC2D2EA,
+      0xFFA8BEE0,
+      0xFF90AAD2,
+    ],
+    dust: (0xFFFFFFFF, 0xFFC2D2EA),
+    ink: 0xFF24407E,
+    bar: 0xFF8CA4D0,
+    ride: [0xFFFFFFFF, 0xFFF4E8D0, 0xFFF2C64A, 0xFF92C4EE, 0xFF4488D8],
+    falling: true,
+  ),
+  WorldId.asgard => const MythLook(
+    ground: [
+      0xFF9CE8B4,
+      0xFF4FB08C,
+      0xFF348A78,
+      0xFF2A6664,
+      0xFF244C54,
+      0xFF1E3846,
+    ],
+    dust: (0xFF7FD6A4, 0xFF76829F),
+    ink: 0xFF1E1C52,
+    bar: 0xFF141724,
+    ride: [0xFFFF7A7A, 0xFFFFE57A, 0xFF8EEB9A, 0xFF72DCF2, 0xFFC98CF4],
+    falling: true,
+  ),
+  WorldId.atlantis => const MythLook(
+    ground: [
+      0xFFFFF3CC,
+      0xFFDBC088,
+      0xFFA8A488,
+      0xFF6E8C88,
+      0xFF467480,
+      0xFF2C5A70,
+    ],
+    dust: (0xFFF2DDA4, 0xFFCFFFF6),
+    ink: 0xFF0E3256,
+    bar: 0xFF0D2634,
+    ride: [0xFFE8FFFA, 0xFF66DCE0, 0xFF269ABE, 0xFF175E8C, 0xFF0E3256],
+  ),
+  WorldId.underworld => const MythLook(
+    ground: [
+      0xFFBCB0CC,
+      0xFF766A90,
+      0xFF584E70,
+      0xFF423A58,
+      0xFF302A44,
+      0xFF221D32,
+    ],
+    dust: (0xFFBCB0CC, 0xFF56E0C8),
+    ink: 0xFF1A1334,
+    bar: 0xFF0D0918,
+    ride: [0xFF0C0818, 0xFF231B46, 0xFF3E3460, 0xFF246874, 0xFF56E0C8],
+  ),
+  WorldId.sands => const MythLook(
+    ground: [
+      0xFFFFF2C2,
+      0xFFF0C56E,
+      0xFFDCA652,
+      0xFFC08C4C,
+      0xFFA47244,
+      0xFF885A3C,
+    ],
+    dust: (0xFFFBDF96, 0xFFDCA652),
+    ink: 0xFF6A3A4C,
+    bar: 0xFF6A4048,
+    ride: [0xFFFFE8A0, 0xFFF0C56E, 0xFFDCA652, 0xFFB6824E, 0xFF7E5438],
+  ),
+  WorldId.tengri => const MythLook(
+    ground: [
+      0xFFF4F0A0,
+      0xFFB0C250,
+      0xFF88A040,
+      0xFF7C7C40,
+      0xFF8C5E40,
+      0xFF6C4834,
+    ],
+    dust: (0xFFB0C250, 0xFFA4724C),
+    ink: 0xFF0A4C84,
+    bar: 0xFF3C5434,
+    ride: [0xFF00AFCA, 0xFF1E9CD6, 0xFFFFD84A, 0xFFFFF0C0, 0xFF0A6CB4],
+    falling: true,
+  ),
+  WorldId.spirits => const MythLook(
+    ground: [
+      0xFFFFC8DC,
+      0xFF74B474,
+      0xFF4F9064,
+      0xFF4C6C64,
+      0xFF4E4C62,
+      0xFF3E354C,
+    ],
+    dust: (0xFFFFA8C8, 0xFF74B474),
+    ink: 0xFF3A1A50,
+    bar: 0xFF1A1426,
+    ride: [0xFFFFE4EE, 0xFFFFB0CC, 0xFFEC7CA8, 0xFF823E88, 0xFF22184E],
+    falling: true,
+  ),
+  WorldId.sun => const MythLook(
+    ground: [
+      0xFFC8F07C,
+      0xFF5CB44A,
+      0xFF3E9042,
+      0xFF4C6E44,
+      0xFF72605A,
+      0xFF5A4A4A,
+    ],
+    dust: (0xFF90D85C, 0xFFA6927A),
+    ink: 0xFF0F4A4E,
+    bar: 0xFF1C4440,
+    ride: [0xFFFFE066, 0xFFF4AC30, 0xFFC8A47C, 0xFF3E9042, 0xFF18687E],
+  ),
+  _ => null,
+};

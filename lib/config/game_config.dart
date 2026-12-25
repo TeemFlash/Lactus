@@ -235,6 +235,36 @@ abstract final class GameConfig {
   static const eruptionTime = 4.0;
   static const eruptionBoost = 1.8;
 
+  // Olympus: a ball that comes down on the clouds faster than [springFrom]
+  // is thrown up again with [springBack] of its speed.
+  static const springFrom = 4.0;
+  static const springBack = 0.5;
+
+  // Asgard: the wind pushes at up to [windPush] u/s² and blows to and fro
+  // every [windTurn] s.
+  static const windPush = 5.0;
+  static const windTurn = 9.0;
+
+  // Atlantis: the share of its speed the ball loses to the water a second.
+  static const waterDrag = 0.35;
+
+  // The Sands of Ra: an island goes down at [sinkSpeed] u/s, faster by
+  // [sinkGain] for every unit it has sunk, and falls apart at [sinkDepth].
+  static const sinkSpeed = 0.16;
+  static const sinkGain = 0.35;
+  static const sinkDepth = 1.2;
+
+  // The City of the Sun: islands glide [sweepX] u to each side, and at
+  // [sweepAiming] of their pace while the player aims.
+  static const sweepX = 0.8;
+  static const sweepAiming = 0.15;
+
+  // A sprint starts with [sprintTime] s, the most there can be; a new
+  // island gives [sprintIsland] back and a portal [sprintPortal].
+  static const sprintTime = 40.0;
+  static const sprintIsland = 1.5;
+  static const sprintPortal = 6.0;
+
   static const debugInput = bool.fromEnvironment('HOOPFLICK_DEBUG');
   static const debugEventLimit = 4;
   static const debugFontSize = 11.0;

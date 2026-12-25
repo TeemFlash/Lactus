@@ -40,7 +40,22 @@ Flying into a portal switches the state to warping: the ball is pulled in, and a
 | `fire` | 3 | 1 | 1 | no | yes | no | no | no | no |
 | `stadium` | 3 | 1 | 1 | no | no | no | no | yes | yes |
 
-`gravity` and `maxLaunchSpeed` follow the world. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
+The worlds of myth, `isMyth`, each have one rule of their own in `WorldRules`:
+
+| `WorldId` | `scoreMultiplier` | Rule |
+| --- | --- | --- |
+| `olympus` | 2 | `springs`: a landing faster than `springFrom` hops with `springBack` of its speed; the ball may be thrown out of the hop |
+| `asgard` | 2 | `windy`: `wind` pushes at up to `windPush`, to and fro every `windTurn` s |
+| `atlantis` | 2 | `swims`, gravity 0.5, reach 1.05, gaps 0.9: `waterDrag`, and one more throw in mid-flight |
+| `underworld` | 3 | `dark`: only drawing differs |
+| `sands` | 3 | `sinks`, gravity 1.5, reach 0.85: an island goes down under a resting ball and breaks at `sinkDepth` |
+| `tengri` | 2 | `wraps`: no walls, one side leads to the other |
+| `spirits` | 2 | `mirrors`: `throwOf(drag)` swaps left and right |
+| `sun` | 2 | `sweeps`: islands glide `sweepX` to each side, at `sweepAiming` of their pace while aiming |
+
+`GameSession.rules` are the rules in force: the world's own, unless the mode changes them. `GameMode` (`game_mode.dart`) is set in `mode` and takes effect with the next `reset()`: `journey`; `sprint` with `timeLeft`; `flood`, `rules.withLava()` everywhere; `chaos`, where each portal takes the rules of another world, `rulesOf`; `tour`, which counts `toured` and ends `finished`; `single`, in `singleWorld` with no portals. A snapshot keeps them.
+
+`gravity` and `maxLaunchSpeed` follow the rules. The launch speed scales by `speedScale`, √(gravityScale · reachScale), so on the Moon a full drag reaches 1.15 times as far and as high and the flight lasts about 1.7 times as long; islands spawned for home physics stay in reach. Landings score `ShotScore.land(..., multiplier:)`.
 
 ## Rolling
 

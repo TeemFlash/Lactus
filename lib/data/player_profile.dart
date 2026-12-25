@@ -34,6 +34,11 @@ class PlayerProfile extends ChangeNotifier {
       if (_highScores.isNotEmpty && _highScores.first > _bestScore) {
         _bestScore = _highScores.first;
       }
+      if (data['modeBest'] case final Map<String, dynamic> modes) {
+        for (final MapEntry(:key, :value) in modes.entries) {
+          if (value is int && value > 0) _modeBest[key] = value;
+        }
+      }
       final ball = switch (data['selectedBall']) {
         'coral' => 'lava',
         'gold' => 'snake',
@@ -91,6 +96,7 @@ class PlayerProfile extends ChangeNotifier {
 
   final SharedPreferences? _preferences;
   int _bestScore = 0;
+  final _modeBest = <String, int>{};
   List<int> _highScores = [];
   String _selectedBall = 'classic';
   String _selectedBackground = 'islands';
@@ -161,6 +167,15 @@ class PlayerProfile extends ChangeNotifier {
     await _save();
   }
 
+  /// The best score of a mode other than the journey, by its key.
+  int modeBest(String mode) => _modeBest[mode] ?? 0;
+
+  Future<void> recordModeScore(String mode, int score) async {
+    if (score <= modeBest(mode)) return;
+    _modeBest[mode] = score;
+    await _save();
+  }
+
   static bool _validPhotoPath(String path) =>
       path.startsWith('/') &&
       path.trim().length > 1 &&
@@ -177,6 +192,7 @@ class PlayerProfile extends ChangeNotifier {
         'islands': true,
         'bestScore': _bestScore,
         'highScores': _highScores,
+        'modeBest': _modeBest,
         'selectedBall': _selectedBall,
         'selectedBackground': _selectedBackground,
         'photoPath': _photoPath,

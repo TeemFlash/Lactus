@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/art/myth_islands.dart';
+import '../game/art/myth_looks.dart';
+import '../game_core/island_bodies.dart';
 import '../game_core/worlds.dart';
 
 /// What the pause and settings pages look like in each world.
@@ -189,12 +192,188 @@ class WorldMenuTheme {
     scenery: WorldId.stadium,
   );
 
+  /// Olympus: marble, sky and gold.
+  static const olympus = WorldMenuTheme(
+    background: Color(0xFF24407E),
+    card: Color(0xFF34559A),
+    cardBorder: Color(0xFFF2C64A),
+    ink: Color(0xFFFFFFFF),
+    muted: Color(0xFFB8CCEE),
+    title: Color(0xFFFFF0B0),
+    primary: Color(0xFF4488D8),
+    secondary: Color(0xFFB97C1E),
+    accent: Color(0xFFF2C64A),
+    choice: Color(0xFF2C4C8E),
+    choiceSelected: Color(0xFF4066AE),
+    choiceBorder: Color(0xFF5A7EC0),
+    switchThumb: Color(0xFFFFF0B0),
+    switchTrack: Color(0xFF4488D8),
+    switchOff: Color(0xFF5A6E9E),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.olympus,
+  );
+
+  /// Asgard: dusk, runes and golden roofs.
+  static const asgard = WorldMenuTheme(
+    background: Color(0xFF1C1A44),
+    card: Color(0xFF2E2C62),
+    cardBorder: Color(0xFFFFD85A),
+    ink: Color(0xFFF0F0FF),
+    muted: Color(0xFFA8A8D4),
+    title: Color(0xFFFFE8A0),
+    primary: Color(0xFF2E8C9E),
+    secondary: Color(0xFF8E5A36),
+    accent: Color(0xFF8CF4FF),
+    choice: Color(0xFF282650),
+    choiceSelected: Color(0xFF403E7C),
+    choiceBorder: Color(0xFF565494),
+    switchThumb: Color(0xFFFFD85A),
+    switchTrack: Color(0xFF2E8C9E),
+    switchOff: Color(0xFF4C4A72),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.asgard,
+  );
+
+  /// Atlantis: deep water, coral and light.
+  static const atlantis = WorldMenuTheme(
+    background: Color(0xFF0E3256),
+    card: Color(0xFF17506E),
+    cardBorder: Color(0xFF66DCE0),
+    ink: Color(0xFFE8FFFA),
+    muted: Color(0xFF8CC4CC),
+    title: Color(0xFFFFF3CC),
+    primary: Color(0xFF1E8CAC),
+    secondary: Color(0xFFC85A62),
+    accent: Color(0xFFFF9A8A),
+    choice: Color(0xFF144460),
+    choiceSelected: Color(0xFF22688A),
+    choiceBorder: Color(0xFF34809E),
+    switchThumb: Color(0xFFFFF3CC),
+    switchTrack: Color(0xFF1E8CAC),
+    switchOff: Color(0xFF3E6478),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.atlantis,
+  );
+
+  /// The Underworld: violet dark and cold fire.
+  static const underworld = WorldMenuTheme(
+    background: Color(0xFF120D24),
+    card: Color(0xFF251D42),
+    cardBorder: Color(0xFF56E0C8),
+    ink: Color(0xFFEEE8F8),
+    muted: Color(0xFF9A8EB8),
+    title: Color(0xFFC8FFF0),
+    primary: Color(0xFF228C8E),
+    secondary: Color(0xFF6A3CB8),
+    accent: Color(0xFF56E0C8),
+    choice: Color(0xFF1E1838),
+    choiceSelected: Color(0xFF382C5E),
+    choiceBorder: Color(0xFF4C3E76),
+    switchThumb: Color(0xFFC8FFF0),
+    switchTrack: Color(0xFF228C8E),
+    switchOff: Color(0xFF443A60),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.underworld,
+  );
+
+  /// The Sands of Ra: evening sand and lapis.
+  static const sands = WorldMenuTheme(
+    background: Color(0xFF5A3044),
+    card: Color(0xFF7C4650),
+    cardBorder: Color(0xFFF0C56E),
+    ink: Color(0xFFFFF2DC),
+    muted: Color(0xFFDCB098),
+    title: Color(0xFFFFE27A),
+    primary: Color(0xFF22709E),
+    secondary: Color(0xFFB0602C),
+    accent: Color(0xFFFFE05A),
+    choice: Color(0xFF6C3C4A),
+    choiceSelected: Color(0xFF96584E),
+    choiceBorder: Color(0xFFB07858),
+    switchThumb: Color(0xFFFFE27A),
+    switchTrack: Color(0xFF22709E),
+    switchOff: Color(0xFF86605E),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.sands,
+  );
+
+  /// Tengri: the great blue sky and the sun.
+  static const tengri = WorldMenuTheme(
+    background: Color(0xFF0A5A8C),
+    card: Color(0xFF1674A8),
+    cardBorder: Color(0xFFFFD84A),
+    ink: Color(0xFFF4FCFF),
+    muted: Color(0xFFA8D8E8),
+    title: Color(0xFFFFE98A),
+    primary: Color(0xFF00A0BC),
+    secondary: Color(0xFFC04434),
+    accent: Color(0xFFFFD84A),
+    choice: Color(0xFF106698),
+    choiceSelected: Color(0xFF2286B8),
+    choiceBorder: Color(0xFF48A0CC),
+    switchThumb: Color(0xFFFFE98A),
+    switchTrack: Color(0xFF00AFCA),
+    switchOff: Color(0xFF3E7898),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.tengri,
+  );
+
+  /// The Land of Spirits: a spring night and red lacquer.
+  static const spirits = WorldMenuTheme(
+    background: Color(0xFF22184E),
+    card: Color(0xFF3A2468),
+    cardBorder: Color(0xFFFFB0CC),
+    ink: Color(0xFFFFF0F6),
+    muted: Color(0xFFC0A0CC),
+    title: Color(0xFFFFDCE8),
+    primary: Color(0xFFC23860),
+    secondary: Color(0xFF6A4C9C),
+    accent: Color(0xFFFFB84C),
+    choice: Color(0xFF301E5A),
+    choiceSelected: Color(0xFF542E7E),
+    choiceBorder: Color(0xFF74489A),
+    switchThumb: Color(0xFFFFDCE8),
+    switchTrack: Color(0xFFC23860),
+    switchOff: Color(0xFF5A4678),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.spirits,
+  );
+
+  /// The City of the Sun: jungle, stone and gold.
+  static const sun = WorldMenuTheme(
+    background: Color(0xFF12403E),
+    card: Color(0xFF1E5A50),
+    cardBorder: Color(0xFFF6C23C),
+    ink: Color(0xFFFBF4DC),
+    muted: Color(0xFF9CC4A4),
+    title: Color(0xFFFFE066),
+    primary: Color(0xFF2E8C4A),
+    secondary: Color(0xFFB46E24),
+    accent: Color(0xFFF6C23C),
+    choice: Color(0xFF184C46),
+    choiceSelected: Color(0xFF2A6E58),
+    choiceBorder: Color(0xFF44886C),
+    switchThumb: Color(0xFFFFE066),
+    switchTrack: Color(0xFF2E8C4A),
+    switchOff: Color(0xFF4A6E64),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.sun,
+  );
+
   static WorldMenuTheme of(WorldId world) => switch (world) {
     WorldId.home => home,
     WorldId.ice => ice,
     WorldId.moon => moon,
     WorldId.fire => fire,
     WorldId.stadium => stadium,
+    WorldId.olympus => olympus,
+    WorldId.asgard => asgard,
+    WorldId.atlantis => atlantis,
+    WorldId.underworld => underworld,
+    WorldId.sands => sands,
+    WorldId.tengri => tengri,
+    WorldId.spirits => spirits,
+    WorldId.sun => sun,
   };
 }
 
@@ -234,6 +413,13 @@ class MenuScenery extends CustomPainter {
       WorldId.moon => (90, const [Color(0x88FFFFFF), Color(0x55C59BFF)]),
       WorldId.fire => (44, const [Color(0x88FFB347), Color(0x66FF6A1A)]),
       WorldId.stadium => (40, const [Color(0x99FFE9A0), Color(0x88FFFFFF)]),
+      final myth => (
+        48,
+        [
+          for (final color in mythLook(myth)!.ride.take(2))
+            Color(color).withValues(alpha: 0.4),
+        ],
+      ),
     };
     for (var i = 0; i < specks; i++) {
       final x = random.nextDouble() * size.width;
@@ -254,6 +440,7 @@ class MenuScenery extends CustomPainter {
 
     if (world == WorldId.moon) _meteorite(canvas, size, dot);
     if (world == WorldId.stadium) _ring(size, dot);
+    if (world.isMyth) _landmark(size, dot);
     _ground(canvas, size, random, dot);
   }
 
@@ -304,6 +491,25 @@ class MenuScenery extends CustomPainter {
     }
   }
 
+  /// Something that stands on the islands of a world of myth, large, in the
+  /// corner.
+  void _landmark(
+    Size size,
+    void Function(double, double, Color, [double]) dot,
+  ) {
+    final sprite = islandProps(islandStyleOf(world))!.large.first;
+    final left = size.width - (sprite.width + 4) * _pixel;
+    final top = size.height - (sprite.height + 6) * _pixel;
+    for (var y = 0; y < sprite.height; y++) {
+      for (var x = 0; x < sprite.width; x++) {
+        final color = sprite.at(x, y);
+        if (color != 0) {
+          dot(left + x * _pixel, top + y * _pixel, Color(color));
+        }
+      }
+    }
+  }
+
   /// A strip of the world's ground along the bottom edge.
   void _ground(
     Canvas canvas,
@@ -336,6 +542,11 @@ class MenuScenery extends CustomPainter {
         const Color(0xFF9AE28A),
         const Color(0xFF388A44),
         const Color(0xFF5CB866),
+      ),
+      final myth => (
+        Color(mythLook(myth)!.ground[0]),
+        Color(mythLook(myth)!.ground[4]),
+        Color(mythLook(myth)!.ground[2]),
       ),
     };
     var height = 7;

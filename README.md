@@ -12,6 +12,7 @@
   <p>
     <a href="#how-to-play">How to play</a> ·
     <a href="#portals-and-worlds">Worlds</a> ·
+    <a href="#game-modes">Modes</a> ·
     <a href="#star-challenges">Challenges</a> ·
     <a href="#your-ball-your-court">Customization</a> ·
     <a href="#run-it">Run it</a>
@@ -58,7 +59,7 @@ Jumping over an island scores only the island you land on; the ones you skipped 
 
 ## Portals and worlds
 
-In a classic round every world is a road of 12 islands. The last one is wide and safe, and over it hangs a portal; there are no more islands above, so the only way on is to jump in. Which world it leads to is random: any but the one the ball is in and the one it just came from. The Wizard Stadium has no last island: there the phone turns on its side, two teams of wizards on brooms play a match, and the portal opens once yours has won it; the climb then starts again from the hill, upright and with the score kept. The view through the portal and the mark above it say where it leads. Fly in and the screen closes over the ball in the style of that world; when it opens again, the ball stands on the island it jumped from, in the new world. The score carries on. Challenges have no portals: their road never ends.
+In a journey every world is a road of 12 islands. The last one is wide and safe, and over it hangs a portal; there are no more islands above, so the only way on is to jump in. Which world it leads to is random: any but the one the ball is in and the one it just came from. The Wizard Stadium has no last island: there the phone turns on its side, two teams of wizards on brooms play a match, and the portal opens once yours has won it; the climb then starts again from the hill, upright and with the score kept. The view through the portal and the mark above it say where it leads. Fly in and the screen closes over the ball in the style of that world; when it opens again, the ball stands on the island it jumped from, in the new world. The score carries on. Challenges have no portals: their road never ends.
 
 On rare landings (one in 20) a stray portal suddenly opens right beside the ball, leading somewhere at random. It closes after 7 seconds, so jump in at once or let it go.
 
@@ -73,6 +74,14 @@ Islands are solid rock, pixel for pixel: a ball that hits one from below or from
 | The Moon | The Earth in black space, a crescent above | Points ×2. Gravity is 40% of home, so jumps go a little further and hang in the air much longer. Instead of islands the ball jumps on ten things that came loose from somewhere, or somewhen, drawn at twice the detail of the rest: a time machine built from a sofa, a pocket watch leaking time, a tourist's suitcase with the tourist inside, a toaster that flies, a town at night under a wind-up glass dome, a visitor asleep in a poor disguise, a telephone that looks back, a hat with a crew, a snail with a clockwork shell and a croissant with portholes. None has a level top: the ball hops on the drawn outline, rolls down into the hollows and falls off the edges; the same one never follows itself. They float weightless, swaying slowly up and down and from side to side, and carry the ball with them; the preview shows where they will be. The sky is the real one: 766 catalogue stars in their places, with their true brightness and colour, the Milky Way where it runs, and the constellations round the Earth in Aries (Orion, Taurus with the Pleiades, Perseus, the Great Dog with Sirius) in thin, faint lines. The Earth turns slowly among them while a second Earth from another reality, violet and rust-red, drifts closer; 26 seconds after the ball arrives they touch, a seam of lava opens between them, both stop turning, and pieces of the two crusts float gently away. Below lies the bare grey Moon in low sunlight, craters inside craters, with the flag of Kazakhstan on its pole (planted where nothing hides it as the ball arrives, or on the hill beside the ball when a round starts here) and Baron Crater, the game's own hapless villain, who has become the Moon's first pop star and dances beside his crashed teapot rocket; a star iris closes on the portal on the way in |
 | Ember Lands | The smoke of the volcano, a flame above | Points ×3. Lava rises from below. It starts just under the screen, creeps up a little faster every second you stay, and never drops far behind as you climb; it waits while the ball rides a portal. If it reaches the ball, the round is over. Islands close above the lava crumble into it. Every 14 seconds the volcano erupts for 4: the sky flashes, a fountain of lava and glowing bombs fly from the crater, rivers of lava run down its flanks, an ash column rises, and the lava below climbs 1.8 times as fast. Dark stone islands with glowing veins, dripping lava and small fires, a volcano with streaked flanks and lava running down them, a billowing column of smoke lit orange from below, long cloud banks lit from beneath and rising embers; flames lick up over the screen on the way in |
 | Wizard Stadium | The striped pitch, a goal ring above | Points ×3, played with the phone on its side. Two teams of wizards on brooms, yours marked in orange and the other in blue, play a match, seven a side: three strikers, two stormers, a warden and a tracker. The red ball through any of the other team's three rings is 10 points; the warden guards them, and the team that conceded brings the ball back into play. Two spiked balls fly about and daze whoever they hit, who drops the ball; stormers send them at the others with their hammers. The winged ball shows itself now and then; only a tracker can catch it, for 150 points, and that ends the match. There is no clock, and the team with more points wins, whoever caught the winged ball. You play with single throws: the arrow shows what the next drag throws. With the ball it is the ball, to a team mate or at a ring; without it, a spiked ball from a stormer's hammer; near the winged ball, your tracker. An opponent that means to take the ball winds up first (a "!" and a closing ring): throw it in time, and one that rams you after that gives you a free throw against the warden alone. Every goal also counts for the round like a landing. Win and a portal opens in the middle; lose and the round is over. The stadium, the wizards and the balls are the owner's own picture: its five wizards and its balls come alive where they are painted |
+| Olympus | The mountain of the gods, a bolt above | Points ×2. The islands rest on cloud: a ball that comes down hard is thrown up again with half its speed, and may be thrown on out of the hop. Marble temples over a sea of cloud |
+| Asgard | The world tree, a rune wheel above | Points ×2. A wind blows one way, dies down and turns, there and back in nine seconds; the streaks in the air show it and the preview counts it in. The world tree, a rainbow bridge, golden halls and two ravens |
+| Atlantis | The sunken city, a trident above | Points ×2. Under water the ball sinks slowly, the water slows it down, and one more throw may be made on the way. Weeds, shoals, a whale and the lord of the sea |
+| The Underworld | The fortress of the dead, a skull above | Points ×3. It is dark: the ball lights what is near it, and the islands and portals only glow. A fortress, a three-headed hound and a ferryman |
+| Sands of Ra | The pyramids, an ankh above | Points ×3. The ball is one and a half times as heavy, and an island sinks under it, faster and faster, until it falls apart. Pyramids, a sphinx and the boat of the sun |
+| Sky of Tengri | The steppe, a sun above | Points ×2. There are no side walls: a ball that flies out on one side comes back in on the other. The tree of life with its golden egg, yurts and a winged horse under snowy peaks |
+| Land of Spirits | The lake, a red gate above | Points ×2. Left and right are swapped, as in a mirror: the ball flies to the side it was pulled to. A great moon, a pagoda, cherry boughs and paper lanterns |
+| City of the Sun | The stepped pyramid, a pyramid above | Points ×2. The islands glide from side to side, but while you aim they almost stop. A stone calendar turns in the sky and a feathered serpent winds across |
 
 Close the app or leave it mid-round and the climb is kept: the next launch opens the pause menu on the same island with the same score and world, ready to carry on. A round that is over is not kept.
 
@@ -88,11 +97,47 @@ Close the app or leave it mid-round and the climb is kept: the next launch opens
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/stadium.png" width="480" alt="Wizard Stadium, with the phone on its side: two teams of wizards on brooms round the red ball, over a striped pitch with gold goal rings, towers hung with chequered cloth and wooden stands full of spectators, with the points of both teams at the top"><br><b>Wizard Stadium</b></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/olympus.png" width="230" alt="Marble temples on a mountain above the clouds"><br><b>Olympus</b></td>
+    <td align="center"><img src="docs/screenshots/asgard.png" width="230" alt="The world tree, a rainbow and golden halls"><br><b>Asgard</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/atlantis.png" width="230" alt="A sunken city with fish and a whale"><br><b>Atlantis</b></td>
+    <td align="center"><img src="docs/screenshots/underworld.png" width="230" alt="A dark cavern lit round the ball, with a fortress over a glowing river"><br><b>The Underworld</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/sands.png" width="230" alt="Pyramids and a sphinx under a huge sun"><br><b>Sands of Ra</b></td>
+    <td align="center"><img src="docs/screenshots/tengri.png" width="230" alt="A tree with a golden egg, yurts and a winged horse"><br><b>Sky of Tengri</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/spirits.png" width="230" alt="A great moon over a snowy cone, a pagoda and a red gate"><br><b>Land of Spirits</b></td>
+    <td align="center"><img src="docs/screenshots/sun.png" width="230" alt="A stepped pyramid under a stone calendar"><br><b>City of the Sun</b></td>
+  </tr>
 </table>
 
 Portals are drawn in code on the same pixel grid (`lib/game/art/spark_portal.dart`): a spark races round and draws a ring of fire, the ring opens onto a view of the world beyond, and sparks fly off along its edge and fall in arcs.
 
 The game starts in **Pixel Lands**: a pixel sky with clouds and a sun over a grassy hill with tall trees and a lantern-lit cave, from the owner's Gemini picture. The sky drifts at half the camera's speed while the hill stays put. The floating islands are generated in code in the same style: thick bumpy grass caps, soil wedges with a lit rim, hanging roots, rocks, vines, tall grass and flowers. Ice Peak and the Ember Lands reuse the shapes and draw them as snow over glacier ice with icicles or as ash over dark stone with glowing cracks; over the Moon float objects instead. Their skies are drawn in code too, on the same pixel grid; the stadium is the owner's picture.
+
+## Game modes
+
+MODES on the main menu opens the list. Each mode, and each dimension played on its own, keeps its own record. Tapping past the buttons on the main menu starts a Journey.
+
+| Mode | Rules |
+| --- | --- |
+| Journey | The game as described above: roads of 12 islands, portals to anywhere, and it lasts until the ball falls |
+| Sprint | 40 seconds that start with the first throw. A new island gives 1.5 seconds back and a portal 6, never above 40. Roads are 8 islands long |
+| Flood | Lava rises in every dimension, on top of its own rules |
+| Chaos | Every portal shuffles the rules: the look of one dimension with the rules of another. Roads are 6 islands long |
+| Grand Tour | Through every dimension once, on roads of 5 islands, and back home to finish |
+| One Dimension | An endless road in the dimension you pick |
+
+The Wizard Stadium turns up only in a journey or picked on its own.
+
+<p align="center">
+  <img src="docs/screenshots/modes.png" width="280" alt="The list of modes: Journey, Sprint, Flood, Chaos and Grand Tour, with records">
+  <img src="docs/screenshots/dimensions.png" width="280" alt="The list of dimensions, each with its sign and its rule">
+</p>
 
 ## Star challenges
 
@@ -203,7 +248,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **244 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in all four styles, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, things over the Moon that float, carry the ball, make it hop and let it roll off, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, double points away from home and triple in the Ember Lands, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays, the real stars over the Moon, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, the screen turning on its side and back, the match in the Wizard Stadium (the roles, goals through each ring, saves, the winged ball and who may catch it, points deciding the match, spiked balls, a wind-up and a lunge, a foul and its free throw, what a drag throws, a bot that mostly wins and an idle side that always loses, a round saved mid-match, and the points and game over card on screen), scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
+Both checks were run before publication: no analyzer issues and **271 tests passed**. Coverage includes physics and wall bounces, landings from above, island generation in every style, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, things over the Moon that float, carry the ball, make it hop and let it roll off, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, the rule of each mythical dimension and a bot that climbs through all of them, every mode with its clock, end and record, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays, the real stars over the Moon, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, the screen turning on its side and back, the match in the Wizard Stadium (the roles, goals through each ring, saves, the winged ball and who may catch it, points deciding the match, spiked balls, a wind-up and a lunge, a foul and its free throw, what a drag throws, a bot that mostly wins and an idle side that always loses, a round saved mid-match, and the points and game over card on screen), scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
 
 ### Build for Android
 

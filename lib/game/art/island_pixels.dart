@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'moon_objects.dart';
+import 'myth_islands.dart';
 import 'pixel_image.dart';
 
 export 'pixel_image.dart';
@@ -130,7 +131,20 @@ const fireIslands = IslandPalette(
 );
 
 /// The look of an island in each world.
-enum IslandStyle { pixelLands, ice, moon, fire }
+enum IslandStyle {
+  pixelLands,
+  ice,
+  moon,
+  fire,
+  olympus,
+  asgard,
+  atlantis,
+  underworld,
+  sands,
+  tengri,
+  spirits,
+  sun,
+}
 
 /// One generated island: its pixels plus where the walkable top sits.
 class IslandPixels {
@@ -268,6 +282,14 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.pixelLands || IslandStyle.moon => pixelLandsIslands,
   IslandStyle.ice => iceIslands,
   IslandStyle.fire => fireIslands,
+  IslandStyle.olympus => olympusIslands,
+  IslandStyle.asgard => asgardIslands,
+  IslandStyle.atlantis => atlantisIslands,
+  IslandStyle.underworld => underworldIslands,
+  IslandStyle.sands => sandsIslands,
+  IslandStyle.tengri => tengriIslands,
+  IslandStyle.spirits => spiritsIslands,
+  IslandStyle.sun => sunIslands,
 };
 
 class _IslandBuilder {
@@ -350,6 +372,8 @@ class _IslandBuilder {
         _lavaDrips();
         if (random.nextDouble() < 0.45) _rock();
         _fireTop();
+      default:
+        _paintMyth(islandProps(style)!);
     }
     if (cracked) _cracks();
     return IslandPixels(
@@ -910,6 +934,169 @@ class _IslandBuilder {
       image.put(x + i, y - 3, i == 0 ? spot : cap);
     }
     image.put(x - 1, y - 2, spot);
+  }
+
+  // ── the worlds of myth ──────────────────────────────────────────────────
+
+  void _paintMyth(IslandProps props) {
+    _paintSoil();
+    if (props.blocks) _blocks();
+    _carve(props.glyphs);
+    switch (style) {
+      case IslandStyle.olympus:
+        _paintSnow();
+        _cloudTop();
+      case IslandStyle.atlantis || IslandStyle.sands || IslandStyle.underworld:
+        _paintSnow();
+      default:
+        _paintCap();
+        _moss();
+    }
+    switch (style) {
+      case IslandStyle.olympus:
+        _cloudUnder();
+      case IslandStyle.sands || IslandStyle.underworld:
+        _lavaDrips();
+      case IslandStyle.atlantis || IslandStyle.sun:
+        _roots();
+        _vines();
+      default:
+        _roots();
+    }
+    if (props.hanging case final thing?) _hang(thing);
+    _place(props);
+    if (style == IslandStyle.tengri || style == IslandStyle.sun) _grass();
+  }
+
+  /// Cut stones laid in rows, each with a lit top edge and dark joints.
+  void _blocks() {
+    final wide = style == IslandStyle.sun ? 9 : 8;
+    const tall = 6;
+    final shift = random.nextInt(wide);
+    for (var y = y0; y < image.height; y++) {
+      final row = (y - y0) ~/ tall;
+      final inRow = (y - y0) % tall;
+      for (var x = 0; x < image.width; x++) {
+        if (_kind(x, y) != 2 || image.at(x, y) == p.soilOutline) continue;
+        final inStone = (x + shift + (row.isOdd ? wide ~/ 2 : 0)) % wide;
+        final now = p.soil.indexOf(image.at(x, y));
+        if (now < 0) continue;
+        final tone = inRow == 0 || inStone == 0
+            ? now + 2
+            : inRow == 1 || inStone == 1
+            ? now - 1
+            : now;
+        image.put(x, y, p.soil[tone.clamp(0, p.soil.length - 1)]);
+      }
+    }
+  }
+
+  /// Signs cut into the body wherever a whole one fits.
+  void _carve(List<Sprite> glyphs) {
+    if (glyphs.isEmpty) return;
+    var x = x0 + 4 + random.nextInt(5);
+    while (x < x0 + w - 8) {
+      final glyph = glyphs[random.nextInt(glyphs.length)];
+      final y = y0 + thickness + 4 + random.nextInt(3);
+      var fits = true;
+      for (var j = -1; j <= glyph.height && fits; j++) {
+        for (var i = -1; i <= glyph.width; i++) {
+          if (_kind(x + i, y + j) != 2 ||
+              image.at(x + i, y + j) == p.soilOutline) {
+            fits = false;
+            break;
+          }
+        }
+      }
+      if (fits) _stamp(glyph, x, y, over: true);
+      x += glyph.width + 2 + random.nextInt(4);
+    }
+  }
+
+  void _stamp(Sprite sprite, int x, int y, {bool over = false}) {
+    for (var j = 0; j < sprite.height; j++) {
+      for (var i = 0; i < sprite.width; i++) {
+        final color = sprite.at(i, j);
+        if (color == 0) continue;
+        over
+            ? image.put(x + i, y + j, color)
+            : image.under(x + i, y + j, color);
+      }
+    }
+  }
+
+  /// One large thing on an island with room for it, and small ones beside.
+  void _place(IslandProps props) {
+    final taken = List.filled(w, false);
+    bool place(Sprite sprite, int at) {
+      if (at < 1 || at + sprite.width > w - 1) return false;
+      for (var i = -1; i <= sprite.width; i++) {
+        if (taken[(at + i).clamp(0, w - 1)]) return false;
+      }
+      _stamp(sprite, x0 + at, y0 - sprite.height);
+      for (var i = 0; i < sprite.width; i++) {
+        taken[at + i] = true;
+      }
+      return true;
+    }
+
+    final large = props.large[random.nextInt(props.large.length)];
+    if (w - 4 > large.width) {
+      place(large, 2 + random.nextInt(math.max(1, w - 3 - large.width)));
+    }
+    for (var i = 0; i < 1 + w ~/ 20; i++) {
+      final small = props.small[random.nextInt(props.small.length)];
+      place(small, random.nextInt(w));
+    }
+  }
+
+  /// Things on lines under the island.
+  void _hang(Sprite thing) {
+    for (var i = 0; i < 1 + w ~/ 30; i++) {
+      final cx = _range(3, w - 4);
+      if (bodyBottom[cx] < 0) continue;
+      final y = y0 + bodyBottom[cx];
+      final line = _range(2, 6);
+      if (y + line + thing.height >= image.height) continue;
+      for (var k = 0; k < line; k++) {
+        image.under(x0 + cx, y + k, p.soilOutline);
+      }
+      _stamp(thing, x0 + cx - thing.width ~/ 2, y + line);
+    }
+  }
+
+  /// Cloud billows a little over the marble's edge.
+  void _cloudTop() {
+    final g = p.grass;
+    for (final (from, side) in [(0, 1), (w - 1, -1)]) {
+      for (var k = 0; k < _range(4, 7); k++) {
+        final cx = from + side * k;
+        image.under(x0 + cx, y0 - 1, k.isEven ? g[2] : g[3]);
+      }
+    }
+  }
+
+  /// Puffs of cloud that the island floats on.
+  void _cloudUnder() {
+    final g = p.grass;
+    for (var i = 0; i < 2 + w ~/ 10; i++) {
+      final cx = _range(3, w - 4);
+      final base = y0 + math.max<int>(bodyBottom[cx], capBottom[cx]);
+      final rx = _range(4, 7 + w ~/ 14);
+      final ry = _range(2, 4);
+      for (var j = -ry; j <= ry; j++) {
+        for (var k = -rx; k <= rx; k++) {
+          final d = k * k / (rx * rx) + j * j / (ry * ry);
+          if (d > 1) continue;
+          final lit = k / rx * 0.4 + j / ry;
+          image.under(
+            x0 + cx + k,
+            base + 1 + j,
+            lit < -0.3 ? g[0] : (lit < 0.25 ? g[2] : (lit < 0.7 ? g[3] : g[4])),
+          );
+        }
+      }
+    }
   }
 
   // ── Ice Peak ────────────────────────────────────────────────────────────

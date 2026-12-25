@@ -85,6 +85,14 @@ IslandStyle islandStyleOf(WorldId world) => switch (world) {
   WorldId.ice => IslandStyle.ice,
   WorldId.moon => IslandStyle.moon,
   WorldId.fire => IslandStyle.fire,
+  WorldId.olympus => IslandStyle.olympus,
+  WorldId.asgard => IslandStyle.asgard,
+  WorldId.atlantis => IslandStyle.atlantis,
+  WorldId.underworld => IslandStyle.underworld,
+  WorldId.sands => IslandStyle.sands,
+  WorldId.tengri => IslandStyle.tengri,
+  WorldId.spirits => IslandStyle.spirits,
+  WorldId.sun => IslandStyle.sun,
 };
 
 /// Art pixels across an island [halfWidth] u wide on each side.

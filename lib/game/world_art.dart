@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../config/game_config.dart';
 import '../game_core/worlds.dart';
+import 'art/myth_looks.dart';
 import 'art/noise.dart';
 
 export 'art/noise.dart' show hash01;
@@ -197,6 +198,38 @@ void paintWarpTransition(
         k: k,
         focus: focus ?? Offset(size.width / 2, size.height * 0.45),
       );
+    default:
+      _tiles(canvas, size, mythLook(to)!, closing: closing, k: k);
+  }
+}
+
+/// Slanted tiles in the colours of a world of myth come in from the top or
+/// the bottom, a ragged front, and go on out the other side.
+void _tiles(
+  Canvas canvas,
+  Size size,
+  MythLook look, {
+  required bool closing,
+  required double k,
+}) {
+  final paint = Paint()..isAntiAlias = false;
+  const columns = 18;
+  final cell = size.width / columns;
+  final rows = (size.height / cell).ceil();
+  for (var y = 0; y < rows; y++) {
+    for (var x = 0; x < columns; x++) {
+      final down = (y + (x - columns / 2).abs() * 0.7) / (rows + 7);
+      final along = look.falling ? down : 1 - down;
+      final order = along * 0.8 + hash01(x, y, 63) * 0.2;
+      if (closing ? order > k * 1.02 : order <= k) continue;
+      final shade =
+          (y * 0.35 + x * 0.12 + hash01(x, y, 64) * 1.6) % look.ride.length;
+      paint.color = Color(look.ride[shade.floor()]);
+      final rect = Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5);
+      canvas.drawRect(rect, paint);
+      paint.color = const Color(0x2EFFFFFF);
+      canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell / 6), paint);
+    }
   }
 }
 

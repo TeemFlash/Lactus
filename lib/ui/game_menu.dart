@@ -7,11 +7,23 @@ import 'package:flutter/services.dart';
 import '../data/app_language.dart';
 import '../data/challenges.dart';
 import '../data/customization_catalog.dart';
+import '../data/mode_catalog.dart';
 import '../data/player_profile.dart';
+import '../game_core/game_mode.dart';
+import '../game_core/worlds.dart';
 import 'menu_theme.dart';
 import 'pixel_border.dart';
 
-enum MenuPage { home, pause, balls, backgrounds, records, settings, challenges }
+enum MenuPage {
+  home,
+  pause,
+  balls,
+  backgrounds,
+  records,
+  settings,
+  challenges,
+  modes,
+}
 
 class GameMenu extends StatelessWidget {
   const GameMenu({
@@ -26,6 +38,8 @@ class GameMenu extends StatelessWidget {
     required this.onPickPhoto,
     required this.onPage,
     required this.onChallenge,
+    this.onMode,
+    this.best,
     this.onRestart,
     this.importingPhoto = false,
     this.theme = WorldMenuTheme.classic,
@@ -41,6 +55,12 @@ class GameMenu extends StatelessWidget {
   final VoidCallback onPickPhoto;
   final ValueChanged<MenuPage> onPage;
   final ValueChanged<String> onChallenge;
+
+  /// Starts a round in a mode, in the given dimension for a single one.
+  final void Function(GameMode mode, WorldId? world)? onMode;
+
+  /// The record of the mode being played; the journey's when null.
+  final int? best;
 
   /// Starts the round over from the pause menu.
   final VoidCallback? onRestart;
@@ -110,6 +130,7 @@ class GameMenu extends StatelessWidget {
                         MenuPage.records => _records(),
                         MenuPage.settings => _settings(context),
                         MenuPage.challenges => _challenges(context),
+                        MenuPage.modes => _modes(context),
                       },
                     ),
                   ),
@@ -144,6 +165,8 @@ class GameMenu extends StatelessWidget {
   // * Proximity: things that belong together sit together.
   Widget _home(BuildContext context, Size safeViewport) {
     final height = safeViewport.height - 32;
+    // On a short screen the gaps give way, so that every tile is in sight.
+    final short = height < 680;
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 23;
     final ball = ballStyles.firstWhere(
       (style) => style.id == profile.selectedBall,
@@ -185,6 +208,14 @@ class GameMenu extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _tile(
+          key: 'open-modes',
+          label: _t('РЕЖИМЫ', 'MODES'),
+          icon: Icons.auto_awesome_rounded,
+          horizontal: true,
+          onTap: () => onPage(MenuPage.modes),
+        ),
+        const SizedBox(height: 12),
+        _tile(
           key: 'open-challenges',
           label: _t('ИСПЫТАНИЯ', 'CHALLENGES'),
           icon: Icons.workspace_premium_rounded,
@@ -209,10 +240,10 @@ class GameMenu extends StatelessWidget {
             _bestScore(),
           ],
         ),
-        SizedBox(height: (height * .07).clamp(20, 64)),
+        SizedBox(height: short ? 4 : (height * .07).clamp(20, 64)),
         const _Wordmark(),
         const Spacer(),
-        SizedBox(height: (height * .12).clamp(24, 120)),
+        SizedBox(height: short ? 8 : (height * .12).clamp(24, 120)),
         _TapToPlay(label: _t('Нажми, чтобы играть', 'Tap to play')),
         const SizedBox(height: 14),
         if (largeText)
@@ -299,8 +330,8 @@ class GameMenu extends StatelessWidget {
                   ),
                   Text(
                     _t(
-                      'РЕКОРД  ${math.max(score, profile.bestScore)}',
-                      'BEST  ${math.max(score, profile.bestScore)}',
+                      'РЕКОРД  ${math.max(score, best ?? profile.bestScore)}',
+                      'BEST  ${math.max(score, best ?? profile.bestScore)}',
                     ),
                     key: const Key('pause-best'),
                     textAlign: TextAlign.right,
@@ -699,6 +730,141 @@ class GameMenu extends StatelessWidget {
         ),
       ),
     ],
+  );
+
+  static const _modeLooks = {
+    GameMode.journey: (Icons.explore_rounded, Color(0xFF2E8C4A)),
+    GameMode.sprint: (Icons.timer_rounded, Color(0xFF2468B4)),
+    GameMode.flood: (Icons.local_fire_department_rounded, Color(0xFFB8401E)),
+    GameMode.chaos: (Icons.shuffle_rounded, Color(0xFF7C3CB0)),
+    GameMode.tour: (Icons.public_rounded, Color(0xFF9A6414)),
+  };
+
+  /// The modes first, then a dimension to stay in.
+  Widget _modes(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _header(_t('РЕЖИМЫ', 'MODES')),
+      const SizedBox(height: 18),
+      for (final MapEntry(key: mode, value: (icon, color))
+          in _modeLooks.entries)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _ruleCard(
+            key: 'mode-${mode.name}',
+            card: modeCard(mode),
+            color: color,
+            best: mode == GameMode.journey
+                ? profile.bestScore
+                : profile.modeBest(mode.name),
+            picture: Icon(icon, color: Colors.white, size: 40),
+            onTap: () => onMode?.call(mode, null),
+          ),
+        ),
+      const SizedBox(height: 16),
+      Text(
+        modeCard(GameMode.single).nameFor(profile.language).toUpperCase(),
+        textAlign: TextAlign.center,
+        style: _titleStyle(20),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        modeCard(GameMode.single).lineFor(profile.language),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: _ink, fontSize: 14),
+      ),
+      const SizedBox(height: 14),
+      for (final world in WorldId.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _ruleCard(
+            key: 'world-${world.name}',
+            card: worldCard(world),
+            color: WorldMenuTheme.of(world).background,
+            best: profile.modeBest('single:${world.name}'),
+            picture: Image.asset(
+              'assets/images/portals/${world.name}_mark.png',
+              width: 40,
+              height: 40,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.none,
+              excludeFromSemantics: true,
+            ),
+            onTap: () => onMode?.call(GameMode.single, world),
+          ),
+        ),
+    ],
+  );
+
+  /// A button with a picture, a name, what is different, and the record.
+  Widget _ruleCard({
+    required String key,
+    required RuleCard card,
+    required Color color,
+    required int best,
+    required Widget picture,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    child: Material(
+      color: color,
+      shape: const PixelBorder(
+        side: BorderSide(color: Color(0x66000000), width: 3),
+        light: Color(0x33FFFFFF),
+        shade: Color(0x33000000),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key(key),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              SizedBox(width: 44, child: Center(child: picture)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      card.nameFor(profile.language).toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      card.lineFor(profile.language),
+                      style: const TextStyle(
+                        color: Color(0xE6FFFFFF),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (best > 0) ...[
+                const SizedBox(width: 10),
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Color(0xFFFFD84A),
+                  size: 18,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  '$best',
+                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 
   Widget _challenges(BuildContext context) => Column(
