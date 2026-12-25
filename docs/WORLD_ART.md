@@ -82,6 +82,10 @@ Asgard is the third one: `python3 tool/pixel_asgard.py <picture>`. At the edges 
 
 ![Asgard all the way round](screenshots/asgard_panorama.png)
 
+The climb to it goes through other realms of the world tree, whose trunk stands in each of them. `python3 tool/pixel_realms.py <picture>` makes them from the clouds, mist, towers and falls of the same picture in other colours, 540 columns once round. Helheim has the hall of Hel, three roots and the gold-roofed bridge over Gjoll; Niflheim ice towers and the eyes of Nidhogg by the root; Muspelheim a volcano and Surt with his burning sword. `Realm` in `worlds.dart` lists them from the roots up, with their rules; `RealmSky` in `myth_skies.dart` moves them. To add one: a `Realm`, its island style in `islandStyleOf`, its three pictures, a `RealmSky` and a name in `realmName`.
+
+![The realms below Asgard](screenshots/realms.png)
+
 Its layers are 1080 columns wide and join up with themselves: `MythSky.ring` says so, `SkyFrame.turn` turns them, and `MythSky.around` places what moves among them. The picture is the first quarter; the tool builds the rest from its pieces, with dunes, the Sphinx, and on the horizon the step pyramid of Saqqara and the Red and the Bent Pyramid of Dahshur. `ui/look_around.dart` is the view that a finger turns.
 
 | File in `lib/game/art/` | What it draws |

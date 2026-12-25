@@ -45,13 +45,15 @@ The worlds of myth, `isMyth`, each have one rule of their own in `WorldRules`:
 | `WorldId` | `scoreMultiplier` | Rule |
 | --- | --- | --- |
 | `olympus` | 2 | `springs`: a landing faster than `springFrom` hops with `springBack` of its speed; the ball may be thrown out of the hop |
-| `asgard` | 2 | `windy`: `wind` pushes at up to `windPush`, to and fro every `windTurn` s |
+| `asgard` | 2 | the climb through the realms, see below; in the city `windy`: `wind` pushes at up to `windPush`, to and fro every `windTurn` s |
 | `atlantis` | 2 | `swims`, gravity 0.5, reach 1.05, gaps 0.9: `waterDrag`, and one more throw in mid-flight |
 | `underworld` | 3 | `dark`: only drawing differs |
 | `sands` | 3 | `sinks`, gravity 1.5, reach 0.85: an island goes down under a resting ball and breaks at `sinkDepth` |
 | `tengri` | 2 | `wraps`: no walls, one side leads to the other |
 | `spirits` | 2 | `mirrors`: `throwOf(drag)` swaps left and right |
 | `sun` | 2 | `sweeps`: islands glide `sweepX` to each side, at `sweepAiming` of their pace while aiming |
+
+In Asgard the road goes up the world tree through every `Realm`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it) and `asgard` `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
 
 `GameSession.rules` are the rules in force: the world's own, unless the mode changes them. `GameMode` (`game_mode.dart`) is set in `mode` and takes effect with the next `reset()`: `journey`; `sprint` with `timeLeft`; `flood`, `rules.withLava()` everywhere; `chaos`, where each portal takes the rules of another world, `rulesOf`; `tour`, which counts `toured` and ends `finished`; `single`, in `singleWorld` with no portals. A snapshot keeps them.
 

@@ -17,6 +17,9 @@ class MythArt {
   static const _layersOf = [
     ['olympus_sky', 'olympus_land', 'olympus_near'],
     ['asgard_sky', 'asgard_far', 'asgard_land', 'asgard_mist', 'asgard_near'],
+    ['helheim_sky', 'helheim_land', 'helheim_near'],
+    ['niflheim_sky', 'niflheim_land', 'niflheim_near'],
+    ['muspelheim_sky', 'muspelheim_land', 'muspelheim_near'],
     ['atlantis_sky', 'atlantis_far', 'atlantis_near'],
     ['underworld_sky', 'underworld_land', 'underworld_near'],
     ['sands_sky', 'sands_far', 'sands_land', 'sands_near'],
@@ -75,7 +78,18 @@ abstract class MythSky extends WorldSky {
     _ => null,
   };
 
+  /// The sky of a [realm] on the way up the world tree.
+  static MythSky ofRealm(Realm realm) => switch (realm) {
+    Realm.helheim => HelheimSky(),
+    Realm.niflheim => NiflheimSky(),
+    Realm.muspelheim => MuspelheimSky(),
+    Realm.asgard => AsgardSky(),
+  };
+
   final WorldId world;
+
+  /// What the names of its pictures begin with.
+  String get pictures => world.name;
 
   /// The layers, the farthest first, and how fast each sinks away.
   final Map<String, double> parallax;
@@ -101,7 +115,7 @@ abstract class MythSky extends WorldSky {
   @override
   void draw(Canvas canvas, SkyFrame frame) {
     if (art == null) return;
-    final sky = art!['${world.name}_sky'];
+    final sky = art!['${pictures}_sky'];
     final wide = math.max(frame.width, pictureWidth);
     // Below the picture its last row goes on; the land covers it.
     if (ring == null) {
@@ -118,7 +132,7 @@ abstract class MythSky extends WorldSky {
     }
     behind(canvas, frame);
     for (final name in parallax.keys) {
-      final image = art!['${world.name}_$name'];
+      final image = art!['${pictures}_$name'];
       final y = rowOf(name, pictureHeight - image.height, frame);
       if (y < frame.height) {
         _across(canvas, image, y, frame, drift: drift(name, frame));
@@ -213,12 +227,14 @@ abstract class MythSky extends WorldSky {
   /// How far layer [name] has moved to the left by itself, on a ring.
   double drift(String name, SkyFrame frame) => 0;
 
-  /// Where row [y] of the picture is now on layer [name].
-  int rowOf(String name, int y, SkyFrame frame) =>
-      frame.height -
-      pictureHeight +
-      y +
-      (frame.climb * parallax[name]!).floor();
+  /// Where row [y] of the picture is now on layer [name]. A world that goes
+  /// all the way round never sinks out of sight, however high the ball is.
+  int rowOf(String name, int y, SkyFrame frame) {
+    final climb = ring == null
+        ? frame.climb
+        : 900 * (1 - math.exp(-frame.climb / 900));
+    return frame.height - pictureHeight + y + (climb * parallax[name]!).floor();
+  }
 
   /// What moves in the sky, behind every layer.
   void behind(Canvas canvas, SkyFrame frame) {}
@@ -291,14 +307,6 @@ class OlympusSky extends MythSky {
 
   @override
   int get ring => 1080;
-
-  /// However high the ball climbs, the mountain never sinks out of sight.
-  @override
-  int rowOf(String name, int y, SkyFrame frame) =>
-      frame.height -
-      MythSky.pictureHeight +
-      y +
-      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
 
   /// The clouds in front go by slowly.
   @override
@@ -447,14 +455,6 @@ class AsgardSky extends MythSky {
 
   @override
   int get ring => 1080;
-
-  /// However high the ball climbs, the city never sinks out of sight.
-  @override
-  int rowOf(String name, int y, SkyFrame frame) =>
-      frame.height -
-      MythSky.pictureHeight +
-      y +
-      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
 
   /// The mist goes by slowly.
   @override
@@ -627,6 +627,233 @@ class AsgardSky extends MythSky {
   }
 }
 
+// ── the realms below Asgard ───────────────────────────────────────────────
+
+/// One of the realms on the way up the world tree, whose trunk stands in all
+/// of them. The pictures are made by `tool/pixel_realms.py`.
+abstract class RealmSky extends MythSky {
+  RealmSky(this.realm)
+    : super(WorldId.asgard, const {'land': 0.05, 'near': 0.1});
+
+  final Realm realm;
+
+  @override
+  String get pictures => realm.name;
+
+  /// Smaller than Asgard: once round is half as far.
+  @override
+  int get ring => 540;
+
+  @override
+  double drift(String name, SkyFrame frame) =>
+      name == 'near' ? frame.time * 2 : 0;
+
+  /// Specks that drift over the whole screen: [count] of them, [fall] art
+  /// pixels a second downwards.
+  void specks(
+    Canvas canvas,
+    SkyFrame frame, {
+    required int count,
+    required double fall,
+    required double sway,
+    required List<int> colors,
+  }) {
+    for (var k = 0; k < count; k++) {
+      final near = hash01(k, 71);
+      final high = frame.height + 12;
+      final y = hash01(k, 72) * high + frame.time * fall * (0.5 + near);
+      final x =
+          hash01(k, 73) * frame.width +
+          math.sin(frame.time * (0.5 + near) + k) * sway -
+          frame.turn * near;
+      block(
+        canvas,
+        (x % frame.width).floor(),
+        (y % high).floor() - 6,
+        near > 0.7 ? 2 : 1,
+        near > 0.7 ? 2 : 1,
+        Color(colors[k % colors.length]),
+        0.45 + near * 0.5,
+        frame.pixel,
+      );
+    }
+  }
+}
+
+/// Helheim, under the roots of the tree: a green gloom, the hall of Hel, the
+/// bridge over the river Gjoll, and the dead who drift by.
+class HelheimSky extends RealmSky {
+  HelheimSky() : super(Realm.helheim);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name != 'land') return;
+    for (var k = 0; k < 9; k++) {
+      final life = (frame.time * 0.03 + k / 9) % 1;
+      still(
+        canvas,
+        'soul',
+        around(
+          hash01(k, 42) * ring + math.sin(frame.time * 0.7 + k) * 10,
+          frame,
+          wide: 30,
+        ),
+        rowOf('land', 470 - (life * 420).round(), frame),
+        frame,
+        column: (frame.time * 6 + k).floor() % 4,
+        columns: 4,
+      );
+    }
+    // Will-o'-the-wisps over the mist.
+    for (var k = 0; k < 26; k++) {
+      final glow = math.sin(frame.time * (0.6 + hash01(k, 45)) + k * 2.1);
+      if (glow < 0) continue;
+      block(
+        canvas,
+        around(
+          hash01(k, 43) * ring + math.sin(frame.time * 0.3 + k) * 12,
+          frame,
+        ),
+        rowOf('land', 330 + (hash01(k, 44) * 170).round(), frame),
+        glow > 0.8 ? 2 : 1,
+        glow > 0.8 ? 2 : 1,
+        const Color(0xFFC8FFB0),
+        glow * 0.8,
+        frame.pixel,
+      );
+    }
+  }
+}
+
+/// Niflheim, all ice and mist. Snow falls, and in the mist by the root the
+/// eyes of the dragon Nidhogg open now and then.
+class NiflheimSky extends RealmSky {
+  NiflheimSky() : super(Realm.niflheim);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      specks(
+        canvas,
+        frame,
+        count: 90,
+        fall: 26,
+        sway: 9,
+        colors: const [0xFFFFFFFF, 0xFFDDF2FF],
+      );
+      return;
+    }
+    final look = MythSky.trip(frame.time, every: 9, time: 3.4, first: 1.5);
+    if (look == null) return;
+    // They open, look about, blink and close.
+    final open = math.min(1.0, math.sin(look.along * math.pi) * 3);
+    final lid = look.along > 0.5 && look.along < 0.54 ? 0.0 : open;
+    final high = (lid * 5).round();
+    if (high == 0) return;
+    final x = around(150, frame);
+    final y = rowOf('land', 372, frame);
+    final glance = (math.sin(look.along * 9) * 2).round();
+    for (final side in const [0, 19]) {
+      block(
+        canvas,
+        x + side - 1,
+        y - high ~/ 2 - 1,
+        9,
+        high + 2,
+        const Color(0xFF0E2C50),
+        0.55,
+        frame.pixel,
+      );
+      block(
+        canvas,
+        x + side,
+        y - high ~/ 2,
+        7,
+        high,
+        const Color(0xFFFF7A3C),
+        1,
+        frame.pixel,
+      );
+      block(
+        canvas,
+        x + side + 3 + glance,
+        y - high ~/ 2,
+        1,
+        high,
+        const Color(0xFF2A0A10),
+        1,
+        frame.pixel,
+      );
+    }
+  }
+}
+
+/// Muspelheim, all fire: a volcano, a sea of melt, and Surt with his burning
+/// sword.
+class MuspelheimSky extends RealmSky {
+  MuspelheimSky() : super(Realm.muspelheim);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      specks(
+        canvas,
+        frame,
+        count: 60,
+        fall: -34,
+        sway: 7,
+        colors: const [0xFFFFC040, 0xFFFF7A24, 0xFFFFEFA0],
+      );
+      return;
+    }
+    // Smoke and sparks out of the crater.
+    for (var k = 0; k < 16; k++) {
+      final life = (frame.time * 0.11 + k / 16) % 1;
+      final size = 5 + (life * 16).floor();
+      block(
+        canvas,
+        around(84 + life * 46 + math.sin(life * 7 + k) * 7 - size / 2, frame),
+        rowOf('land', 170 - (life * 130).round(), frame),
+        size,
+        size * 2 ~/ 3,
+        Color(life < 0.14 ? 0xFFFF9A3C : 0xFF2A1216),
+        (life < 0.14 ? 0.7 : 0.4) * (1 - life),
+        frame.pixel,
+      );
+    }
+    for (var k = 0; k < 14; k++) {
+      final life = (frame.time * 0.5 + hash01(k, 55)) % 1;
+      final aside = (hash01(k, 56) - 0.5) * 80;
+      block(
+        canvas,
+        around(84 + aside * life, frame),
+        rowOf('land', (172 - 90 * life + 130 * life * life).round(), frame),
+        2,
+        2,
+        const Color(0xFFFFD060),
+        1 - life,
+        frame.pixel,
+      );
+    }
+    // Bubbles burst in the melt.
+    for (var k = 0; k < 12; k++) {
+      final life = (frame.time * 0.35 + hash01(k, 57)) % 1;
+      if (life > 0.5) continue;
+      final size = 2 + (life * 8).floor();
+      block(
+        canvas,
+        around(hash01(k, 58) * ring, frame),
+        rowOf('land', 350 + (hash01(k, 59) * 90).round() - size, frame),
+        size,
+        size,
+        Color(life > 0.4 ? 0xFFFFF2B0 : 0xFFFF8A2C),
+        0.8,
+        frame.pixel,
+      );
+    }
+  }
+}
+
 // ── Atlantis ──────────────────────────────────────────────────────────────
 
 /// The sunken city: shafts of light, the silver temple of Poseidon inside
@@ -791,14 +1018,6 @@ class SandsSky extends MythSky {
 
   @override
   int get ring => 1080;
-
-  /// However high the ball climbs, the land never sinks out of sight.
-  @override
-  int rowOf(String name, int y, SkyFrame frame) =>
-      frame.height -
-      MythSky.pictureHeight +
-      y +
-      (900 * (1 - math.exp(-frame.climb / 900)) * parallax[name]!).floor();
 
   /// The far bank of the river: a column and the row where water begins.
   static const _bank = [

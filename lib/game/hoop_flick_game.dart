@@ -66,7 +66,7 @@ class HoopFlickGame extends FlameGame {
   bool get looking => _lookTurn != null;
 
   /// Whether the ball is in a world that is painted all the way round.
-  bool get canLookAround => switch (_skyOf(core.world)) {
+  bool get canLookAround => switch (_skyNow) {
     final MythSky sky => sky.ring != null && sky.art != null,
     _ => false,
   };
@@ -116,18 +116,27 @@ class HoopFlickGame extends FlameGame {
 
   /// A world painted all the way round turns as the ball climbs: once round
   /// in some forty islands.
-  double get _turn => _climb * 0.3;
+  /// Up the world tree each realm is entered at its best side.
+  double get _turn => (core.realm == null ? _climb : _realmClimb) * 0.3;
+
+  /// Art pixels the camera has climbed since the ball came to this realm.
+  double get _realmClimb =>
+      math.max(0.0, core.cameraBottom - _realmCamera) *
+      GameConfig.islandPixelsPerUnit;
 
   /// How far the view is turned now, in art pixels.
   double get viewTurn => _lookTurn ?? _turn;
 
   /// A new round, in [world].
-  void restart({WorldId world = WorldId.home}) {
-    core.reset(world: world);
+  void restart({WorldId world = WorldId.home, Realm? realm}) {
+    core.reset(world: world, realm: realm);
     _portalSeen.clear();
     _followWorld();
     _arrivalCamera = core.cameraBottom;
     _arrivalTime = core.simulationTime;
+    _shownRealm = core.realm;
+    _realmLeft = null;
+    _realmCamera = core.cameraBottom;
     _plantFlag();
     _ballRotation = 0;
     activePointer = null;
@@ -158,6 +167,7 @@ class HoopFlickGame extends FlameGame {
 
   /// The skies of the worlds of myth, made when first seen.
   final _mythSkies = <WorldId, MythSky>{};
+  final _realmSkies = <Realm, MythSky>{};
   MythArt? _mythArt;
   StadiumPicture? _arena;
   final _lava = LavaLayer();
@@ -168,6 +178,7 @@ class HoopFlickGame extends FlameGame {
   bool _lastEruption = false;
   int? _lastPoints;
   bool _lastEnding = false;
+  Realm? _lastRealm;
 
   Image? _groundImage;
   var _groundRoom = 0;
@@ -264,7 +275,7 @@ class HoopFlickGame extends FlameGame {
       if (core.state == GameState.gameOver) {
         final previousCamera = core.cameraBottom;
         // Lost on a journey, the ball tries again in the same world.
-        restart(world: core.retryWorld);
+        restart(world: core.retryWorld, realm: core.retryRealm);
         // The Listener converted this point before resetting the camera.
         position = Vec2(position.x, position.y - previousCamera);
       }
@@ -343,12 +354,41 @@ class HoopFlickGame extends FlameGame {
   static const turnWait = 1.0;
   double _turnLeft = 0;
 
+  /// The realm of the world tree on the screen, the one the ball has just
+  /// left, and where the camera was as it did.
+  Realm? _shownRealm;
+  Realm? _realmLeft;
+  double _realmCamera = 0;
+
+  /// How far the ball had climbed in the realm it has left.
+  double _leftClimb = 0;
+
+  /// How long one realm takes to give way to the next.
+  static const realmChange = 1.6;
+
+  /// How long the name of a realm is seen.
+  static const realmTitle = 2.6;
+
+  /// The realm to name on the screen, just after the ball got there.
+  Realm? get newRealm =>
+      core.simulationTime - core.realmSince < realmTitle ? core.realm : null;
+
+  void _followRealm() {
+    if (core.realm == _shownRealm) return;
+    // Out of a portal there is nothing to climb out of.
+    _realmLeft = core.world == _shownWorld ? _shownRealm : null;
+    _leftClimb = _realmClimb;
+    _realmCamera = core.cameraBottom;
+    _shownRealm = core.realm;
+  }
+
   /// Whether the screen is turning on its side or back: the round waits,
   /// covered up.
   bool get turning => _turnLeft > 0 && core.world.wide != (size.x > size.y);
 
   /// Notices that the ball is in another world, whose size may differ.
   void _followWorld() {
+    _followRealm();
     if (core.world == _shownWorld) return;
     if (core.world.wide != _shownWorld.wide) _turnLeft = turnWait;
     _shownWorld = core.world;
@@ -489,6 +529,7 @@ class HoopFlickGame extends FlameGame {
           eruptionWarning != _lastEruption ||
           _matchPoints != _lastPoints ||
           matchEnding != _lastEnding ||
+          newRealm != _lastRealm ||
           ((trackClock || core.timeLeft != null) &&
               core.simulationTime.floor() != _lastClockSecond)) {
         changes.value++;
@@ -505,6 +546,7 @@ class HoopFlickGame extends FlameGame {
       _lastEruption = eruptionWarning;
       _lastPoints = _matchPoints;
       _lastEnding = matchEnding;
+      _lastRealm = newRealm;
     }
   }
 
@@ -588,7 +630,8 @@ class HoopFlickGame extends FlameGame {
       : null;
 
   /// How the islands of [world] look.
-  static IslandStyle styleOf(WorldId world) => islandStyleOf(world);
+  static IslandStyle styleOf(WorldId world, [Realm? realm]) =>
+      islandStyleOf(world, realm);
 
   /// The ball is freezing on Ice Peak: the HUD tells the player to hurry.
   bool get frostWarning => core.frost > 0.15;
@@ -638,6 +681,18 @@ class HoopFlickGame extends FlameGame {
     super.renderTree(canvas);
   }
 
+  /// The sky behind the ball now.
+  WorldSky? get _skyNow => switch (core.realm) {
+    final realm? => _skyOfRealm(realm),
+    null => _skyOf(core.world),
+  };
+
+  MythSky _skyOfRealm(Realm realm) =>
+      realm == Realm.asgard
+            ? _skyOf(WorldId.asgard)! as MythSky
+            : (_realmSkies[realm] ??= MythSky.ofRealm(realm))
+        ..art = _mythArt;
+
   WorldSky? _skyOf(WorldId world) => switch (world) {
     WorldId.home => null,
     WorldId.ice => _iceSky,
@@ -656,20 +711,36 @@ class HoopFlickGame extends FlameGame {
       );
       return;
     }
-    final sky = _skyOf(core.world);
+    final sky = _skyNow;
     if (sky != null) {
-      sky.paint(
-        canvas,
-        SkyFrame(
-          size: Size(size.x, size.y),
-          pixel: _pixel,
-          climb: looking ? _lookUp : _climb,
-          turn: viewTurn,
-          time: core.simulationTime + _lookTime,
-          since: core.simulationTime - _arrivalTime,
-          eruption: core.eruption,
-        ),
+      SkyFrame frame(double climb, double turn) => SkyFrame(
+        size: Size(size.x, size.y),
+        pixel: _pixel,
+        climb: climb,
+        turn: turn,
+        time: core.simulationTime + _lookTime,
+        since: core.simulationTime - _arrivalTime,
+        eruption: core.eruption,
       );
+      final left = _realmLeft;
+      final since = core.simulationTime - core.realmSince;
+      if (looking) {
+        sky.paint(canvas, frame(_lookUp, viewTurn));
+      } else if (left != null && since < realmChange) {
+        _paintRealmChange(
+          canvas,
+          _skyOfRealm(left),
+          frame(_leftClimb + _realmClimb, (_leftClimb + _realmClimb) * 0.3),
+          sky,
+          frame(_realmClimb, _turn),
+          since / realmChange,
+        );
+      } else {
+        sky.paint(
+          canvas,
+          frame(core.realm == null ? _climb : _realmClimb, _turn),
+        );
+      }
       if (!looking) _paintFarGround(canvas);
       return;
     }
@@ -684,6 +755,65 @@ class HoopFlickGame extends FlameGame {
       sky: skyBackdrop,
       groundTint: _nightTint,
     );
+  }
+
+  /// Up the tree: the realm the ball has left sinks away under a bank of
+  /// cloud, and the next one comes down from above.
+  void _paintRealmChange(
+    Canvas canvas,
+    WorldSky from,
+    SkyFrame fromFrame,
+    WorldSky to,
+    SkyFrame toFrame,
+    double along,
+  ) {
+    final pixel = _pixel;
+    final eased = along * along * (3 - 2 * along);
+    final seam = (eased * (size.y / pixel + 60)).round() - 30;
+    final edge = seam * pixel;
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, math.max(0, edge), size.x, size.y))
+      ..translate(0, math.max(0, edge));
+    from.paint(canvas, fromFrame);
+    canvas
+      ..restore()
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, size.x, edge.clamp(0.0, size.y)))
+      ..translate(0, math.min(0, edge - size.y));
+    to.paint(canvas, toFrame);
+    canvas.restore();
+    // The cloud between them, in puffs.
+    final width = (size.x / pixel).ceil();
+    for (var k = 0; k < 90; k++) {
+      final far = (k % 9 - 4) / 4;
+      final wide = 26 + (hash01(k, 91) * 30).round();
+      final high = 7 + (hash01(k, 92) * 9 * (1.3 - far.abs())).round();
+      final x =
+          (hash01(k, 93) * (width + 60) + core.simulationTime * 9 * far) %
+              (width + 60) -
+          45;
+      final y = seam + far * 26 + (hash01(k, 94) - 0.5) * 9 - high / 2;
+      final light = 200 + (hash01(k, 95) * 45).round();
+      _dot.color = Color.fromRGBO(
+        light,
+        light,
+        light + 8,
+        0.62 - far.abs() * 0.4,
+      );
+      for (final (inset, part) in const [(0, 0.4), (4, 0.7), (9, 1.0)]) {
+        final tall = (high * part).round();
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (x.round() + inset) * pixel,
+            (y.round() + (high - tall) ~/ 2) * pixel,
+            math.max(4, wide - inset * 2) * pixel,
+            tall * pixel,
+          ),
+          _dot,
+        );
+      }
+    }
   }
 
   /// The starting hill in another world: snow on Ice Peak, grey dust on the
@@ -710,14 +840,24 @@ class HoopFlickGame extends FlameGame {
     }
     if ((top - _groundRoom) * pixel >= size.y) return;
     final width = (size.x / pixel).ceil();
-    final key = '${core.world.name}:$width';
+    // At the foot of the tree it is that of the realm there.
+    final style = styleOf(
+      core.world,
+      core.realm == null ? null : core.firstRealm,
+    );
+    final painted = switch (style) {
+      IslandStyle.ice => snowGround,
+      IslandStyle.fire => fireGround,
+      _ => null,
+    };
+    final key = '${style.name}:$width';
     if (_groundKey != key) {
       _groundImage?.dispose();
       final moon = core.world == WorldId.moon;
       // Room for boulders on the skyline of the Moon.
       _groundRoom = moon
           ? 12
-          : core.world.isMyth
+          : painted == null
           ? mythGroundRoom
           : 0;
       final rows = (hillTop * ppu).ceil() + 2 + _groundRoom;
@@ -730,14 +870,9 @@ class HoopFlickGame extends FlameGame {
       _groundImage = rasterizePixels(
         moon
             ? moonGround(height: rows, tops: tops, seed: 3)
-            : core.world.isMyth
-            ? mythGround(height: rows, tops: tops, style: styleOf(core.world))
-            : groundFill(
-                height: rows,
-                tops: tops,
-                colors: core.world == WorldId.ice ? snowGround : fireGround,
-                seed: 3,
-              ),
+            : painted == null
+            ? mythGround(height: rows, tops: tops, style: style)
+            : groundFill(height: rows, tops: tops, colors: painted, seed: 3),
       );
       _groundKey = key;
     }
@@ -803,8 +938,8 @@ class HoopFlickGame extends FlameGame {
         ? null
         : ColorFilter.mode(tint, BlendMode.modulate);
     _surfaces.clear();
-    final style = styleOf(core.world);
     IslandSprite spriteOf(Island island) {
+      final style = styleOf(core.world, island.realm);
       final width = (island.halfWidth * 2 * ppu).round();
       final key = '${island.seed}:$width:${style.name}:${island.cracked}';
       live.add(key);
@@ -854,6 +989,9 @@ class HoopFlickGame extends FlameGame {
         rect,
         _sprite,
       );
+      if (island.realm == Realm.muspelheim && core.rules.burns && crumble > 0) {
+        _paintFlames(canvas, island, crumble);
+      }
     }
     // Islands left far below are freed.
     _islandSprites.removeWhere((key, sprite) {
@@ -861,6 +999,42 @@ class HoopFlickGame extends FlameGame {
       sprite.dispose();
       return true;
     });
+  }
+
+  /// An island of Muspelheim burns from the ball outwards, higher and higher.
+  void _paintFlames(Canvas canvas, Island island, double burnt) {
+    final pixel = _pixel;
+    final half = (island.halfWidth * GameConfig.islandPixelsPerUnit).round();
+    final x = _screenX(island.x) / pixel;
+    final y = (_surfaces[island.id]! / pixel).round();
+    final spread = half * math.min(1.0, 0.25 + burnt * 1.3);
+    for (var i = -half; i < half; i += 2) {
+      if (i.abs() > spread) continue;
+      final lick =
+          math.sin(core.simulationTime * (9 + hash01(i, 97) * 6) + i * 1.7) *
+              0.5 +
+          0.5;
+      final high =
+          2 + (lick * (3 + burnt * 11) * (0.5 + hash01(i, 98))).round();
+      for (final (share, color) in const [
+        (1.0, Color(0xE6E8481C)),
+        (0.62, Color(0xF2FFA02E)),
+        (0.3, Color(0xFFFFF0A0)),
+      ]) {
+        final tall = (high * share).round();
+        if (tall == 0) continue;
+        _dot.color = color;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (x + i).roundToDouble() * pixel,
+            (y - tall) * pixel,
+            2 * pixel,
+            (tall + 1) * pixel,
+          ),
+          _dot,
+        );
+      }
+    }
   }
 
   /// An island that crumbled: its pixels fall apart in small blocks that
@@ -1371,6 +1545,14 @@ class HoopFlickGame extends FlameGame {
     if (age < 0 || age > 0.35) return;
     final base = core.launchOrigin - Vec2(0, core.ballRadius);
     final colors = switch (core.world) {
+      WorldId.asgard when core.realm == Realm.niflheim => const [
+        Color(0xFFFFFFFF),
+        Color(0xFF8FDDF5),
+      ],
+      WorldId.asgard when core.realm == Realm.muspelheim => const [
+        Color(0xFFFFA02E),
+        Color(0xFF6A5A58),
+      ],
       WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],

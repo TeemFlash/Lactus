@@ -84,6 +84,9 @@ class Island {
   /// Its place on its world's road, from 1; 0 for the island a road starts
   /// from.
   int road = 0;
+
+  /// The realm of the world tree it floats in; null away from the tree.
+  Realm? realm;
   bool visited = false;
   double landTime = double.negativeInfinity;
 
@@ -129,8 +132,12 @@ class GameSession {
     IslandBody Function(Island, WorldId)? bodyOf,
   }) : bodyOf =
            bodyOf ??
-           ((island, world) =>
-               islandBodyFromArt(island.seed, island.halfWidth, world)) {
+           ((island, world) => islandBodyFromArt(
+             island.seed,
+             island.halfWidth,
+             world,
+             island.realm,
+           )) {
     roundSeed = seed ?? _seeds.nextInt(1 << 31);
     _startRound();
   }
@@ -236,6 +243,9 @@ class GameSession {
     _ => WorldId.home,
   };
 
+  /// The realm it is tried again from.
+  Realm? get retryRealm => retryWorld == _world ? _realm : null;
+
   /// Seconds left in a sprint; null in other modes. The clock waits for the
   /// first throw, and while the ball rides a portal.
   double? get timeLeft => _timeLeft;
@@ -268,7 +278,55 @@ class GameSession {
     return GameConfig.windPush * (wave * 1.6).clamp(-1.0, 1.0);
   }
 
-  void _setWorld(WorldId world) {
+  /// The realm of the world tree the ball has climbed to; null away from
+  /// the tree, and in a round of chaos.
+  Realm? get realm => _realm;
+  Realm? _realm;
+
+  /// When the ball came to [realm].
+  double get realmSince => _realmSince;
+  double _realmSince = 0;
+
+  /// The first realm of the present climb: a lost round goes on from the
+  /// realm it was lost in.
+  Realm get firstRealm => _firstRealm;
+  Realm _firstRealm = Realm.values.first;
+
+  /// Islands in each realm.
+  int get realmLength => switch (mode) {
+    GameMode.sprint || GameMode.tour => GameConfig.islandsPerRealmShort,
+    _ => GameConfig.islandsPerRealm,
+  };
+
+  /// Islands from the start of this world's road to its portal.
+  int get roadLength => _realm == null
+      ? mode.roadLength
+      : (Realm.values.length - _firstRealm.index) * realmLength;
+
+  /// The realm of the island at [road] on the way up the tree.
+  Realm? _realmAt(int road) {
+    if (_realm == null) return null;
+    final passed = math.max(0, road - 1) ~/ realmLength + _firstRealm.index;
+    return Realm.values[math.min(passed, Realm.values.length - 1)];
+  }
+
+  void _setRealm(Realm realm) {
+    _realm = realm;
+    _realmSince = _simulationTime;
+    _rules = realm.rules;
+    if (mode == GameMode.flood) _rules = _rules.withLava();
+  }
+
+  /// The tree grows where Asgard is played by its own rules.
+  void _findTree([Realm? from]) {
+    _realm = null;
+    _firstRealm = from ?? Realm.values.first;
+    if (_world == WorldId.asgard && _rulesOf == WorldId.asgard) {
+      _setRealm(_firstRealm);
+    }
+  }
+
+  void _setWorld(WorldId world, [Realm? from]) {
     _world = world;
     _rulesOf = world;
     if (mode == GameMode.chaos && !world.wide) {
@@ -283,6 +341,7 @@ class GameSession {
     }
     _rules = _rulesOf.rules;
     if (mode == GameMode.flood && !world.wide) _rules = _rules.withLava();
+    _findTree(from);
   }
 
   WorldId? _lastRules;
@@ -428,9 +487,8 @@ class GameSession {
 
   /// Islands left in this world's road before the portal; null on an
   /// endless road.
-  int? get islandsLeft => _hasRoads && !_world.plays
-      ? mode.roadLength - (standing?.road ?? 0)
-      : null;
+  int? get islandsLeft =>
+      _hasRoads && !_world.plays ? roadLength - (standing?.road ?? 0) : null;
 
   /// Whether the match in the arena is being played.
   bool get matchOn => switch (_match) {
@@ -1064,6 +1122,10 @@ class GameSession {
     final island = touch.island;
     final fromTop = standingTop;
     final again = _hopping && island == standing;
+    // The first island of the next realm.
+    if (island?.realm case final realm? when realm.index > _realm!.index) {
+      _setRealm(realm);
+    }
     final springs = _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
@@ -1071,6 +1133,11 @@ class GameSession {
     island?.landTime = _simulationTime;
     if (island != null && island.cracked) {
       island.crumbleStart ??= _simulationTime;
+    } else if (island != null && _rules.burns && !island.end) {
+      if (island.crumbleStart == null) {
+        island.crumbleStart = _simulationTime;
+        island.crumbleTime = GameConfig.burnTime;
+      }
     }
     // Aimed in mid-air, it goes on being aimed from where it lies now.
     if (springs) {
@@ -1549,7 +1616,7 @@ class GameSession {
   Island _nextIsland(Island? previous) {
     _worldIslands += 1;
     // A chase has no end to its road: its portal opens when it is won.
-    final end = _hasRoads && !_world.plays && _worldIslands >= mode.roadLength;
+    final end = _hasRoads && !_world.plays && _worldIslands >= roadLength;
     final hard = (_islandCount / GameConfig.difficultyIslands).clamp(0.0, 1.0);
     double lerp(double a, double b) => a + (b - a) * hard;
     final halfWidth =
@@ -1627,6 +1694,7 @@ class GameSession {
     );
     island.motionStart = _simulationTime - _heldBack;
     island.road = _worldIslands;
+    island.realm = _realmAt(_worldIslands);
     return island;
   }
 
@@ -1670,7 +1738,8 @@ class GameSession {
 
   /// A new round, from the foot of the hill in [world]: a player who lost in
   /// another world tries again there.
-  void reset({WorldId world = WorldId.home}) {
+  /// Up the world tree it may start from [realm].
+  void reset({WorldId world = WorldId.home, Realm? realm}) {
     _state = GameState.idle;
     _dropAim();
     _airThrows = 0;
@@ -1701,8 +1770,9 @@ class GameSession {
       _world = world;
       _rulesOf = world;
       _rules = world.rules;
+      _realm = null;
     } else {
-      _setWorld(world);
+      _setWorld(world, realm);
     }
     _warpFrom = world;
     _toured
@@ -2014,6 +2084,9 @@ class GameSession {
     }
     worldVisits += 1;
     _setWorld(world);
+    for (final island in islands) {
+      island.realm = _realm;
+    }
     if (!_toured.contains(world)) _toured.add(world);
     if (_timeLeft case final left?) {
       _timeLeft = math.min(
@@ -2099,6 +2172,8 @@ class GameSession {
       'mode': mode.name,
       'single': singleWorld.name,
       'rules': _rulesOf.name,
+      'realm': _realm?.name,
+      'firstRealm': _firstRealm.name,
       'timeLeft': _timeLeft,
       'toured': [for (final world in _toured) world.name],
       'worldVisits': worldVisits,
@@ -2161,6 +2236,12 @@ class GameSession {
       _lastRules = _rulesOf;
       _rules = _rulesOf.rules;
       if (mode == GameMode.flood && !_world.wide) _rules = _rules.withLava();
+      // A climb saved before there were realms ends in the city as it began.
+      _realm = null;
+      if (save['realm'] case final String realm) {
+        _firstRealm = Realm.values.byName(save['firstRealm']! as String);
+        _setRealm(Realm.values.byName(realm));
+      }
       if (mode == GameMode.sprint) {
         _timeLeft = (save['timeLeft']! as num).toDouble();
         _clockRuns = _timeLeft! < GameConfig.sprintTime;
@@ -2221,7 +2302,8 @@ class GameSession {
                 end: fields[7] == 1,
               )
               ..visited = fields[6] == 1
-              ..road = fields[8] as int;
+              ..road = fields[8] as int
+              ..realm = _realmAt(fields[8] as int);
         island.motionStart = _simulationTime - _heldBack;
         islands.add(island);
       }

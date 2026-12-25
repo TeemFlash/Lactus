@@ -102,7 +102,7 @@ void main() {
         ride(core);
         expect(seen.add(core.world), isTrue, reason: 'new each time');
         expect(core.finished, isFalse);
-        expect(core.islandsLeft, core.mode.roadLength);
+        expect(core.islandsLeft, core.roadLength);
       }
       expect(seen, core.mode.worlds.toSet());
       ride(core);

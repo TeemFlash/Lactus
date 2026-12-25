@@ -23,17 +23,19 @@ void main() {
           // These go all the way round.
           final round = RegExp('sands_|olympus_|asgard_').hasMatch(path)
               ? 4
+              : RegExp('helheim_|niflheim_|muspelheim_').hasMatch(path)
+              ? 2
               : 1;
           expect(image.width, 270 * round, reason: path);
           expect(
             image.height,
-            lessThanOrEqualTo(round == 4 ? 640 : 540),
+            lessThanOrEqualTo(round > 1 ? 640 : 540),
             reason: path,
           );
         }
         return image;
       });
-      expect(layers, 28);
+      expect(layers, 37);
       expect(art['wheel'].width, 172 * 6);
       art.dispose();
     });

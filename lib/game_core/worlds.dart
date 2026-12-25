@@ -20,6 +20,7 @@ class WorldRules {
     this.dark = false,
     this.sweeps = false,
     this.sinks = false,
+    this.burns = false,
     this.plays = false,
     this.wide = false,
   });
@@ -78,6 +79,9 @@ class WorldRules {
   /// Whether an island sinks under the ball, and at last falls apart.
   final bool sinks;
 
+  /// Whether an island catches fire under the ball and burns away.
+  final bool burns;
+
   /// Whether a match is played there: instead of a road that ends at a
   /// portal, the match has to be won.
   final bool plays;
@@ -111,6 +115,7 @@ class WorldRules {
     dark: dark,
     sweeps: sweeps,
     sinks: sinks,
+    burns: burns,
     plays: plays,
     wide: wide,
   );
@@ -150,7 +155,8 @@ enum WorldId {
   /// Olympus: the islands rest on cloud, which throws the ball up again.
   olympus(WorldRules(scoreMultiplier: 2, springs: true)),
 
-  /// Asgard: a wind blows round the world tree, to and fro.
+  /// Asgard: the climb goes up the world tree from [Realm] to [Realm]. In
+  /// the city at the top a wind blows, to and fro.
   asgard(WorldRules(scoreMultiplier: 2, windy: true)),
 
   /// Atlantis, at the bottom of the sea: slow, with a second stroke.
@@ -207,4 +213,28 @@ enum WorldId {
 
   /// The eight worlds of myth.
   bool get isMyth => index >= WorldId.olympus.index;
+}
+
+/// The worlds on the world tree, from the roots up. The road through Asgard
+/// climbs from one to the next; each has a rule and a look of its own.
+///
+/// The Eddas count nine. Svartalfheim, Jotunheim, Midgard, Vanaheim and
+/// Alfheim are still to be made, between Muspelheim and Asgard.
+enum Realm {
+  /// Under the roots, where the dead go: dark but for the ball's own light.
+  helheim(WorldRules(scoreMultiplier: 2, dark: true)),
+
+  /// Ice and mist: whatever lands slides on.
+  niflheim(WorldRules(scoreMultiplier: 2, slides: true)),
+
+  /// Fire: an island burns away under the ball.
+  muspelheim(WorldRules(scoreMultiplier: 3, burns: true)),
+
+  /// The golden city of the gods, where the wind blows.
+  asgard(WorldRules(scoreMultiplier: 3, windy: true));
+
+  const Realm(this.rules);
+
+  /// How it is played.
+  final WorldRules rules;
 }

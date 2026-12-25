@@ -290,7 +290,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     core.portalsEnabled = challenge == null;
     // A journey starts again in the world it was in; from the main menu
     // that is Pixel Lands.
-    _game.restart(world: challenge == null ? core.retryWorld : WorldId.home);
+    // Up the world tree a lost round goes on from the realm it was in.
+    _game.restart(
+      world: challenge == null ? core.retryWorld : WorldId.home,
+      realm: challenge == null && mode == null ? core.retryRealm : null,
+    );
     _roundRecorded = false;
     _bestBefore = _best;
     _seenLandings = 0;
@@ -667,6 +671,32 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                             ? GameConfig.scoreSize / 2
                                             : GameConfig.scoreSize,
                                         night,
+                                      ),
+                                    ),
+                                  if (_game.newRealm case final realm?)
+                                    Text(
+                                      realmName(realm, _profile.language),
+                                      key: const Key('realm-name'),
+                                      style: TextStyle(
+                                        color: const Color(0xFFFFF6C8),
+                                        fontFamily: 'PressStart2P',
+                                        fontSize: 18,
+                                        height: 1.6,
+                                        shadows: [
+                                          for (final offset in const [
+                                            Offset(2, 0),
+                                            Offset(-2, 0),
+                                            Offset(0, 2),
+                                            Offset(0, -2),
+                                            Offset(2, 4),
+                                          ])
+                                            Shadow(
+                                              color: _worldInk(
+                                                _game.core.world,
+                                              ),
+                                              offset: offset,
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   if (_modeCount case final count?)

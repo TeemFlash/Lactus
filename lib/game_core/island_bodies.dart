@@ -78,8 +78,15 @@ class IslandBody {
   }
 }
 
-/// How the islands of [world] look, and so how they are shaped.
-IslandStyle islandStyleOf(WorldId world) => switch (world) {
+/// How the islands of [world] look, and so how they are shaped. In Asgard
+/// they are those of the [realm] they float in.
+IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
+  WorldId.asgard when realm != null => switch (realm) {
+    Realm.helheim => IslandStyle.underworld,
+    Realm.niflheim => IslandStyle.ice,
+    Realm.muspelheim => IslandStyle.fire,
+    Realm.asgard => IslandStyle.asgard,
+  },
   // The arena has no islands.
   WorldId.home || WorldId.stadium => IslandStyle.pixelLands,
   WorldId.ice => IslandStyle.ice,
@@ -100,11 +107,16 @@ int islandPixelWidth(double halfWidth) =>
     (halfWidth * 2 * GameConfig.islandPixelsPerUnit).round();
 
 /// The outline of the island the game draws for [seed] in [world].
-IslandBody islandBodyFromArt(int seed, double halfWidth, WorldId world) {
+IslandBody islandBodyFromArt(
+  int seed,
+  double halfWidth,
+  WorldId world, [
+  Realm? realm,
+]) {
   final art = generateIsland(
     seed: seed,
     width: islandPixelWidth(halfWidth),
-    style: islandStyleOf(world),
+    style: islandStyleOf(world, realm),
   );
   return IslandBody(
     top: art.solidTop,

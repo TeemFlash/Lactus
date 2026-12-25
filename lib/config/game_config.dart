@@ -59,6 +59,9 @@ abstract final class GameConfig {
   static const crackedShareMin = 0.12;
   static const crackedShareMax = 0.3;
   static const crumbleTime = 2.2;
+
+  /// How long an island of Muspelheim burns under the ball, in s.
+  static const burnTime = 3.4;
   static const crumbleShake = 0.9;
   static const lavaCrumbleReach = 1.8;
   static const lavaCrumbleTime = 1.2;
@@ -190,6 +193,11 @@ abstract final class GameConfig {
   static const portalRadius = 0.8;
   static const portalSideGap = 2.6;
   static const islandsPerWorld = 12;
+
+  /// Islands from one realm of the world tree to the next, and where time is
+  /// short.
+  static const islandsPerRealm = 8;
+  static const islandsPerRealmShort = 2;
   static const endPortalRise = 2.6;
   static const warpTime = 1.1;
   static const warpSwitch = 0.5;

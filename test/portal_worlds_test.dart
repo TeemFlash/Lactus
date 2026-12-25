@@ -102,7 +102,7 @@ void main() {
     }
     var hops = 0;
     while (core.nextIsland != null) {
-      expect(hops++, lessThan(GameConfig.islandsPerWorld + 4));
+      expect(hops++, lessThan(core.roadLength + 4));
       jumpToNext(core);
       expect(core.state, GameState.idle);
       core.update(GameConfig.cameraTime + 0.05);
@@ -152,7 +152,7 @@ void main() {
         expect(game.matchOn, isTrue);
       } else {
         expect(game.nextIsland, isNotNull);
-        expect(game.islandsLeft, lessThan(GameConfig.islandsPerWorld + 1));
+        expect(game.islandsLeft, lessThan(game.roadLength + 1));
       }
     }
     // Never the world it is in, nor straight back to the last one.

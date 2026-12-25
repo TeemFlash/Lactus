@@ -57,7 +57,11 @@ void main() {
             GameState.idle,
             reason: '$world seed $seed hop $hops',
           );
-          expect(hops++, lessThan(20), reason: '$world seed $seed');
+          expect(
+            hops++,
+            lessThan(core.roadLength + 8),
+            reason: '$world seed $seed',
+          );
         }
       }
     });
@@ -81,7 +85,8 @@ void main() {
   });
 
   test('Asgard: the wind turns, and the preview knows it', () {
-    final core = roundIn(WorldId.asgard);
+    final core = roundIn(WorldId.asgard)
+      ..reset(world: WorldId.asgard, realm: Realm.asgard);
     var left = 0.0;
     var right = 0.0;
     for (var i = 0; i < 100; i++) {
