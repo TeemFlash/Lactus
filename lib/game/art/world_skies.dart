@@ -3,13 +3,11 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'island_pixels.dart' show PixelImage;
-import 'ice_art.dart';
 import 'castaway.dart';
 import 'moon_art.dart';
 import 'island_sprites.dart' show rasterizePixels;
 import 'noise.dart';
 import 'sky_pixels.dart';
-import 'smoke_art.dart';
 
 /// What a far backdrop needs from the game for one frame.
 class SkyFrame {
@@ -172,316 +170,6 @@ abstract class WorldSky {
     _release();
     _width = 0;
     _height = 0;
-  }
-}
-
-/// Ice Peak at night: a deep blue sky with stars and curtains of northern
-/// lights, three alpine ranges fading into the haze and a snowy pine forest
-/// that sink away as the ball climbs, falling snow, and now and then Santa's
-/// sleigh crossing the sky.
-class IceSky extends WorldSky {
-  static const _stops = [
-    0xFF050C22,
-    0xFF081331,
-    0xFF0C1B42,
-    0xFF112553,
-    0xFF173166,
-    0xFF1E3F79,
-    0xFF284F8C,
-  ];
-
-  /// Santa crosses the sky every [santaEvery] seconds, taking [santaTime].
-  static const santaEvery = 26.0;
-  static const santaTime = 9.0;
-
-  late Image _sky;
-  late List<(Image, int, double)> _layers;
-  late List<Image> _sleigh;
-  late List<Image> _sleighBack;
-  late Image _curtain;
-  var _curtainRows = 0;
-  static const _curtainColumns = 128;
-  static const _curtainGlow = 5;
-  final _strips = <RSTransform>[];
-  final _cuts = <Rect>[];
-  final _shades = <Color>[];
-  final _atlas = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
-
-  @override
-  void build(int width, int height) {
-    final sky = bandedSky(width, height, _stops, seam: height ~/ 10);
-    scatterStars(
-      sky,
-      count: width ~/ 2,
-      seed: 11,
-      reach: 0.75,
-      colors: const [0xFF4A5F96, 0xFF8EA6DC, 0xFFE9F2FF],
-    );
-    starCrosses(
-      sky,
-      count: width ~/ 22,
-      seed: 17,
-      reach: 0.7,
-      core: 0xFFF2F8FF,
-      ray: 0xFF7F9CD8,
-    );
-    _sky = keep(sky);
-    final far = math.max(30, (height * 0.34).round());
-    final mid = math.max(24, (height * 0.25).round());
-    final near = math.max(18, (height * 0.17).round());
-    final trees = math.max(14, (height * 0.1).round());
-    _layers = [
-      (
-        keep(
-          alpineRange(
-            width: width,
-            height: far,
-            seed: 23,
-            low: 0.45,
-            high: 0.98,
-            snowDepth: 0.3,
-            haze: 0.4,
-            colors: const AlpineColors(
-              snow: 0xFFAFC6E6,
-              snowShade: 0xFF7F9AC6,
-              rock: 0xFF5A73A2,
-              rockShade: 0xFF4A6192,
-              rockDark: 0xFF3F5586,
-              haze: 0xFF33558E,
-            ),
-          ),
-        ),
-        far,
-        0.05,
-      ),
-      (
-        keep(
-          alpineRange(
-            width: width,
-            height: mid,
-            seed: 41,
-            low: 0.4,
-            high: 0.96,
-            snowDepth: 0.3,
-            haze: 0.3,
-            colors: const AlpineColors(
-              snow: 0xFFE3EEFB,
-              snowShade: 0xFF9DB4DA,
-              rock: 0xFF56688F,
-              rockShade: 0xFF3F4E74,
-              rockDark: 0xFF323F60,
-              haze: 0xFF4A6A9E,
-            ),
-          ),
-        ),
-        mid,
-        0.09,
-      ),
-      (
-        keep(
-          alpineRange(
-            width: width,
-            height: near,
-            seed: 57,
-            low: 0.35,
-            high: 0.95,
-            snowDepth: 0.28,
-            haze: 0.22,
-            roughness: 0.6,
-            colors: const AlpineColors(
-              snow: 0xFFF6FAFF,
-              snowShade: 0xFFB4C8E6,
-              rock: 0xFF4E5E84,
-              rockShade: 0xFF36436A,
-              rockDark: 0xFF283352,
-              haze: 0xFF56739F,
-            ),
-          ),
-        ),
-        near,
-        0.13,
-      ),
-      (keep(pineForest(width: width, height: trees, seed: 7)), trees, 0.18),
-    ];
-    _sleigh = [keep(sleigh(0)), keep(sleigh(1))];
-    _sleighBack = [keep(mirrored(sleigh(0))), keep(mirrored(sleigh(1)))];
-    _curtainRows = math.max(16, (height * 0.17).round());
-    _curtain = keep(
-      auroraCurtain(
-        columns: _curtainColumns,
-        rows: _curtainRows,
-        glow: _curtainGlow,
-        seed: 5,
-      ),
-    );
-  }
-
-  @override
-  void draw(Canvas canvas, SkyFrame frame) {
-    final pixel = frame.pixel;
-    final height = frame.height;
-    blit(canvas, _sky, 0, 0, pixel);
-    _aurora(canvas, frame);
-    _santa(canvas, frame);
-    for (final (image, rows, parallax) in _layers) {
-      final y = height - rows + (frame.climb * parallax).floor();
-      if (y < height) blit(canvas, image, 0, y, pixel);
-    }
-    _snow(canvas, frame);
-  }
-
-  /// Where Santa is at [time]: null while he is away, else how far across
-  /// (0 to 1) and which way, left to right on even trips.
-  static ({double across, bool right})? santaAt(double time) {
-    final trip = (time / santaEvery).floor();
-    final into = time - trip * santaEvery - (santaEvery - santaTime) / 2;
-    if (into < 0 || into > santaTime) return null;
-    return (across: into / santaTime, right: trip.isEven);
-  }
-
-  /// Santa's sleigh and reindeer fly across the sky, rising and dipping a
-  /// little, with a trail of sparkles behind.
-  void _santa(Canvas canvas, SkyFrame frame) {
-    final at = santaAt(frame.time);
-    if (at == null) return;
-    final pixel = frame.pixel;
-    final width = frame.width;
-    final image = (at.right
-        ? _sleigh
-        : _sleighBack)[(frame.time * 6).floor() % 2];
-    final span = width + image.width * 2;
-    final x = at.right
-        ? (-image.width + at.across * span).round()
-        : (width + image.width - at.across * span).round() - image.width;
-    final y =
-        (frame.height * 0.11 +
-                math.sin(at.across * math.pi * 3) * 6 -
-                math.sin(at.across * math.pi) * 10)
-            .round();
-    // Sparkles left behind the sleigh.
-    for (var i = 1; i <= 14; i++) {
-      final back = i * 3;
-      final sx = at.right ? x - back : x + image.width + back;
-      final sy =
-          y +
-          16 +
-          (math.sin((at.across * span - back) * 0.12) * 3).round() +
-          (hash01(i, (frame.time * 8).floor()) * 3).floor();
-      final alpha = (1 - i / 15) * 0.9;
-      block(
-        canvas,
-        sx,
-        sy,
-        1,
-        1,
-        i.isEven ? const Color(0xFFFFE9A0) : const Color(0xFFFFFFFF),
-        alpha,
-        pixel,
-      );
-    }
-    blit(canvas, image, x, y, pixel);
-  }
-
-  /// Curtains of light hanging in the sky. Each is cut from a soft curtain
-  /// of rays, one strip a column: the hem folds and sways, the strips reach
-  /// higher where it folds and ripples run along it, brightening the rays,
-  /// and the rays drift slowly along the curtain.
-  void _aurora(Canvas canvas, SkyFrame frame) {
-    final width = frame.width;
-    final height = frame.height;
-    final pixel = frame.pixel;
-    final t = frame.time;
-    final climb = (frame.climb * 0.03).floor();
-    _strips.clear();
-    _cuts.clear();
-    _shades.clear();
-    for (var curtain = 0; curtain < 3; curtain++) {
-      final phase = curtain * 2.1;
-      final strength = const [1.0, 0.72, 0.48][curtain];
-      final base = height * (0.24 + curtain * 0.07) + climb;
-      final reach = _curtainRows * (1 - curtain * 0.18);
-      final drift = (t * (1.6 + curtain * 0.5)).floor() + curtain * 41;
-      for (var x = 0; x < width; x++) {
-        final u = x / width;
-        final hem =
-            base +
-            math.sin(u * 4.1 + t * 0.18 + phase) * height * 0.05 +
-            math.sin(u * 11.3 - t * 0.31 + phase * 1.3) * height * 0.018;
-        // Folds: where the hem turns, the curtain is seen edge on.
-        final slope =
-            math.cos(u * 4.1 + t * 0.18 + phase) * 4.1 * 0.05 +
-            math.cos(u * 11.3 - t * 0.31 + phase * 1.3) * 11.3 * 0.018;
-        final fold = (slope.abs() * 2.2).clamp(0.0, 1.0);
-        final ripple =
-            0.5 +
-            0.5 *
-                math.sin(u * 9 - t * 1.1 + phase) *
-                math.sin(u * 3.1 + t * 0.4);
-        final glow = strength * (0.4 + 0.6 * ripple) * (1 + fold * 0.5);
-        if (glow < 0.05) continue;
-        final tall = (reach * (0.6 + 0.4 * ripple) * (1 + fold * 0.25))
-            .round()
-            .clamp(4, _curtainRows);
-        final column = (x + drift) % _curtainColumns;
-        _cuts.add(
-          Rect.fromLTWH(
-            column.toDouble(),
-            (_curtainRows - tall).toDouble(),
-            1,
-            (tall + _curtainGlow).toDouble(),
-          ),
-        );
-        _strips.add(
-          RSTransform(pixel, 0, x * pixel, (hem.round() - tall + 1) * pixel),
-        );
-        _shades.add(Color.fromRGBO(255, 255, 255, glow.clamp(0.0, 1.0)));
-      }
-    }
-    if (_strips.isEmpty) return;
-    canvas.drawAtlas(
-      _curtain,
-      _strips,
-      _cuts,
-      _shades,
-      BlendMode.modulate,
-      null,
-      _atlas,
-    );
-  }
-
-  /// Flakes drift down and sway; near ones are bigger and faster, and all
-  /// of them rush down a little as the camera climbs.
-  void _snow(Canvas canvas, SkyFrame frame) {
-    final width = frame.width;
-    final height = frame.height;
-    final count = (width * height / 2200).round();
-    final span = height + 6;
-    for (var i = 0; i < count; i++) {
-      final near = i % 4 == 0;
-      final fall = near ? 22 + hash01(i, 31) * 10 : 9 + hash01(i, 31) * 8;
-      final parallax = near ? 0.45 : 0.2;
-      final y =
-          (hash01(i, 32) * span + frame.time * fall + frame.climb * parallax) %
-              span -
-          3;
-      final sway =
-          math.sin(frame.time * (0.5 + hash01(i, 33)) + i) *
-          (2 + hash01(i, 34) * 5);
-      final x = (hash01(i, 35) * width + sway) % width;
-      final size = near ? 2 : 1;
-      block(
-        canvas,
-        x.floor(),
-        y.floor(),
-        size,
-        size,
-        near ? const Color(0xFFFFFFFF) : const Color(0xFFD5E8FF),
-        near ? 0.9 : 0.7,
-        frame.pixel,
-      );
-    }
   }
 }
 
@@ -658,25 +346,44 @@ class MoonSky extends WorldSky {
     final pixel = frame.pixel;
     blit(canvas, _sky, 0, 0, pixel);
     _constellations(canvas, frame);
-    _earth(canvas, frame);
+    final map = StarMap(frame.width, frame.height);
+    paintEarths(canvas, frame, map.earthX, map.earthY);
     final y = frame.height - _surfaceHeight + (frame.climb * 0.12).floor();
     if (y < frame.height) {
       if (_flagX >= 0) {
-        blit(canvas, _flag, _flagX, _flagTop(y), pixel, scale: kazakhFlagScale);
+        paintFlag(canvas, frame, _flagX, y + _flagGround);
         // The castaway is in sight wherever the flag is.
         final x = _castawayX;
-        blit(
+        paintCastaway(
           canvas,
-          _castaway[castawayFrame(frame.time)],
+          frame,
           x,
-          y + _skyline[x + castawayWidth ~/ 2] + 4 - castawayHeight,
-          pixel,
-          scale: castawayScale,
+          y + _skyline[x + castawayWidth ~/ 2] + 4,
         );
       }
       blit(canvas, _surface, 0, y, pixel);
     }
   }
+
+  /// The flag with its left edge at column [x] and its foot on row [ground].
+  void paintFlag(Canvas canvas, SkyFrame frame, int x, int ground) => blit(
+    canvas,
+    _flag,
+    x,
+    ground - _flag.height ~/ kazakhFlagScale + 1,
+    frame.pixel,
+    scale: kazakhFlagScale,
+  );
+
+  /// The dancing castaway, his left edge at column [x], standing on [ground].
+  void paintCastaway(Canvas canvas, SkyFrame frame, int x, int ground) => blit(
+    canvas,
+    _castaway[castawayFrame(frame.time)],
+    x,
+    ground - castawayHeight,
+    frame.pixel,
+    scale: castawayScale,
+  );
 
   /// Thin, straight and barely there: seen by whoever looks for them.
   void _constellations(Canvas canvas, SkyFrame frame) {
@@ -689,19 +396,18 @@ class MoonSky extends WorldSky {
     canvas.drawRawPoints(PointMode.lines, _lines!, _line);
   }
 
-  /// Far away, so it stays put on the screen while the ball climbs.
-  void _earth(Canvas canvas, SkyFrame frame) {
+  /// Both Earths, ours with its middle at ([x], [middle]). They are far away,
+  /// so they stay put on the screen while the ball climbs.
+  void paintEarths(Canvas canvas, SkyFrame frame, int x, int middle) {
     final image = earth;
     if (image == null) return;
     final since = frame.since;
     final index = earthFrame(since);
-    final map = StarMap(frame.width, frame.height);
     final met = collided(since);
     // Both shudder while one sinks into the other.
     final crash = met && since < approachTime + crashTime;
     final shake = crash && hash01((since * 14).floor(), 5) < 0.4 ? 1 : 0;
-    final x = map.earthX;
-    final y = map.earthY + shake;
+    final y = middle + shake;
     final far = apart(since) / _restApart;
     final otherX = x + (otherAt.$1 * far).round();
     final otherY = y + (otherAt.$2 * far).round();
@@ -835,321 +541,6 @@ class MoonSky extends WorldSky {
 
   /// Pieces in all, crumbs included.
   static const shardCount = 60;
-}
-
-/// The Ember Lands: a sky of smoke glowing red over a great volcano whose
-/// crater pulses and smokes, ash drifting down and embers rising.
-class FireSky extends WorldSky {
-  static const _stops = [
-    0xFF0E0406,
-    0xFF1C070A,
-    0xFF2E0B0D,
-    0xFF461210,
-    0xFF621A10,
-    0xFF7E2611,
-    0xFF983614,
-  ];
-
-  late Image _sky;
-  late Image _volcano;
-  late int _volcanoHeight;
-  var _craterX = 0;
-  var _craterY = 0;
-
-  /// The loop of the smoke column over the crater, and of the thicker one
-  /// while it erupts.
-  late List<Image> _plumeFrames;
-  late List<Image> _eruptionFrames;
-
-  /// Frames of the smoke loop shown a second.
-  static const plumeRate = 6.0;
-
-  @override
-  void build(int width, int height) {
-    final sky = bandedSky(width, height, _stops, seam: height ~/ 14);
-    emberClouds(sky, count: 6, seed: 13, from: 0.06, to: 0.4);
-    emberClouds(sky, count: 6, seed: 29, from: 0.35, to: 0.72);
-    _sky = keep(sky);
-    _volcanoHeight = math.max(24, (height * 0.3).round());
-    _volcano = keep(
-      volcanoRange(
-        width: width,
-        height: _volcanoHeight,
-        seed: 17,
-        crater: (x, y) {
-          _craterX = x;
-          _craterY = y;
-        },
-      ),
-    );
-    // The smoke rises from the crater most of the way up the sky.
-    final rise = math.max(60, height - _volcanoHeight + _craterY - height ~/ 9);
-    final plume = (width * 0.62).round();
-    _plumeFrames = [
-      for (final image in smokeColumn(width: plume, height: rise, seed: 7))
-        keep(image),
-    ];
-    _eruptionFrames = [
-      for (final image in smokeColumn(
-        width: (plume * 1.2).round(),
-        height: rise,
-        seed: 11,
-        strength: 1,
-      ))
-        keep(image),
-    ];
-  }
-
-  @override
-  void draw(Canvas canvas, SkyFrame frame) {
-    final pixel = frame.pixel;
-    final height = frame.height;
-    blit(canvas, _sky, 0, 0, pixel);
-    final top = height - _volcanoHeight + (frame.climb * 0.08).floor();
-    final eruption = frame.eruption;
-    if (top < height) {
-      _smoke(canvas, frame, _craterX, top + _craterY, eruption);
-      blit(canvas, _volcano, 0, top, pixel);
-      _craterGlow(canvas, frame, _craterX, top + _craterY);
-      if (eruption != null) {
-        _erupt(canvas, frame, _craterX, top + _craterY, eruption);
-      }
-    }
-    _embers(canvas, frame);
-    if (eruption != null && eruption < 0.15) {
-      // The blast lights the whole sky for a moment.
-      block(
-        canvas,
-        0,
-        0,
-        frame.width,
-        height,
-        const Color(0xFFFF7A2A),
-        0.22 * (1 - eruption / 0.15),
-        pixel,
-      );
-    }
-  }
-
-  /// How strong an eruption is at [t]: it bursts, holds and dies down.
-  static double eruptionStrength(double t) =>
-      t < 0.1 ? t / 0.1 : (t > 0.7 ? (1 - t) / 0.3 : 1.0);
-
-  /// Lava fountains out of the crater: glowing blobs fly up and fall back
-  /// on the slopes, bombs trail smoke, and bright rivers run down the
-  /// flanks.
-  void _erupt(Canvas canvas, SkyFrame frame, int x, int y, double t) {
-    final strength = eruptionStrength(t);
-    final pixel = frame.pixel;
-    const blobs = 64;
-    const fall = 70.0;
-    for (var i = 0; i < blobs; i++) {
-      // Each blob is thrown once per cycle of its own length.
-      final cycle = 0.9 + hash01(i, 61) * 0.8;
-      final life = (t * 4 / cycle + hash01(i, 62)) % 1;
-      final speed = (60 + hash01(i, 63) * 90) * strength;
-      final angle = (hash01(i, 64) - 0.5) * 1.4;
-      final time = life * cycle * 1.6;
-      double ax(double s) => x + math.sin(angle) * speed * s;
-      double ay(double s) => y - 3 - math.cos(angle) * speed * s + fall * s * s;
-      final px = ax(time);
-      final py = ay(time);
-      if (py > y + 40) continue;
-      final hot = life < 0.45;
-      final size = i % 5 == 0 ? 3 : 2;
-      // Every blob leaves a short trail: smoke behind bombs, sparks
-      // behind the rest.
-      for (var k = 1; k <= (size == 3 ? 5 : 2); k++) {
-        final back = time - k * 0.035;
-        if (back < 0) break;
-        block(
-          canvas,
-          ax(back).floor(),
-          ay(back).floor(),
-          size == 3 ? 2 : 1,
-          size == 3 ? 2 : 1,
-          size == 3 ? const Color(0xFF3A2224) : const Color(0xFFFF8A24),
-          0.6 * strength * (1 - k / 6),
-          pixel,
-        );
-      }
-      // A soft glow, then the blob with a bright core.
-      block(
-        canvas,
-        px.floor() - 1,
-        py.floor() - 1,
-        size + 2,
-        size + 2,
-        const Color(0xFFFF5A1A),
-        0.35 * strength,
-        pixel,
-      );
-      block(
-        canvas,
-        px.floor(),
-        py.floor(),
-        size,
-        size,
-        hot ? const Color(0xFFFFB43A) : const Color(0xFFE0501A),
-        (0.95 * strength).clamp(0.0, 1.0),
-        pixel,
-      );
-      if (hot) {
-        block(
-          canvas,
-          px.floor(),
-          py.floor(),
-          1,
-          1,
-          const Color(0xFFFFF4B0),
-          strength,
-          pixel,
-        );
-      }
-    }
-    // A fountain of lava over the vent, widest at its root.
-    final jet = (34 * strength).round();
-    for (var k = 0; k < jet; k++) {
-      final share = k / math.max(1, jet);
-      final wobble = (math.sin(frame.time * 18 + k * 0.4) * (1 + share * 2))
-          .round();
-      final w = (7 - share * 4).round();
-      block(
-        canvas,
-        x - w ~/ 2 - 1 + wobble,
-        y - 2 - k,
-        w + 2,
-        1,
-        const Color(0xFFFF5A1A),
-        0.4 * strength,
-        pixel,
-      );
-      block(
-        canvas,
-        x - w ~/ 2 + wobble,
-        y - 2 - k,
-        w,
-        1,
-        share < 0.5 ? const Color(0xFFFFF0A0) : const Color(0xFFFFA02E),
-        0.95 * strength,
-        pixel,
-      );
-    }
-    // Rivers of lava run down both flanks as the eruption goes on.
-    for (final side in [-1, 1]) {
-      final length = (t * 90).round();
-      for (var k = 0; k < length; k++) {
-        final rx = x + side * (2 + k * 0.9 + math.sin(k * 0.3 + side) * 2);
-        final ry = y + 1 + k * 0.55;
-        block(
-          canvas,
-          rx.floor() - 1,
-          ry.floor(),
-          5,
-          2,
-          const Color(0xFFFF5A1A),
-          0.3 * strength,
-          pixel,
-        );
-        block(
-          canvas,
-          rx.floor(),
-          ry.floor(),
-          3,
-          1,
-          k > length - 5 ? const Color(0xFFFFF0A0) : const Color(0xFFFF9A2A),
-          0.9 * strength,
-          pixel,
-        );
-      }
-    }
-  }
-
-  /// A column of smoke boils up out of the crater, its lumps lit orange
-  /// from below; while the volcano erupts a thicker, darker one rolls up
-  /// faster over it.
-  void _smoke(Canvas canvas, SkyFrame frame, int x, int y, double? eruption) {
-    final pixel = frame.pixel;
-    final calm =
-        _plumeFrames[(frame.time * plumeRate).floor() % _plumeFrames.length];
-    blit(canvas, calm, x - calm.width ~/ 2, y + 2 - calm.height, pixel);
-    if (eruption == null) return;
-    final boil =
-        _eruptionFrames[(frame.time * plumeRate * 2).floor() %
-            _eruptionFrames.length];
-    blitFaded(
-      canvas,
-      boil,
-      x - boil.width ~/ 2,
-      y + 2 - boil.height,
-      pixel,
-      eruptionStrength(eruption),
-    );
-  }
-
-  /// The crater breathes: its glow swells and fades.
-  void _craterGlow(Canvas canvas, SkyFrame frame, int x, int y) {
-    final pulse = 0.5 + 0.5 * math.sin(frame.time * 1.7);
-    final pixel = frame.pixel;
-    for (var ring = 0; ring < 4; ring++) {
-      final half = 5 + ring * 4;
-      block(
-        canvas,
-        x - half,
-        y - 1 - ring * 2,
-        half * 2 + 1,
-        2 + ring * 2,
-        const Color(0xFFFF8A2A),
-        (0.22 - ring * 0.045) * (0.6 + 0.4 * pulse),
-        pixel,
-      );
-    }
-  }
-
-  /// Embers rise from the lava far below and fade; ash drifts down.
-  void _embers(Canvas canvas, SkyFrame frame) {
-    final width = frame.width;
-    final height = frame.height;
-    final pixel = frame.pixel;
-    final count = (width * height / 3000).round();
-    final span = height + 8;
-    for (var i = 0; i < count; i++) {
-      final ash = i % 3 == 0;
-      final speed = ash ? 6 + hash01(i, 41) * 6 : 14 + hash01(i, 41) * 16;
-      final drift = frame.time * speed + frame.climb * (ash ? 0.3 : 0.15);
-      final y = ash
-          ? (hash01(i, 42) * span + drift) % span - 4
-          : span - (hash01(i, 42) * span + drift) % span - 4;
-      final sway =
-          math.sin(frame.time * (0.7 + hash01(i, 43)) + i) *
-          (2 + hash01(i, 44) * 4);
-      final x = (hash01(i, 45) * width + sway) % width;
-      final life = (y / height).clamp(0.0, 1.0);
-      if (ash) {
-        block(
-          canvas,
-          x.floor(),
-          y.floor(),
-          1,
-          1,
-          const Color(0xFF8A7A78),
-          0.6,
-          pixel,
-        );
-      } else {
-        block(
-          canvas,
-          x.floor(),
-          y.floor(),
-          1,
-          1,
-          i % 2 == 0 ? const Color(0xFFFFC24A) : const Color(0xFFFF7A24),
-          0.25 + 0.75 * life,
-          pixel,
-        );
-      }
-    }
-  }
 }
 
 /// The lava of the Ember Lands, drawn in front of everything at the level

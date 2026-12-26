@@ -19,6 +19,7 @@ class WorldRules {
     this.mirrors = false,
     this.dark = false,
     this.sweeps = false,
+    this.lifts = false,
     this.sinks = false,
     this.burns = false,
     this.plays = false,
@@ -76,6 +77,10 @@ class WorldRules {
   /// as long as the player aims.
   final bool sweeps;
 
+  /// Whether the islands go up and down like lifts, neighbours the opposite
+  /// way, and hold nearly still for as long as the player aims.
+  final bool lifts;
+
   /// Whether an island sinks under the ball, and at last falls apart.
   final bool sinks;
 
@@ -91,7 +96,7 @@ class WorldRules {
   final bool wide;
 
   /// Whether the islands are ever anywhere but where they were made.
-  bool get moves => drifts || sweeps || sinks;
+  bool get moves => drifts || sweeps || lifts || sinks;
 
   /// Launch speed of the same drag relative to home. The square root of
   /// gravity times reach keeps the shape of every arc and stretches it by
@@ -114,6 +119,7 @@ class WorldRules {
     mirrors: mirrors,
     dark: dark,
     sweeps: sweeps,
+    lifts: lifts,
     sinks: sinks,
     burns: burns,
     plays: plays,
@@ -217,9 +223,6 @@ enum WorldId {
 
 /// The worlds on the world tree, from the roots up. The road through Asgard
 /// climbs from one to the next; each has a rule and a look of its own.
-///
-/// The Eddas count nine. Svartalfheim, Jotunheim, Midgard, Vanaheim and
-/// Alfheim are still to be made, between Muspelheim and Asgard.
 enum Realm {
   /// Under the roots, where the dead go: dark but for the ball's own light.
   helheim(WorldRules(scoreMultiplier: 2, dark: true)),
@@ -229,6 +232,24 @@ enum Realm {
 
   /// Fire: an island burns away under the ball.
   muspelheim(WorldRules(scoreMultiplier: 3, burns: true)),
+
+  /// The halls of the dwarves: the islands go up and down like their lifts.
+  svartalfheim(WorldRules(scoreMultiplier: 3, gapScale: 0.9, lifts: true)),
+
+  /// The land of the giants: everything is far apart, and a throw takes the
+  /// ball as far as a giant steps.
+  jotunheim(WorldRules(scoreMultiplier: 2, reachScale: 1.35)),
+
+  /// The world of people. The serpent that lies round it bites its own tail,
+  /// so what flies out on one side comes back in on the other.
+  midgard(WorldRules(scoreMultiplier: 2, wraps: true)),
+
+  /// The gardens of the Vanir: the turf is so deep that it throws the ball up
+  /// again.
+  vanaheim(WorldRules(scoreMultiplier: 2, springs: true)),
+
+  /// The bright home of the elves, where the ball weighs next to nothing.
+  alfheim(WorldRules(scoreMultiplier: 2, gravityScale: 0.35, reachScale: 1.1)),
 
   /// The golden city of the gods, where the wind blows.
   asgard(WorldRules(scoreMultiplier: 3, windy: true));

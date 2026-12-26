@@ -194,6 +194,11 @@ enum IslandStyle {
   tengri,
   spirits,
   sun,
+  svartalfheim,
+  jotunheim,
+  midgard,
+  vanaheim,
+  alfheim,
 }
 
 /// One generated island: its pixels plus where the walkable top sits.
@@ -340,6 +345,11 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.tengri => tengriIslands,
   IslandStyle.spirits => spiritsIslands,
   IslandStyle.sun => sunIslands,
+  IslandStyle.svartalfheim => svartalfheimIslands,
+  IslandStyle.jotunheim => jotunheimIslands,
+  IslandStyle.midgard => midgardIslands,
+  IslandStyle.vanaheim => vanaheimIslands,
+  IslandStyle.alfheim => alfheimIslands,
 };
 
 class _IslandBuilder {
@@ -1005,7 +1015,9 @@ class _IslandBuilder {
       case IslandStyle.atlantis:
         _overgrow(const [0xFF7CC888, 0xFF3E9070, 0xFF235C54]);
         _roots();
-      case IslandStyle.sands || IslandStyle.underworld:
+      case IslandStyle.sands ||
+          IslandStyle.underworld ||
+          IslandStyle.svartalfheim:
         break;
       case IslandStyle.sun:
         _roots();
@@ -1015,7 +1027,14 @@ class _IslandBuilder {
     }
     if (props.hanging case final thing?) _hang(thing);
     _place(props);
-    if (style == IslandStyle.tengri || style == IslandStyle.sun) _grass();
+    if (const {
+      IslandStyle.tengri,
+      IslandStyle.sun,
+      IslandStyle.midgard,
+      IslandStyle.vanaheim,
+    }.contains(style)) {
+      _grass();
+    }
   }
 
   /// Boulders or bricks in the body, each lit from above with a dark gap

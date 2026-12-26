@@ -85,6 +85,11 @@ IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
     Realm.helheim => IslandStyle.underworld,
     Realm.niflheim => IslandStyle.ice,
     Realm.muspelheim => IslandStyle.fire,
+    Realm.svartalfheim => IslandStyle.svartalfheim,
+    Realm.jotunheim => IslandStyle.jotunheim,
+    Realm.midgard => IslandStyle.midgard,
+    Realm.vanaheim => IslandStyle.vanaheim,
+    Realm.alfheim => IslandStyle.alfheim,
     Realm.asgard => IslandStyle.asgard,
   },
   // The arena has no islands.

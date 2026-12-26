@@ -64,7 +64,7 @@ void main() {
     final game = await boot(tester, PlayerProfile());
     await tester.runAsync(game.loadBackdrops);
     await startClassic(tester);
-    game.restart(world: WorldId.ice);
+    game.restart(world: WorldId.home);
     await tester.pump();
     await tester.tap(find.byKey(const Key('pause-game')));
     await tester.pump();

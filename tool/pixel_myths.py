@@ -16,7 +16,10 @@ over it. For every panel this
     pip install numpy pillow opencv-python-headless
     python3 tool/pixel_myths.py <sheet.jpg>
 
-The sheet itself is not in the repository.
+The sheet itself is not in the repository. Of what this makes the game now
+uses what moves (4, and the ferry); the layers of all eight worlds have better
+ones since, from tool/scenes and the three tools for single pictures, so put
+those back from git after a run.
 """
 
 import os

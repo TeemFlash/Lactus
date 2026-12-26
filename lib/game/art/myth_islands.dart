@@ -1,7 +1,7 @@
 import 'island_pixels.dart';
 
 /// Palettes, carvings and the little things that stand on the islands of
-/// the eight worlds of myth. All of it is drawn here, letter by letter.
+/// the worlds of myth and of the realms below Asgard. All of it is drawn here, letter by letter.
 
 /// Weathered marble slabs, overgrown with moss.
 const olympusIslands = IslandPalette(
@@ -221,6 +221,145 @@ const sunIslands = IslandPalette(
   rockOutline: 0xFF42240E,
   root: [0xFF90D85C, 0xFF3E9042, 0xFF1E4E30],
   flowers: [(0xFFFF5A7A, 0xFFFFE27A), (0xFFFF9A2E, 0xFFFFF2B0)],
+);
+
+/// Dark hewn stone with gold in it, under a floor of slabs.
+const svartalfheimIslands = IslandPalette(
+  grassOutline: 0xFF1A1014,
+  grass: [
+    0xFFD0A880,
+    0xFFA07C64,
+    0xFF7A5C50,
+    0xFF5E4642,
+    0xFF483636,
+    0xFF36282C,
+  ],
+  soil: [
+    0xFF9C7C70,
+    0xFF76585A,
+    0xFF5C444A,
+    0xFF48363E,
+    0xFF382A32,
+    0xFF2A2028,
+    0xFF1E161E,
+  ],
+  soilOutline: 0xFF0E0A10,
+  rock: [0xFFFFF0A0, 0xFFFFC23C, 0xFFD08420, 0xFF8A4E18],
+  rockOutline: 0xFF3C1E10,
+  root: [0xFFB88858, 0xFF805838, 0xFF503424],
+  flowers: [(0xFF6CF4E4, 0xFFFFFFFF), (0xFFF08CF4, 0xFFFFFFFF)],
+);
+
+/// Snow over blue-grey rock with ice in it.
+const jotunheimIslands = IslandPalette(
+  grassOutline: 0xFF2A3E54,
+  grass: [
+    0xFFFFFFFF,
+    0xFFE4F0F8,
+    0xFFC0D6E6,
+    0xFF98B4CA,
+    0xFF7090AA,
+    0xFF527088,
+  ],
+  soil: [
+    0xFF90A4B8,
+    0xFF6C8296,
+    0xFF54687C,
+    0xFF425466,
+    0xFF344454,
+    0xFF283644,
+    0xFF1C2834,
+  ],
+  soilOutline: 0xFF101A24,
+  rock: [0xFFE8FFFF, 0xFFA0E8F8, 0xFF5CB4D8, 0xFF3478A4],
+  rockOutline: 0xFF183850,
+  root: [0xFFC8D8E4, 0xFF8CA4B8, 0xFF56708A],
+  flowers: [(0xFFA0E8F8, 0xFFFFFFFF), (0xFFE8503A, 0xFFFFC8A0)],
+);
+
+/// Meadow over brown earth and grey stones.
+const midgardIslands = IslandPalette(
+  grassOutline: 0xFF1E3C16,
+  grass: [
+    0xFFCCEC74,
+    0xFF98CC4C,
+    0xFF6CA83C,
+    0xFF4C8834,
+    0xFF386A2C,
+    0xFF285024,
+  ],
+  soil: [
+    0xFFC49470,
+    0xFFA07452,
+    0xFF845C42,
+    0xFF6C4A38,
+    0xFF583C30,
+    0xFF443028,
+    0xFF322420,
+  ],
+  soilOutline: 0xFF1E1614,
+  rock: [0xFFD8DCE0, 0xFFA4ACB4, 0xFF747C88, 0xFF4E5460],
+  rockOutline: 0xFF282C34,
+  root: [0xFFB08C64, 0xFF846244, 0xFF583E2E],
+  flowers: [(0xFF5C8CF0, 0xFFFFE27A), (0xFFFFFFFF, 0xFFFFD84A)],
+);
+
+/// Deep golden-green turf over rich dark earth.
+const vanaheimIslands = IslandPalette(
+  grassOutline: 0xFF3A4412,
+  grass: [
+    0xFFFFF08C,
+    0xFFE0D050,
+    0xFFB4B438,
+    0xFF88962C,
+    0xFF647824,
+    0xFF485C1E,
+  ],
+  soil: [
+    0xFFC88C54,
+    0xFFA86C40,
+    0xFF8A5434,
+    0xFF70422C,
+    0xFF583426,
+    0xFF442820,
+    0xFF301C1A,
+  ],
+  soilOutline: 0xFF1E1212,
+  rock: [0xFFFFF4B0, 0xFFFFCC48, 0xFFD8902C, 0xFF945A1C],
+  rockOutline: 0xFF46280E,
+  root: [0xFFC09058, 0xFF90663C, 0xFF604028],
+  flowers: [
+    (0xFFF0609C, 0xFFFFE27A),
+    (0xFF9C6CF0, 0xFFFFE27A),
+    (0xFFFF8A3C, 0xFFFFF2B0),
+  ],
+);
+
+/// Moss of the elves, blue as evening, over pearly stone.
+const alfheimIslands = IslandPalette(
+  grassOutline: 0xFF2C4468,
+  grass: [
+    0xFFE8FFF8,
+    0xFFB0F4E0,
+    0xFF7CD8CC,
+    0xFF58B0B4,
+    0xFF448898,
+    0xFF36687C,
+  ],
+  soil: [
+    0xFFE4D8F8,
+    0xFFC0B0E0,
+    0xFFA090C8,
+    0xFF8474AC,
+    0xFF6A5C90,
+    0xFF524874,
+    0xFF3C3458,
+  ],
+  soilOutline: 0xFF282240,
+  rock: [0xFFFFFFFF, 0xFFF8D8FF, 0xFFDCA0F0, 0xFF9C6CC8],
+  rockOutline: 0xFF4C3070,
+  root: [0xFFD8F8F0, 0xFF90D0D0, 0xFF5890A4],
+  flowers: [(0xFFFFFFFF, 0xFFFFF0A8), (0xFFFFA8E0, 0xFFFFFFFF)],
 );
 
 /// A drawing in letters: '.' is air, every other letter a colour of
@@ -964,6 +1103,384 @@ const _lantern = Sprite([
   '.Y.',
 ], _japan);
 
+const _dwarven = {
+  'o': 0xFF1A1216,
+  '1': 0xFFE0C8B0,
+  '2': 0xFFA08474,
+  '3': 0xFF6E5652,
+  '4': 0xFF483840,
+  's': 0xFFC4CCD8,
+  'S': 0xFF848EA0,
+  'D': 0xFF4E5668,
+  'g': 0xFFFFE070,
+  'G': 0xFFD8962A,
+  'y': 0xFFFFF4B0,
+  'r': 0xFFFF7A24,
+  'c': 0xFFD8FFFF,
+  'C': 0xFF5CDCE8,
+  'B': 0xFF2C8CB4,
+  'v': 0xFFF0A0FF,
+  'V': 0xFFA848D0,
+  'w': 0xFF8A5C3C,
+  'W': 0xFF583826,
+};
+
+/// An anvil on its block, a hammer laid on it.
+const _anvil = Sprite([
+  '..sS.......',
+  '..SDwww....',
+  'ssssssssSS.',
+  '.DSSSSSSDD.',
+  '...DSSD....',
+  '...sSSD....',
+  '..sSSSDD...',
+  '.wwwwwwWW..',
+  '.wWwwWwWW..',
+  '.wwwWwwWW..',
+], _dwarven);
+
+/// A forge: a stone mouth full of fire under a hood.
+const _forge = Sprite([
+  '....132....',
+  '....132....',
+  '...11322...',
+  '..1112322..',
+  '.111223332.',
+  'GgGgGgGgGgG',
+  '.12rryrr32.',
+  '.13ryyyr34.',
+  '.12yyyyr34.',
+  '.13ryyrr34.',
+  '1122223333.',
+  '12222333344',
+], _dwarven);
+
+const _gems = Sprite([
+  '....c....',
+  '...cCB...',
+  '.v.cCB...',
+  '.vVcCB.c.',
+  'vvVcCBcCB',
+  'vVVcCBcCB',
+  'vVVCCBCCB',
+  '.VVCBBCB.',
+], _dwarven);
+
+const _hoard = Sprite([
+  '....g.....',
+  '..gGcg....',
+  '.ggGgvGg..',
+  'gGgcgGgGg.',
+  'GgGgGgCgGG',
+], _dwarven);
+
+const _giant = {
+  'o': 0xFF16222E,
+  '1': 0xFFFFFFFF,
+  '2': 0xFFC4DCEC,
+  '3': 0xFF88A4B8,
+  '4': 0xFF587084,
+  '5': 0xFF384C5E,
+  'c': 0xFFB4F8FF,
+  'C': 0xFF5CC0E4,
+  'B': 0xFF3080B0,
+  'w': 0xFFA87850,
+  'W': 0xFF6C4A34,
+  's': 0xFFD8E0E8,
+  'S': 0xFF8C98A8,
+  'p': 0xFF3C6C68,
+  'P': 0xFF24484C,
+  't': 0xFFF8F0DC,
+  'T': 0xFFC4B498,
+  'k': 0xFF4E3224,
+};
+
+/// An axe a giant left standing in the snow.
+const _greatAxe = Sprite([
+  '...ww.....',
+  '.sswWss...',
+  'ssSwWSss..',
+  'sSSwWSSs..',
+  'sSSwWSSs..',
+  'ssSwWSss..',
+  '.sswWss...',
+  '...wW.....',
+  '...wW.....',
+  '...wW.....',
+  '...wW.....',
+  '...wW.....',
+  '.11wW11...',
+  '1122221111',
+], _giant);
+
+const _icicles = Sprite([
+  '....c....',
+  '....cC...',
+  '.c..cC...',
+  '.cC.cCB..',
+  '.cC.cCBc.',
+  'ccCBcCBcC',
+  'cCCBcCBcB',
+  'cCBBCCBCB',
+  '1122222B1',
+], _giant);
+
+const _snowFir = Sprite([
+  '....1....',
+  '...121...',
+  '..11p2...',
+  '..pppP...',
+  '..11p22..',
+  '.11ppp2..',
+  '.pppppPP.',
+  '.111pp22.',
+  '11pppppP2',
+  'pppppppPP',
+  '....k....',
+  '....k....',
+], _giant);
+
+const _tusks = Sprite([
+  't......t..',
+  'tT....tT..',
+  '.tT..tT...',
+  '.tT..tT...',
+  '.ttT.ttT..',
+  '..ttTTttT.',
+  '1112222111',
+], _giant);
+
+const _people = {
+  'o': 0xFF241A18,
+  'g': 0xFFA4D458,
+  'G': 0xFF5C9438,
+  'D': 0xFF3A6428,
+  'w': 0xFFC08C58,
+  'W': 0xFF845838,
+  'x': 0xFF503424,
+  'y': 0xFFFFE070,
+  'Y': 0xFFD8982C,
+  'r': 0xFFE0483A,
+  'R': 0xFF9C2C2C,
+  '1': 0xFFFFFFFF,
+  '2': 0xFFD8D0C4,
+  '3': 0xFFA49C94,
+  's': 0xFF9CA4AC,
+  'S': 0xFF646C78,
+};
+
+/// A longhouse under a roof of turf, crossed beams on its gables.
+const _longhouse = Sprite([
+  'Y.Y...........Y.Y',
+  '.Y....gggg.....Y.',
+  'Y.YggggGGgggggY.Y',
+  '..gGggGggGgGgGg..',
+  '.gGgGgGgGgGgGgGg.',
+  'gGgGgDgGgGgDgGgGg',
+  '.oDoDoDoDoDoDoDo.',
+  '..wWwWoxxoWwWwW..',
+  '..wyWwoxxowWyWw..',
+  '..wWwWoxxoWwWwW..',
+  '.sSssSsSSssSsSss.',
+], _people);
+
+const _prow = Sprite([
+  '..rr.....',
+  '.ryrr....',
+  'rrrrR....',
+  'r..rR....',
+  '...rR....',
+  '...rRR...',
+  '...wrR...',
+  '..rwWR...',
+  '1yrwWWR..',
+  'yRwwWWWRR',
+  '.wWwWWWWW',
+], _people);
+
+const _birch = Sprite([
+  '...ggg....',
+  '.gggGgg...',
+  'ggGggGGg..',
+  'gGgg1GgGg.',
+  '.GGg13gGG.',
+  'ggG113GgGg',
+  '.GG1o2GGg.',
+  '....12....',
+  '....1o....',
+  '....o2....',
+  '....12....',
+  '...1122...',
+], _people);
+
+const _sheep = Sprite([
+  '..11111..',
+  '.1121121.',
+  'o1112112.',
+  'oo112122.',
+  '.o.2112..',
+  '...o..o..',
+  '...o..o..',
+], _people);
+
+const _garden = {
+  'g': 0xFFB8D44C,
+  'G': 0xFF789C34,
+  'D': 0xFF4C6C28,
+  'w': 0xFFA8744C,
+  'W': 0xFF6E4830,
+  'x': 0xFF442C20,
+  'y': 0xFFFFF08C,
+  'Y': 0xFFF4C03C,
+  'O': 0xFFC07C24,
+  'r': 0xFFF0503C,
+  'p': 0xFFFF9CC8,
+  'P': 0xFFE0549C,
+  'k': 0xFF2A1814,
+};
+
+/// A tree with golden apples.
+const _appleTree = Sprite([
+  '....gggg....',
+  '..ggGgyGgg..',
+  '.gyGgGYgGgg.',
+  'ggYgGggGyGGg',
+  'gGgGyGgGYgGG',
+  'GGygYGGgGGyG',
+  '.GYGGDwGDGY.',
+  '..DwDwWDwD..',
+  '....wwW.....',
+  '.....wW.....',
+  '.....wW.....',
+  '....wwWW....',
+], _garden);
+
+const _sheaf = Sprite([
+  'y.y.y.y',
+  'YyYyYyY',
+  '.YyYyY.',
+  '.OYyYO.',
+  '..rrr..',
+  '.YYyYO.',
+  'YYyYYOO',
+  'YyYYOYO',
+], _garden);
+
+const _hive = Sprite([
+  '...yy....',
+  '..yYYO...',
+  '.yyYYYO..',
+  '.OOOOOO.k',
+  'yyYYYYYO.',
+  'yYYkkYYO.',
+  'OOOkkOOO.',
+  '.wwwwwwW.',
+  '.w....W..',
+], _garden);
+
+const _lily = Sprite([
+  '.p.p.',
+  'pPyPp',
+  'pPyPp',
+  '.PPP.',
+  '..G..',
+  'G.G.G',
+  '.GGG.',
+], _garden);
+
+const _elven = {
+  '1': 0xFFFFFFFF,
+  '2': 0xFFE4DCF8,
+  '3': 0xFFB4A8DC,
+  '4': 0xFF8070B0,
+  'c': 0xFFB4FFF0,
+  'C': 0xFF5CD8D0,
+  'B': 0xFF3C98A8,
+  'p': 0xFFFFC8EC,
+  'P': 0xFFF07CC4,
+  'm': 0xFFB04C98,
+  'g': 0xFFFFF0A0,
+  'G': 0xFFE0B048,
+  'b': 0xFF9CD8FF,
+  'v': 0xFF6CA4F0,
+  'k': 0xFF4C6CC0,
+};
+
+/// A slender tower with a blue spire.
+const _elfTower = Sprite([
+  '.....b.....',
+  '.....b.....',
+  '....bvk....',
+  '....bvk....',
+  '...bbvkk...',
+  '..GGGGGGG..',
+  '...12g34...',
+  '...12234...',
+  '...1g234...',
+  '..GGGGGGG..',
+  '..112g334..',
+  '..1g22334..',
+  '..11gg234..',
+  '.111gg2344.',
+], _elven);
+
+/// Mushrooms that shine.
+const _shiners = Sprite([
+  '...cccc....',
+  '..c1cc1C...',
+  '.c1cccCCC..',
+  'cccCcCCCCB.',
+  '...112..pp.',
+  '...112.p1pP',
+  '...112pppPm',
+  '...112..12.',
+  '..1122..12.',
+], _elven);
+
+const _elfHarp = Sprite([
+  '.gg.....',
+  'g.GGg...',
+  'g1.1GGg.',
+  'g1.1.1Gg',
+  'g1.1.1gG',
+  '.g1.1.g.',
+  '.g1.1gG.',
+  '..g1gG..',
+  '..gGG...',
+  '.gGGGG..',
+], _elven);
+
+const _bell = Sprite([
+  '..3..',
+  '.313.',
+  '.b1v.',
+  'b1bvk',
+  'b.g.k',
+  '..C..',
+  '.CC..',
+  '..CC.',
+], _elven);
+
+const _rays = {'c': 0xFFF4E8FF};
+const _elfMarks = [
+  Sprite(['..c..', '.c.c.', 'c.c.c', '.c.c.', '..c..'], _rays),
+  Sprite(['.cc.', 'c..c', 'c...', '.cc.'], _rays),
+];
+
+const _goldInk = {'y': 0xFFFFCC48, 'Y': 0xFFC07820};
+const _dwarfMarks = [
+  Sprite(['y.y', 'yy.', 'y.y', 'yy.', 'y..'], _goldInk),
+  Sprite(['..y..', '.yyy.', 'y.y.y', '..y..', '..y..'], _goldInk),
+  Sprite(['yyyyy', 'y...y', 'y.Y.y', 'y...y', 'yyyyy'], _goldInk),
+];
+
+const _dwarfLamp = Sprite(
+  ['.k.', 'GgG', 'yyy', 'gyg', 'GgG', '.G.'],
+  {'k': 0xFF2A1C1C, 'G': 0xFFC07820, 'g': 0xFFFFCC48, 'y': 0xFFFFF4B0},
+);
+
+const _apple = Sprite(['.G.', 'yYY', 'YYO', '.O.'], _garden);
+
 /// The things on the islands of a style; null for the older worlds, which
 /// have their own.
 IslandProps? islandProps(IslandStyle style) => switch (style) {
@@ -1011,6 +1528,35 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
     large: [_stepPyramid, _chacmool, _sunDisc],
     small: [_agave, _jungleFlower, _chacmool],
     glyphs: _sunGlyphs,
+    masonry: Masonry.boulders,
+  ),
+  IslandStyle.svartalfheim => const IslandProps(
+    large: [_forge, _anvil, _gems],
+    small: [_hoard, _gems, _anvil],
+    glyphs: _dwarfMarks,
+    hanging: _dwarfLamp,
+    masonry: Masonry.brick,
+    slab: true,
+  ),
+  IslandStyle.jotunheim => const IslandProps(
+    large: [_greatAxe, _icicles, _snowFir],
+    small: [_tusks, _icicles, _snowFir],
+    glyphs: _runes,
+    masonry: Masonry.boulders,
+  ),
+  IslandStyle.midgard => const IslandProps(
+    large: [_longhouse, _prow, _birch],
+    small: [_sheep, _shield, _runestone],
+  ),
+  IslandStyle.vanaheim => const IslandProps(
+    large: [_appleTree, _hive, _sheaf],
+    small: [_lily, _sheaf, _hive],
+    hanging: _apple,
+  ),
+  IslandStyle.alfheim => const IslandProps(
+    large: [_elfTower, _shiners, _elfHarp],
+    small: [_bell, _shiners],
+    glyphs: _elfMarks,
     masonry: Masonry.boulders,
   ),
   _ => null,

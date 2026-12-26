@@ -95,8 +95,8 @@ RuleCard worldCard(WorldId world) => switch (world) {
   WorldId.asgard => const RuleCard(
     'Асгард',
     'Asgard',
-    'По мирам Древа, от Хельхейма вверх',
-    'Up the world tree, from Helheim',
+    'Девять миров, девять правил',
+    'Nine worlds, nine rules',
   ),
   WorldId.atlantis => const RuleCard(
     'Атлантида',
@@ -141,5 +141,10 @@ String realmName(Realm realm, AppLanguage language) => switch (realm) {
   Realm.helheim => language.text('Хельхейм', 'Helheim'),
   Realm.niflheim => language.text('Нифльхейм', 'Niflheim'),
   Realm.muspelheim => language.text('Муспельхейм', 'Muspelheim'),
+  Realm.svartalfheim => language.text('Свартальвхейм', 'Svartalfheim'),
+  Realm.jotunheim => language.text('Йотунхейм', 'Jotunheim'),
+  Realm.midgard => language.text('Мидгард', 'Midgard'),
+  Realm.vanaheim => language.text('Ванахейм', 'Vanaheim'),
+  Realm.alfheim => language.text('Альвхейм', 'Alfheim'),
   Realm.asgard => language.text('Асгард', 'Asgard'),
 };

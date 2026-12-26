@@ -2,43 +2,77 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoop_flick/game/art/fire_sky.dart';
+import 'package:hoop_flick/game/art/ice_sky.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart';
+import 'package:hoop_flick/game/art/moon_around.dart';
 import 'package:hoop_flick/game/art/myth_ground.dart';
 import 'package:hoop_flick/game/art/myth_islands.dart';
 import 'package:hoop_flick/game/art/myth_skies.dart';
+import 'package:hoop_flick/game/art/world_skies.dart';
+import 'package:hoop_flick/game_core/worlds.dart';
 
 void main() {
   final styles = IslandStyle.values.where((s) => islandProps(s) != null);
+
+  Future<Image> read(String path) async {
+    final codec = await instantiateImageCodec(File(path).readAsBytesSync());
+    return (await codec.getNextFrame()).image;
+  }
 
   testWidgets('every layer of the worlds of myth is on the art grid', (
     tester,
   ) async {
     await tester.runAsync(() async {
-      var layers = 0;
-      final art = await MythArt.load((path) async {
-        final codec = await instantiateImageCodec(File(path).readAsBytesSync());
-        final image = (await codec.getNextFrame()).image;
-        if (RegExp('_(sky|far|land|mist|near).png').hasMatch(path)) {
-          layers++;
-          // These go all the way round.
-          final round = RegExp('sands_|olympus_|asgard_').hasMatch(path)
-              ? 4
-              : RegExp('helheim_|niflheim_|muspelheim_').hasMatch(path)
-              ? 2
-              : 1;
-          expect(image.width, 270 * round, reason: path);
-          expect(
-            image.height,
-            lessThanOrEqualTo(round > 1 ? 640 : 540),
-            reason: path,
-          );
+      final art = await MythArt.load(read);
+      for (final MapEntry(key: world, value: layers)
+          in MythArt.layers.entries) {
+        expect(art.has(world), isFalse);
+        await art.want(world);
+        expect(art.has(world), isTrue);
+        for (final layer in layers) {
+          final image = art['${world}_$layer'];
+          // They go all the way round.
+          expect(image.width, 1080);
+          expect(image.height, lessThanOrEqualTo(640), reason: world);
         }
-        return image;
-      });
-      expect(layers, 37);
+      }
       expect(art['wheel'].width, 172 * 6);
+      // Only the last few worlds stay in memory.
+      expect([
+        for (final world in MythArt.layers.keys)
+          if (art.has(world)) world,
+      ], MythArt.layers.keys.skip(MythArt.layers.length - MythArt.kept));
       art.dispose();
     });
+  });
+
+  test('every world of myth and every realm has its pictures', () {
+    for (final world in WorldId.values.where((world) => world.isMyth)) {
+      final sky = MythSky.of(world)!;
+      expect(MythArt.layers[sky.pictures]!.skip(1), sky.parallax.keys);
+      expect(sky.ring, isNotNull);
+    }
+    for (final realm in Realm.values) {
+      final sky = MythSky.ofRealm(realm);
+      expect(MythArt.layers[sky.pictures]!.skip(1), sky.parallax.keys);
+    }
+  });
+
+  test('one can look all the way round Ice Peak, the Moon and the Ember '
+      'Lands too', () {
+    for (final sky in [IceSky(), MoonAround(MoonSky()), FireSky()]) {
+      expect(MythArt.layers[sky.pictures]!.skip(1), sky.parallax.keys);
+      expect(sky.ring, 1080);
+    }
+    // Wherever one turns, a volcano is in sight.
+    for (var turn = 0; turn < 1080; turn += 10) {
+      expect(
+        FireSky.craters.any((crater) => (crater.$1 - turn) % 1080 < 270),
+        isTrue,
+        reason: 'turned by $turn',
+      );
+    }
   });
 
   test('the hill of a world of myth fills the ground below its turf', () {
@@ -51,7 +85,7 @@ void main() {
         }
       }
     }
-    expect(styles, hasLength(8));
+    expect(styles, hasLength(13));
   });
 
   test('nothing stands where the ball starts', () {

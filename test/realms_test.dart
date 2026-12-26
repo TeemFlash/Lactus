@@ -66,7 +66,7 @@ void main() {
 
   test('an island of Muspelheim burns away under the ball', () {
     final core = _climb(from: Realm.muspelheim);
-    expect(core.islandsLeft, 2 * core.realmLength);
+    expect(core.islandsLeft, 7 * core.realmLength);
     final island = jumpToNext(core);
     expect(island.crumbleStart, isNotNull);
     core.update(GameConfig.burnTime - 0.6);
@@ -76,6 +76,51 @@ void main() {
     expect(core.state, isNot(GameState.idle));
   });
 
+  test('each realm has a rule of its own', () {
+    final rules = [
+      for (final realm in Realm.values)
+        (
+          realm.rules.dark,
+          realm.rules.slides,
+          realm.rules.burns,
+          realm.rules.lifts,
+          realm.rules.reachScale,
+          realm.rules.wraps,
+          realm.rules.springs,
+          realm.rules.gravityScale,
+          realm.rules.windy,
+        ),
+    ];
+    expect(rules.toSet(), hasLength(9));
+  });
+
+  test('the islands of Svartalfheim go up and down, and wait for an aim', () {
+    final core = _climb(from: Realm.svartalfheim);
+    core.update(GameConfig.liftTime);
+    final next = core.nextIsland!;
+    final x = next.x;
+    double travel(double time) {
+      var way = 0.0;
+      for (var t = 0.0; t < time; t += 0.1) {
+        final before = next.top;
+        core.update(0.1);
+        way += (next.top - before).abs();
+      }
+      return way;
+    }
+
+    expect(travel(GameConfig.liftTime), closeTo(4 * GameConfig.liftY, 0.1));
+    expect(next.x, x);
+    core.beginAim(const Vec2.zero());
+    expect(travel(GameConfig.liftTime / 2), lessThan(GameConfig.liftY));
+    core.cancelAim();
+    // The ball rides up and down with its island.
+    final under = jumpToNext(core);
+    core.update(1);
+    expect(core.standing, under);
+    expect(core.ball.position.y - under.top, closeTo(core.ballRadius, 0.05));
+  });
+
   test('a lost round goes on from the realm it was lost in', () {
     final core = _climb();
     _hop(core, core.realmLength + 1);
@@ -83,7 +128,7 @@ void main() {
     core.reset(world: core.retryWorld, realm: core.retryRealm);
     expect(core.realm, Realm.niflheim);
     expect(core.islands.first.realm, Realm.niflheim);
-    expect(core.islandsLeft, 3 * core.realmLength);
+    expect(core.islandsLeft, 8 * core.realmLength);
     core.reset(world: WorldId.home);
     expect(core.realm, isNull);
     expect(core.retryRealm, isNull);

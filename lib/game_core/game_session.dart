@@ -1363,7 +1363,9 @@ class GameSession {
       island.lastTop = island.top;
     }
     if (!_rules.moves) return;
-    if (_rules.sweeps && _state == GameState.aiming && !_midAir) {
+    if ((_rules.sweeps || _rules.lifts) &&
+        _state == GameState.aiming &&
+        !_midAir) {
       _heldBack += GameConfig.fixedDt * (1 - GameConfig.sweepAiming);
     }
     if (_rules.sinks) _sink();
@@ -1402,17 +1404,26 @@ class GameSession {
   /// sways on its own slow loop about where it was made. The last island of
   /// a road stays put under its portal.
   /// In the City of the Sun they glide from side to side, neighbours the
-  /// opposite way, and rest a moment at each end.
+  /// opposite way, and rest a moment at each end; in Svartalfheim they go
+  /// up and down.
   void _poseIslands(double time) {
     for (final island in islands) {
       if (_rules.sinks) island.top = island.baseTop - island.sunk;
-      if (island.end || !(_rules.drifts || _rules.sweeps)) continue;
+      if (island.end) continue;
+      if (!(_rules.drifts || _rules.sweeps || _rules.lifts)) continue;
       final t = time - island.motionStart;
       if (_rules.sweeps) {
         final side = island.id.isEven ? 1 : -1;
         final pace = 0.8 + (hash(island.seed) & 255) / 255 * 0.5;
         final swing = (math.sin(pace * t) * 1.25).clamp(-1.0, 1.0);
         island.x = island.baseX + side * GameConfig.sweepX * swing;
+        continue;
+      }
+      if (_rules.lifts) {
+        // From where it was made, so that it never jumps as the ball comes.
+        final side = island.id.isEven ? 1 : -1;
+        final swing = math.sin(t * 2 * math.pi / GameConfig.liftTime);
+        island.top = island.baseTop + side * GameConfig.liftY * swing;
         continue;
       }
       final h = hash(island.seed);

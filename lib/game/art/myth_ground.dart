@@ -194,6 +194,8 @@ int _glow(IslandStyle style) => switch (style) {
   IslandStyle.atlantis => 0xFF7CFFE8,
   IslandStyle.underworld => 0xFF56E0C8,
   IslandStyle.asgard => 0xFF8CD8FF,
+  IslandStyle.jotunheim => 0xFF7CF0FF,
+  IslandStyle.alfheim => 0xFFE0C8FF,
   _ => 0xFFFFC46A,
 };
 

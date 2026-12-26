@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show decodeImageFromList;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game/art/ice_art.dart';
+import 'package:hoop_flick/game/art/ice_sky.dart';
 import 'package:hoop_flick/game/art/island_pixels.dart' show PixelImage;
 import 'package:hoop_flick/game/art/moon_art.dart';
 import 'package:hoop_flick/game/art/noise.dart';
@@ -38,42 +39,6 @@ void main() {
       last = low;
     }
   });
-
-  test(
-    'a mountain range stands on the bottom edge with lit and shaded faces',
-    () {
-      const colors = RangeColors(
-        rockLit: 0xFF000001,
-        rockShade: 0xFF000002,
-        snowLit: 0xFF000003,
-        snowShade: 0xFF000004,
-      );
-      final range = mountainRange(
-        width: 200,
-        height: 60,
-        seed: 3,
-        colors: colors,
-        low: 30,
-        high: 58,
-      );
-      for (var x = 0; x < range.width; x++) {
-        expect(range.at(x, range.height - 1), isNot(0), reason: 'column $x');
-      }
-      final used = range.pixels.toSet()..remove(0);
-      expect(used, {
-        colors.rockLit,
-        colors.rockShade,
-        colors.snowLit,
-        colors.snowShade,
-      });
-      // Sky shows above the peaks.
-      expect(
-        [for (var x = 0; x < range.width; x++) range.at(x, 0)]
-            .where((c) => c == 0),
-        isNotEmpty,
-      );
-    },
-  );
 
   test('the Moon curves away towards both edges', () {
     final horizon = lunarHorizon(width: 270, height: 90, seed: 5);
@@ -217,68 +182,6 @@ void main() {
     }
   });
 
-  test(
-    'a volcano stands over far peaks and lava runs down from its crater',
-    () {
-      var craterX = -1;
-      var craterY = -1;
-      final volcano = volcanoRange(
-        width: 270,
-        height: 144,
-        seed: 17,
-        crater: (x, y) {
-          craterX = x;
-          craterY = y;
-        },
-      );
-      for (var x = 0; x < volcano.width; x++) {
-        expect(
-          volcano.at(x, volcano.height - 1),
-          isNot(0),
-          reason: 'column $x',
-        );
-      }
-      // The crater is the top of the cone, with sky above it.
-      expect(craterY, lessThan(volcano.height * 0.2));
-      expect(volcano.at(craterX, craterY - 1), 0);
-      for (var x = 0; x < volcano.width; x++) {
-        if ((x - craterX).abs() < 20) continue;
-        expect(volcano.at(x, craterY), 0, reason: 'nothing as high at $x');
-      }
-      // Glowing lava shows at the rim and well down the flanks.
-      const glowing = {0xFFFFE27A, 0xFFFFA02E, 0xFFE0521C};
-      var rim = 0;
-      var flanks = 0;
-      for (var y = 0; y < volcano.height; y++) {
-        for (var x = 0; x < volcano.width; x++) {
-          if (!glowing.contains(volcano.at(x, y))) continue;
-          if (y <= craterY + 3) rim++;
-          if (y > craterY + volcano.height * 0.4) flanks++;
-        }
-      }
-      expect(rim, greaterThan(8));
-      expect(flanks, greaterThan(20));
-    },
-  );
-
-  test('ash clouds only darken the sky they hang in', () {
-    const stops = [0xFF000010, 0xFF000020, 0xFF000030];
-    final sky = bandedSky(120, 200, stops, seam: 12);
-    final clear = List.of(sky.pixels);
-    ashClouds(sky, count: 6, seed: 4, dark: 0xFF000001, lit: 0xFF000002);
-    var changed = 0;
-    for (var i = 0; i < sky.pixels.length; i++) {
-      if (sky.pixels[i] == clear[i]) continue;
-      changed++;
-      expect(sky.pixels[i], anyOf(0xFF000001, 0xFF000002));
-    }
-    expect(changed, greaterThan(200));
-    // The bottom of the sky stays clear above the volcano.
-    for (var x = 0; x < sky.width; x++) {
-      expect(sky.at(x, sky.height - 1), stops.last);
-    }
-  });
-
   test('smooth noise wraps across so a scrolling texture has no seam', () {
     for (var y = 0.0; y < 6; y += 0.37) {
       expect(
@@ -337,49 +240,6 @@ void main() {
         );
       }
     }
-  });
-
-  test('alpine peaks stand on the bottom edge and carry snow', () {
-    const colors = AlpineColors(
-      snow: 0xFF000001,
-      snowShade: 0xFF000002,
-      rock: 0xFF000003,
-      rockShade: 0xFF000004,
-      rockDark: 0xFF000005,
-      haze: 0xFF000006,
-    );
-    final range = alpineRange(width: 160, height: 70, seed: 5, colors: colors);
-    for (var x = 0; x < range.width; x++) {
-      expect(range.at(x, range.height - 1) >>> 24, isNonZero, reason: '$x');
-    }
-    final top = [for (var x = 0; x < range.width; x++) range.at(x, 0)];
-    expect(top.where((c) => c == 0).length, greaterThan(range.width ~/ 2));
-    expect(range.pixels.where((c) => c == colors.snow).length, greaterThan(40));
-  });
-
-  test('alpine faces are lit and shaded, with snow streaks over rock', () {
-    const colors = AlpineColors(
-      snow: 0xFF000001,
-      snowShade: 0xFF000002,
-      rock: 0xFF000003,
-      rockShade: 0xFF000004,
-      rockDark: 0xFF000005,
-      haze: 0xFF000006,
-    );
-    final range = alpineRange(
-      width: 200,
-      height: 90,
-      seed: 23,
-      colors: colors,
-      haze: 0.1,
-    );
-    int count(int color) => range.pixels.where((c) => c == color).length;
-    // Snow in the light and in the shade, and rock in every tone.
-    expect(count(colors.snow), greaterThan(60));
-    expect(count(colors.snowShade), greaterThan(60));
-    expect(count(colors.rock), greaterThan(20));
-    expect(count(colors.rockShade), greaterThan(20));
-    expect(count(colors.rockDark), greaterThan(20));
   });
 
   test('the aurora is brightest over its hem and fades upwards', () {

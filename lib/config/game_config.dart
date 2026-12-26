@@ -267,6 +267,11 @@ abstract final class GameConfig {
   static const sweepX = 0.8;
   static const sweepAiming = 0.15;
 
+  // Svartalfheim: islands go [liftY] u up and as far down, once in
+  // [liftTime] s, and hold nearly still at the same [sweepAiming].
+  static const liftY = 0.4;
+  static const liftTime = 5.0;
+
   // A sprint starts with [sprintTime] s, the most there can be; a new
   // island gives [sprintIsland] back and a portal [sprintPortal].
   static const sprintTime = 40.0;

@@ -10,10 +10,13 @@ import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
 import 'stadium_picture.dart';
+import 'art/fire_sky.dart';
+import 'art/ice_sky.dart';
 import 'art/island_pixels.dart';
 import 'art/island_sprites.dart';
 import 'art/castaway.dart';
 import 'art/moon_art.dart';
+import 'art/moon_around.dart';
 import 'art/myth_ground.dart';
 import 'art/myth_looks.dart';
 import 'art/myth_skies.dart';
@@ -66,7 +69,7 @@ class HoopFlickGame extends FlameGame {
   bool get looking => _lookTurn != null;
 
   /// Whether the ball is in a world that is painted all the way round.
-  bool get canLookAround => switch (_skyNow) {
+  bool get canLookAround => switch (_skyAround) {
     final MythSky sky => sky.ring != null && sky.art != null,
     _ => false,
   };
@@ -163,6 +166,7 @@ class HoopFlickGame extends FlameGame {
   WorldPicture? _backdrop;
   final _iceSky = IceSky();
   final _moonSky = MoonSky();
+  late final _moonAround = MoonAround(_moonSky);
   final _fireSky = FireSky();
 
   /// The skies of the worlds of myth, made when first seen.
@@ -575,6 +579,7 @@ class HoopFlickGame extends FlameGame {
     }
     _castaway.clear();
     _iceSky.dispose();
+    _moonAround.dispose();
     _moonSky.dispose();
     _fireSky.dispose();
     for (final sky in _mythSkies.values) {
@@ -687,6 +692,12 @@ class HoopFlickGame extends FlameGame {
     null => _skyOf(core.world),
   };
 
+  /// What is seen while looking round the world.
+  WorldSky? get _skyAround => switch (_skyNow) {
+    MoonSky() => _moonAround..art = _mythArt,
+    final sky => sky,
+  };
+
   MythSky _skyOfRealm(Realm realm) =>
       realm == Realm.asgard
             ? _skyOf(WorldId.asgard)! as MythSky
@@ -695,14 +706,30 @@ class HoopFlickGame extends FlameGame {
 
   WorldSky? _skyOf(WorldId world) => switch (world) {
     WorldId.home => null,
-    WorldId.ice => _iceSky,
+    WorldId.ice => _iceSky..art = _mythArt,
     WorldId.moon => _moonSky,
-    WorldId.fire => _fireSky,
+    WorldId.fire => _fireSky..art = _mythArt,
     WorldId.stadium => null,
     _ => (_mythSkies[world] ??= MythSky.of(world)!)..art = _mythArt,
   };
 
+  /// Has the pictures ready of wherever the ball may come to next.
+  void _loadAhead() {
+    final art = _mythArt;
+    if (art == null) return;
+    if (core.world == WorldId.moon) art.want(WorldId.moon.name);
+    if (core.realm case final realm? when realm != Realm.asgard) {
+      art.want(Realm.values[realm.index + 1].name);
+    }
+    for (final portal in [core.portal, core.strayPortal]) {
+      final to = portal?.destination;
+      final name = to == WorldId.asgard ? Realm.values.first.name : to?.name;
+      if (MythArt.layers.containsKey(name)) art.want(name!);
+    }
+  }
+
   void _paintBackdrop(Canvas canvas) {
+    _loadAhead();
     if (core.world.wide) {
       _arena?.paint(
         canvas,
@@ -725,7 +752,7 @@ class HoopFlickGame extends FlameGame {
       final left = _realmLeft;
       final since = core.simulationTime - core.realmSince;
       if (looking) {
-        sky.paint(canvas, frame(_lookUp, viewTurn));
+        _skyAround?.paint(canvas, frame(_lookUp, viewTurn));
       } else if (left != null && since < realmChange) {
         _paintRealmChange(
           canvas,
@@ -1553,6 +1580,12 @@ class HoopFlickGame extends FlameGame {
         Color(0xFFFFA02E),
         Color(0xFF6A5A58),
       ],
+      WorldId.asgard when core.realm != null && core.realm != Realm.helheim => [
+        for (final tone in const [0, 2])
+          Color(
+            islandPalette(islandStyleOf(core.world, core.realm)).grass[tone],
+          ),
+      ],
       WorldId.home => const [Color(0xFF5CD483), Color(0xFF946D50)],
       WorldId.ice => const [Color(0xFFFFFFFF), Color(0xFF8FDDF5)],
       WorldId.moon => const [Color(0xFFD3D3CE), Color(0xFF83868E)],
@@ -1660,6 +1693,12 @@ class HoopFlickGame extends FlameGame {
       _viewsFor = screen;
     }
     if (_portalViews[world] case final view?) return view;
+    if (_skyOf(world) case final MythSky sky) {
+      final art = sky.art;
+      if (art == null) return null;
+      art.want(sky.pictures);
+      if (!art.has(sky.pictures)) return null;
+    }
     final recorder = PictureRecorder();
     const side = SparkPortal.viewSize;
     final canvas = Canvas(recorder)

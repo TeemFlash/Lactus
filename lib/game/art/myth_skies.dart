@@ -5,28 +5,41 @@ import '../../game_core/worlds.dart';
 import 'noise.dart';
 import 'world_skies.dart';
 
-/// The pictures of the worlds of myth, made by `tool/pixel_myths.py` from the
-/// owner's picture: one pixel of theirs is one art pixel.
+/// The pictures of the worlds of myth: one pixel of theirs is one art pixel.
+/// `docs/WORLD_ART.md` says which tool makes which.
+///
+/// All of them together are too much for the memory of a phone, so the layers
+/// of a world are loaded when it is first wanted, and only those of the last
+/// few worlds are kept.
 class MythArt {
-  MythArt._(this._images);
+  MythArt._(this._load);
 
-  final Map<String, Image> _images;
+  /// How many worlds are kept: the one the ball is in, the one it has just
+  /// left, and those it may come to next.
+  static const kept = 5;
 
-  static final _names = [for (final world in _layersOf) ...world, ..._sprites];
-
-  static const _layersOf = [
-    ['olympus_sky', 'olympus_land', 'olympus_near'],
-    ['asgard_sky', 'asgard_far', 'asgard_land', 'asgard_mist', 'asgard_near'],
-    ['helheim_sky', 'helheim_land', 'helheim_near'],
-    ['niflheim_sky', 'niflheim_land', 'niflheim_near'],
-    ['muspelheim_sky', 'muspelheim_land', 'muspelheim_near'],
-    ['atlantis_sky', 'atlantis_far', 'atlantis_near'],
-    ['underworld_sky', 'underworld_land', 'underworld_near'],
-    ['sands_sky', 'sands_far', 'sands_land', 'sands_near'],
-    ['tengri_sky', 'tengri_far', 'tengri_near'],
-    ['spirits_sky', 'spirits_far', 'spirits_land', 'spirits_near'],
-    ['sun_sky', 'sun_far', 'sun_near'],
-  ];
+  /// The layers of each world, the farthest first.
+  static const layers = {
+    'ice': ['sky', 'far', 'land', 'near'],
+    'moon': ['sky', 'far', 'land', 'near'],
+    'fire': ['sky', 'far', 'land', 'near'],
+    'olympus': ['sky', 'land', 'near'],
+    'asgard': ['sky', 'far', 'land', 'mist', 'near'],
+    'helheim': ['sky', 'land', 'near'],
+    'niflheim': ['sky', 'far', 'land', 'near'],
+    'muspelheim': ['sky', 'far', 'land', 'near'],
+    'svartalfheim': ['sky', 'land', 'near'],
+    'jotunheim': ['sky', 'far', 'land', 'near'],
+    'midgard': ['sky', 'far', 'land', 'near'],
+    'vanaheim': ['sky', 'far', 'land', 'near'],
+    'alfheim': ['sky', 'land', 'near'],
+    'atlantis': ['sky', 'land', 'near'],
+    'underworld': ['sky', 'land', 'near'],
+    'sands': ['sky', 'far', 'land', 'near'],
+    'tengri': ['sky', 'far', 'land', 'near'],
+    'spirits': ['sky', 'far', 'land', 'near'],
+    'sun': ['sky', 'far', 'land', 'near'],
+  };
 
   static const _sprites = [
     'cloud',
@@ -35,8 +48,6 @@ class MythArt {
     'eagle',
     'soul',
     'lantern',
-    'bough_left',
-    'bough_right',
     'wheel',
     'ferry',
     'boat_1',
@@ -44,19 +55,66 @@ class MythArt {
     'boat_3',
   ];
 
+  final Future<Image> Function(String) _load;
+  final _images = <String, Image>{};
+
+  /// The worlds whose layers are here or on the way, the last wanted at the
+  /// end.
+  final _wanted = <String, Future<void>>{};
+  bool _disposed = false;
+
+  /// What moves in the worlds is loaded at once; their layers are not.
   static Future<MythArt> load(Future<Image> Function(String) load) async {
-    final images = await Future.wait([
-      for (final name in _names) load('assets/worlds/myth/$name.png'),
-    ]);
-    return MythArt._(Map.fromIterables(_names, images));
+    final art = MythArt._(load);
+    await art._fetch(_sprites, () => true);
+    return art;
   }
+
+  Future<void> _fetch(List<String> names, bool Function() wanted) async {
+    final images = await Future.wait([
+      for (final name in names) _load('assets/worlds/myth/$name.png'),
+    ]);
+    for (final (i, name) in names.indexed) {
+      if (_disposed || !wanted() || _images.containsKey(name)) {
+        images[i].dispose();
+      } else {
+        _images[name] = images[i];
+      }
+    }
+  }
+
+  static List<String> _namesOf(String world) => [
+    for (final layer in layers[world]!) '${world}_$layer',
+  ];
+
+  /// Sees to it that the layers of [world] are loaded, and lets go of those
+  /// that have not been wanted for longest. Done when they are here.
+  Future<void> want(String world) {
+    final loading =
+        _wanted.remove(world) ??
+        _fetch(_namesOf(world), () => _wanted.containsKey(world));
+    _wanted[world] = loading;
+    while (_wanted.length > kept) {
+      final oldest = _wanted.keys.first;
+      _wanted.remove(oldest);
+      for (final name in _namesOf(oldest)) {
+        _images.remove(name)?.dispose();
+      }
+    }
+    return loading;
+  }
+
+  /// Whether the layers of [world] can be drawn.
+  bool has(String world) => _images.containsKey('${world}_near');
 
   Image operator [](String name) => _images[name]!;
 
   void dispose() {
+    _disposed = true;
     for (final image in _images.values) {
       image.dispose();
     }
+    _images.clear();
   }
 }
 
@@ -83,6 +141,11 @@ abstract class MythSky extends WorldSky {
     Realm.helheim => HelheimSky(),
     Realm.niflheim => NiflheimSky(),
     Realm.muspelheim => MuspelheimSky(),
+    Realm.svartalfheim => SvartalfheimSky(),
+    Realm.jotunheim => JotunheimSky(),
+    Realm.midgard => MidgardSky(),
+    Realm.vanaheim => VanaheimSky(),
+    Realm.alfheim => AlfheimSky(),
     Realm.asgard => AsgardSky(),
   };
 
@@ -114,8 +177,14 @@ abstract class MythSky extends WorldSky {
 
   @override
   void draw(Canvas canvas, SkyFrame frame) {
+    final art = this.art;
     if (art == null) return;
-    final sky = art!['${pictures}_sky'];
+    art.want(pictures);
+    if (!art.has(pictures)) {
+      canvas.drawColor(const Color(0xFF2A3348), BlendMode.src);
+      return;
+    }
+    final sky = art['${pictures}_sky'];
     final wide = math.max(frame.width, pictureWidth);
     // Below the picture its last row goes on; the land covers it.
     if (ring == null) {
@@ -132,7 +201,7 @@ abstract class MythSky extends WorldSky {
     }
     behind(canvas, frame);
     for (final name in parallax.keys) {
-      final image = art!['${pictures}_$name'];
+      final image = art['${pictures}_$name'];
       final y = rowOf(name, pictureHeight - image.height, frame);
       if (y < frame.height) {
         _across(canvas, image, y, frame, drift: drift(name, frame));
@@ -236,6 +305,9 @@ abstract class MythSky extends WorldSky {
     return frame.height - pictureHeight + y + (climb * parallax[name]!).floor();
   }
 
+  /// Where row [y] of the picture is on the sky, which never sinks.
+  int skyRow(int y, SkyFrame frame) => frame.height - pictureHeight + y;
+
   /// What moves in the sky, behind every layer.
   void behind(Canvas canvas, SkyFrame frame) {}
 
@@ -252,6 +324,207 @@ abstract class MythSky extends WorldSky {
     final opacity = shine * 0.8;
     block(canvas, x - arm, y, long, 1, light, opacity, frame.pixel);
     block(canvas, x, y - arm, 1, long, light, opacity, frame.pixel);
+  }
+
+  /// Specks that drift over the whole screen: [count] of them, [fall] art
+  /// pixels a second downwards.
+  void specks(
+    Canvas canvas,
+    SkyFrame frame, {
+    required int count,
+    required double fall,
+    required double sway,
+    required List<int> colors,
+  }) {
+    for (var k = 0; k < count; k++) {
+      final near = hash01(k, 71);
+      final high = frame.height + 12;
+      final y = hash01(k, 72) * high + frame.time * fall * (0.5 + near);
+      final x =
+          hash01(k, 73) * frame.width +
+          math.sin(frame.time * (0.5 + near) + k) * sway -
+          frame.turn * near;
+      block(
+        canvas,
+        (x % frame.width).floor(),
+        (y % high).floor() - 6,
+        near > 0.7 ? 2 : 1,
+        near > 0.7 ? 2 : 1,
+        Color(colors[k % colors.length]),
+        0.45 + near * 0.5,
+        frame.pixel,
+      );
+    }
+  }
+
+  /// Smoke that rises [high] art pixels from ([x], [y]) on [layer] and
+  /// leans over to the right.
+  void smoke(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer,
+    num x,
+    int y, {
+    double high = 44,
+    double lean = 10,
+    int size = 4,
+    int color = 0xFFF4F0EA,
+    double opacity = 0.5,
+  }) {
+    for (var k = 0; k < 9; k++) {
+      final life = (frame.time * 5 / high + k / 9) % 1;
+      block(
+        canvas,
+        around(x + life * lean + math.sin(life * 6 + k) * size / 2, frame),
+        rowOf(layer, (y - life * high).round(), frame),
+        size ~/ 2 + (life * size).floor(),
+        size ~/ 2 + (life * size * 0.75).floor(),
+        Color(color),
+        opacity * (1 - life),
+        frame.pixel,
+      );
+    }
+  }
+
+  /// Sparks that fly up from a fire at ([x], [y]) on [layer].
+  void sparks(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer,
+    num x,
+    int y, {
+    int count = 6,
+    double high = 24,
+    double spread = 9,
+    List<int> colors = const [0xFFFFF2B0, 0xFFFFC040, 0xFFFF7A24],
+  }) {
+    final seed = x.round();
+    for (var k = 0; k < count; k++) {
+      final life = (frame.time * (0.5 + hash01(k, seed) * 0.4) + k * 0.37) % 1;
+      final aside = (hash01(k, seed, 1) - 0.5) * 2 * spread;
+      block(
+        canvas,
+        around(x + aside * life + math.sin(life * 9 + k), frame),
+        rowOf(layer, (y - life * high).round(), frame),
+        1,
+        life < 0.3 ? 2 : 1,
+        Color(colors[k % colors.length]),
+        1 - life,
+        frame.pixel,
+      );
+    }
+  }
+
+  /// Light on water: [count] ripples between columns [from] and [to] and
+  /// rows [top] and [bottom] of [layer].
+  void ripples(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer, {
+    required int from,
+    required int to,
+    required int top,
+    required int bottom,
+    required int count,
+    required int color,
+  }) {
+    for (var k = 0; k < count; k++) {
+      final shine = math.sin(frame.time * (0.9 + hash01(k, from)) + k * 1.9);
+      if (shine < 0) continue;
+      final down = hash01(k, from, 1);
+      block(
+        canvas,
+        around(
+          from +
+              hash01(k, from, 2) * (to - from) +
+              math.sin(frame.time * 0.5 + k) * 3,
+          frame,
+        ),
+        rowOf(layer, (top + down * (bottom - top)).round(), frame),
+        2 + (down * 6 + hash01(k, from, 3) * 3).round(),
+        1,
+        Color(color),
+        shine * 0.55,
+        frame.pixel,
+      );
+    }
+  }
+
+  /// [count] birds that wheel about ([x], [y]) on [layer].
+  void birds(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer,
+    num x,
+    int y, {
+    int count = 3,
+    double wide = 46,
+    double high = 14,
+    int light = 0xFF5A4A40,
+    int dark = 0xFF2E2622,
+  }) {
+    for (var bird = 0; bird < count; bird++) {
+      final t = frame.time * (0.26 + bird * 0.05) + bird * 2.1;
+      // They beat their wings now and then and glide between.
+      final beats = (frame.time + bird * 1.7) % 4 < 2.2;
+      letters(
+        canvas,
+        _bird[beats ? (frame.time * 6 + bird).floor() % 4 : 1],
+        {'a': light, 'b': dark},
+        around(x + math.cos(t) * (wide + bird * 9), frame),
+        rowOf(layer, y + (math.sin(t) * (high + bird * 4)).round(), frame),
+        frame,
+      );
+    }
+  }
+
+  /// [count] butterflies over the flowers around row [y] of [layer].
+  void butterflies(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer,
+    int y, {
+    required int count,
+    required List<int> colors,
+  }) {
+    for (var k = 0; k < count; k++) {
+      final t = frame.time * (0.5 + hash01(k, 62) * 0.4) + k * 1.3;
+      final x = around(
+        (k + hash01(k, 61)) * ring! / count + math.sin(t) * 16,
+        frame,
+      );
+      final row = rowOf(
+        layer,
+        y + (hash01(k, 63) * 34 + math.sin(t * 2.3) * 9).round(),
+        frame,
+      );
+      final wing = (frame.time * 9 + k).floor().isEven ? 2 : 1;
+      final color = Color(colors[k % colors.length]);
+      block(canvas, x - wing, row - 1, wing, 2, color, 1, frame.pixel);
+      block(canvas, x + 1, row - 1, wing, 2, color, 1, frame.pixel);
+      const body = Color(0xFF2A1E22);
+      block(canvas, x, row - 1, 1, 3, body, 1, frame.pixel);
+    }
+  }
+
+  /// Things that shine: a star of light now and then at each of [spots].
+  void gleam(
+    Canvas canvas,
+    SkyFrame frame,
+    String layer,
+    List<(int, int)> spots, {
+    double every = 1,
+  }) {
+    for (var k = 0; k < spots.length; k++) {
+      final (x, y) = spots[k];
+      glint(
+        canvas,
+        around(x, frame),
+        rowOf(layer, y, frame),
+        math.sin(frame.time * (0.7 + hash01(k, x)) / every + k * 2.3),
+        frame,
+      );
+    }
   }
 
   /// Draws [rows] of letters as pixels of [colors]; a space is left out.
@@ -630,60 +903,28 @@ class AsgardSky extends MythSky {
 // ── the realms below Asgard ───────────────────────────────────────────────
 
 /// One of the realms on the way up the world tree, whose trunk stands in all
-/// of them. The pictures are made by `tool/pixel_realms.py`.
+/// of them.
 abstract class RealmSky extends MythSky {
-  RealmSky(this.realm)
-    : super(WorldId.asgard, const {'land': 0.05, 'near': 0.1});
+  RealmSky(this.realm, Map<String, double> parallax)
+    : super(WorldId.asgard, parallax);
 
   final Realm realm;
 
   @override
   String get pictures => realm.name;
 
-  /// Smaller than Asgard: once round is half as far.
-  @override
-  int get ring => 540;
+  static const deep = {'land': 0.05, 'near': 0.12};
+  static const open = {'far': 0.03, 'land': 0.06, 'near': 0.12};
 
   @override
-  double drift(String name, SkyFrame frame) =>
-      name == 'near' ? frame.time * 2 : 0;
-
-  /// Specks that drift over the whole screen: [count] of them, [fall] art
-  /// pixels a second downwards.
-  void specks(
-    Canvas canvas,
-    SkyFrame frame, {
-    required int count,
-    required double fall,
-    required double sway,
-    required List<int> colors,
-  }) {
-    for (var k = 0; k < count; k++) {
-      final near = hash01(k, 71);
-      final high = frame.height + 12;
-      final y = hash01(k, 72) * high + frame.time * fall * (0.5 + near);
-      final x =
-          hash01(k, 73) * frame.width +
-          math.sin(frame.time * (0.5 + near) + k) * sway -
-          frame.turn * near;
-      block(
-        canvas,
-        (x % frame.width).floor(),
-        (y % high).floor() - 6,
-        near > 0.7 ? 2 : 1,
-        near > 0.7 ? 2 : 1,
-        Color(colors[k % colors.length]),
-        0.45 + near * 0.5,
-        frame.pixel,
-      );
-    }
-  }
+  int get ring => 1080;
 }
 
-/// Helheim, under the roots of the tree: a green gloom, the hall of Hel, the
-/// bridge over the river Gjoll, and the dead who drift by.
+/// Helheim, under the roots of the tree: the hall of Hel with the red cock on
+/// its roof, the bridge over the river Gjoll and the maid who guards it, the
+/// hound Garm, the hall woven of serpents, and the road the dead walk.
 class HelheimSky extends RealmSky {
-  HelheimSky() : super(Realm.helheim);
+  HelheimSky() : super(Realm.helheim, RealmSky.deep);
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
@@ -694,18 +935,18 @@ class HelheimSky extends RealmSky {
         canvas,
         'soul',
         around(
-          hash01(k, 42) * ring + math.sin(frame.time * 0.7 + k) * 10,
+          700 + hash01(k, 42) * 300 + math.sin(frame.time * 0.7 + k) * 10,
           frame,
           wide: 30,
         ),
-        rowOf('land', 470 - (life * 420).round(), frame),
+        rowOf(name, 400 - (life * 330).round(), frame),
         frame,
         column: (frame.time * 6 + k).floor() % 4,
         columns: 4,
       );
     }
-    // Will-o'-the-wisps over the mist.
-    for (var k = 0; k < 26; k++) {
+    // Will-o'-the-wisps over the ground.
+    for (var k = 0; k < 44; k++) {
       final glow = math.sin(frame.time * (0.6 + hash01(k, 45)) + k * 2.1);
       if (glow < 0) continue;
       block(
@@ -714,21 +955,72 @@ class HelheimSky extends RealmSky {
           hash01(k, 43) * ring + math.sin(frame.time * 0.3 + k) * 12,
           frame,
         ),
-        rowOf('land', 330 + (hash01(k, 44) * 170).round(), frame),
+        rowOf(name, 350 + (hash01(k, 44) * 130).round(), frame),
         glow > 0.8 ? 2 : 1,
         glow > 0.8 ? 2 : 1,
         const Color(0xFFC8FFB0),
-        glow * 0.8,
+        glow * 0.7,
+        frame.pixel,
+      );
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 312,
+      to: 368,
+      top: 400,
+      bottom: 444,
+      count: 12,
+      color: 0xFF7CE8C8,
+    );
+    // Venom drips from the serpents and bubbles in the pools.
+    for (var k = 0; k < 12; k++) {
+      final life = (frame.time * 0.5 + hash01(k, 46)) % 1;
+      block(
+        canvas,
+        around(572 + k * 9, frame),
+        rowOf(name, (352 + life * life * 62).round(), frame),
+        1,
+        3,
+        const Color(0xFFD8FF6A),
+        0.9 * (1 - life * 0.6),
+        frame.pixel,
+      );
+    }
+    sparks(
+      canvas,
+      frame,
+      name,
+      565,
+      424,
+      count: 8,
+      high: 10,
+      spread: 16,
+      colors: const [0xFFE8FF9A, 0xFFA8E83A],
+    );
+    // The eye of Garm, who never sleeps, blinks all the same.
+    if (frame.time % 5 > 0.2) {
+      gleam(canvas, frame, name, const [(484, 366)]);
+    } else {
+      block(
+        canvas,
+        around(483, frame),
+        rowOf(name, 365, frame),
+        3,
+        3,
+        const Color(0xFF3C4A40),
+        1,
         frame.pixel,
       );
     }
   }
 }
 
-/// Niflheim, all ice and mist. Snow falls, and in the mist by the root the
-/// eyes of the dragon Nidhogg open now and then.
+/// Niflheim, all ice and mist: the spring Hvergelmir that seethes in the
+/// cold, Nidhogg about the root of the tree, the cow Audhumla, and snow.
 class NiflheimSky extends RealmSky {
-  NiflheimSky() : super(Realm.niflheim);
+  NiflheimSky() : super(Realm.niflheim, RealmSky.open);
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
@@ -743,55 +1035,55 @@ class NiflheimSky extends RealmSky {
       );
       return;
     }
-    final look = MythSky.trip(frame.time, every: 9, time: 3.4, first: 1.5);
-    if (look == null) return;
-    // They open, look about, blink and close.
-    final open = math.min(1.0, math.sin(look.along * math.pi) * 3);
-    final lid = look.along > 0.5 && look.along < 0.54 ? 0.0 : open;
-    final high = (lid * 5).round();
-    if (high == 0) return;
-    final x = around(150, frame);
-    final y = rowOf('land', 372, frame);
-    final glance = (math.sin(look.along * 9) * 2).round();
-    for (final side in const [0, 19]) {
-      block(
-        canvas,
-        x + side - 1,
-        y - high ~/ 2 - 1,
-        9,
-        high + 2,
-        const Color(0xFF0E2C50),
-        0.55,
-        frame.pixel,
-      );
-      block(
-        canvas,
-        x + side,
-        y - high ~/ 2,
-        7,
-        high,
-        const Color(0xFFFF7A3C),
-        1,
-        frame.pixel,
-      );
-      block(
-        canvas,
-        x + side + 3 + glance,
-        y - high ~/ 2,
-        1,
-        high,
-        const Color(0xFF2A0A10),
-        1,
-        frame.pixel,
-      );
+    if (name != 'land') return;
+    // The spring boils and steams.
+    sparks(
+      canvas,
+      frame,
+      name,
+      64,
+      390,
+      count: 18,
+      high: 30,
+      spread: 34,
+      colors: const [0xFFFFFFFF, 0xFFA8F4FF, 0xFF6CDCF4],
+    );
+    for (var k = 0; k < 4; k++) {
+      smoke(canvas, frame, name, 34 + k * 20, 392, high: 60, opacity: 0.3);
     }
+    // The dragon breathes frost over the root.
+    final breath = frame.time % 6 / 2.6;
+    if (breath < 1) {
+      for (var k = 0; k < 8; k++) {
+        final far = breath * (0.5 + k * 0.09);
+        block(
+          canvas,
+          around(210 + far * 40, frame),
+          rowOf(name, 311 + (far * 12 + math.sin(k * 2) * 4).round(), frame),
+          3 + (far * 8).round(),
+          2 + (far * 5).round(),
+          const Color(0xFFE4FAFF),
+          0.55 * (1 - breath),
+          frame.pixel,
+        );
+      }
+    }
+    // The light in the cave and the eyes of the giant in the rime.
+    gleam(canvas, frame, name, const [
+      (695, 382),
+      (789, 307),
+      (796, 307),
+      (424, 330),
+      (436, 352),
+      (408, 362),
+    ]);
   }
 }
 
-/// Muspelheim, all fire: a volcano, a sea of melt, and Surt with his burning
-/// sword.
+/// Muspelheim, all fire: Surt with his burning sword, the ship Naglfar on a
+/// sea of melt, falls of lava, and the riders who will break the rainbow.
 class MuspelheimSky extends RealmSky {
-  MuspelheimSky() : super(Realm.muspelheim);
+  MuspelheimSky() : super(Realm.muspelheim, RealmSky.open);
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
@@ -806,60 +1098,475 @@ class MuspelheimSky extends RealmSky {
       );
       return;
     }
-    // Smoke and sparks out of the crater.
-    for (var k = 0; k < 16; k++) {
-      final life = (frame.time * 0.11 + k / 16) % 1;
-      final size = 5 + (life * 16).floor();
-      block(
+    if (name == 'far') {
+      // Smoke and sparks out of the crater.
+      smoke(
         canvas,
-        around(84 + life * 46 + math.sin(life * 7 + k) * 7 - size / 2, frame),
-        rowOf('land', 170 - (life * 130).round(), frame),
-        size,
-        size * 2 ~/ 3,
-        Color(life < 0.14 ? 0xFFFF9A3C : 0xFF2A1216),
-        (life < 0.14 ? 0.7 : 0.4) * (1 - life),
-        frame.pixel,
+        frame,
+        name,
+        16,
+        264,
+        high: 130,
+        lean: 40,
+        size: 11,
+        color: 0xFF2A1216,
+        opacity: 0.6,
       );
+      sparks(canvas, frame, name, 16, 264, count: 14, high: 60, spread: 36);
+      return;
     }
+    // Flames run up the sword.
     for (var k = 0; k < 14; k++) {
-      final life = (frame.time * 0.5 + hash01(k, 55)) % 1;
-      final aside = (hash01(k, 56) - 0.5) * 80;
+      final life = (frame.time * 0.9 + k / 14) % 1;
+      final along = hash01(k, 55);
       block(
         canvas,
-        around(84 + aside * life, frame),
-        rowOf('land', (172 - 90 * life + 130 * life * life).round(), frame),
+        around(172 + along * 16 + math.sin(life * 8 + k) * 3, frame),
+        rowOf(name, (282 - along * 68 - life * 16).round(), frame),
+        life < 0.5 ? 2 : 1,
         2,
-        2,
-        const Color(0xFFFFD060),
+        Color(life < 0.4 ? 0xFFFFF2B0 : 0xFFFF9A2C),
         1 - life,
         frame.pixel,
       );
     }
-    // Bubbles burst in the melt.
-    for (var k = 0; k < 12; k++) {
-      final life = (frame.time * 0.35 + hash01(k, 57)) % 1;
-      if (life > 0.5) continue;
-      final size = 2 + (life * 8).floor();
+    for (final x in const [448, 476, 490]) {
+      // Lava pours down the cliff.
+      for (var k = 0; k < 6; k++) {
+        final life = (frame.time * 0.45 + k / 6 + x * 0.01) % 1;
+        block(
+          canvas,
+          around(x + (hash01(k, x) - 0.5) * 12, frame),
+          rowOf(name, (312 + life * 66).round(), frame),
+          2,
+          5,
+          const Color(0xFFFFF6C0),
+          0.7,
+          frame.pixel,
+        );
+      }
+    }
+    for (final x in const [40, 212, 398, 820, 870, 930, 975, 1000]) {
+      sparks(canvas, frame, name, x, 366, count: 5, high: 34);
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 520,
+      to: 690,
+      top: 372,
+      bottom: 418,
+      count: 30,
+      color: 0xFFFFF2B0,
+    );
+  }
+}
+
+/// Svartalfheim, the halls of the dwarves: forges that throw sparks, veins of
+/// melt, hoards of gold and crystals that gleam in the dark.
+class SvartalfheimSky extends RealmSky {
+  SvartalfheimSky() : super(Realm.svartalfheim, RealmSky.deep);
+
+  static const _forges = [258, 305, 762, 812, 866, 915];
+  static const _bright = [
+    (38, 428),
+    (96, 426),
+    (118, 432),
+    (178, 385),
+    (228, 402),
+    (281, 380),
+    (344, 384),
+    (398, 424),
+    (478, 412),
+    (500, 366),
+    (602, 372),
+    (623, 402),
+    (666, 415),
+    (736, 430),
+    (781, 370),
+    (836, 422),
+    (942, 384),
+    (985, 436),
+    (1004, 384),
+    (1040, 426),
+  ];
+
+  @override
+  void behind(Canvas canvas, SkyFrame frame) {
+    // Bats about the pillars.
+    for (var k = 0; k < 9; k++) {
+      final t = frame.time * (0.5 + hash01(k, 65) * 0.4) + k * 2;
+      letters(
+        canvas,
+        _bat[(frame.time * 9 + k).floor() % 2],
+        const {'b': 0xFF7A5468},
+        around(k * 120 + 40 + math.sin(t) * 38, frame),
+        skyRow(
+          210 + (hash01(k, 66) * 90 + math.sin(t * 2.2) * 9).round(),
+          frame,
+        ),
+        frame,
+      );
+    }
+  }
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name != 'land') return;
+    for (final forge in _forges) {
+      smoke(canvas, frame, name, forge - 2, 246, color: 0xFF8A6A60, size: 6);
+      sparks(canvas, frame, name, forge + 6, 398, count: 9, spread: 16);
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 415,
+      to: 730,
+      top: 398,
+      bottom: 412,
+      count: 26,
+      color: 0xFFFFC25A,
+    );
+    gleam(canvas, frame, name, _bright);
+  }
+}
+
+const _bat = [
+  ['b     b', 'bb b bb', ' bbbbb ', '   b   '],
+  ['       ', '  b b  ', 'bbbbbbb', 'b  b  b'],
+];
+
+/// Jotunheim, where everything is too large: Utgard, the well of Mimir, and
+/// the giant Skrymir, who snores beside his mitten while it snows.
+class JotunheimSky extends RealmSky {
+  JotunheimSky() : super(Realm.jotunheim, RealmSky.open);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      specks(
+        canvas,
+        frame,
+        count: 70,
+        fall: 22,
+        sway: 11,
+        colors: const [0xFFFFFFFF, 0xFFD4E8F4],
+      );
+      return;
+    }
+    if (name != 'land') return;
+    sparks(canvas, frame, name, 516, 408, count: 10, high: 40);
+    smoke(canvas, frame, name, 515, 390, high: 80, lean: 26, opacity: 0.3);
+    // Wisdom rises from the well.
+    sparks(
+      canvas,
+      frame,
+      name,
+      222,
+      418,
+      count: 16,
+      high: 62,
+      spread: 26,
+      colors: const [0xFFE8FFFF, 0xFF7CF0FF],
+    );
+    // The breath of the giant: out, and then a rest.
+    final breath = frame.time % 5 / 3.2;
+    if (breath < 1) {
+      for (var k = 0; k < 6; k++) {
+        final far = breath * (0.6 + k * 0.12);
+        block(
+          canvas,
+          around(494 + far * 26, frame),
+          rowOf(name, 366 - (far * 34 + math.sin(k * 2) * 3).round(), frame),
+          3 + (far * 9).round(),
+          2 + (far * 6).round(),
+          const Color(0xFFE8F4FF),
+          0.4 * (1 - breath),
+          frame.pixel,
+        );
+      }
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 545,
+      to: 720,
+      top: 396,
+      bottom: 414,
+      count: 18,
+      color: 0xFFBFF0FF,
+    );
+  }
+}
+
+/// Midgard, the world of people: smoke over the longhouses, ships in the
+/// fjord, gulls, and the serpent that lies round it all.
+class MidgardSky extends RealmSky {
+  MidgardSky() : super(Realm.midgard, RealmSky.open);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      butterflies(
+        canvas,
+        frame,
+        name,
+        452,
+        count: 16,
+        colors: const [0xFFFFE27A, 0xFFFFFFFF, 0xFF7AB4FF],
+      );
+      return;
+    }
+    if (name != 'land') return;
+    // Two ravens over the hall; gulls over the water.
+    birds(
+      canvas,
+      frame,
+      name,
+      150,
+      262,
+      count: 2,
+      light: 0xFF3A3A48,
+      dark: 0xFF14141C,
+    );
+    for (final (x, y) in const [(440, 318), (620, 300), (740, 326)]) {
+      birds(
+        canvas,
+        frame,
+        name,
+        x,
+        y,
+        wide: 34,
+        light: 0xFFFFFFFF,
+        dark: 0xFFC8D4E0,
+      );
+    }
+    for (final (x, y) in const [
+      (62, 352),
+      (150, 354),
+      (944, 360),
+      (1030, 362),
+    ]) {
+      smoke(canvas, frame, name, x, y, high: 54);
+    }
+    sparks(canvas, frame, name, 92, 402, count: 9, high: 34);
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 390,
+      to: 790,
+      top: 384,
+      bottom: 422,
+      count: 60,
+      color: 0xFFE4F4FF,
+    );
+    // Spray where the serpent goes in and out of the water.
+    for (final x in const [505, 545, 575, 590, 620, 635, 660, 672, 690]) {
+      sparks(
+        canvas,
+        frame,
+        name,
+        x,
+        380,
+        count: 3,
+        high: 9,
+        spread: 6,
+        colors: const [0xFFFFFFFF, 0xFFBFE0F4],
+      );
+    }
+    gleam(canvas, frame, name, const [(530, 303)], every: 2);
+  }
+}
+
+/// Vanaheim, a golden evening among fruit trees: falls, a harbour of ships,
+/// Freyr's golden boar and the hives.
+class VanaheimSky extends RealmSky {
+  VanaheimSky() : super(Realm.vanaheim, RealmSky.open);
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      specks(
+        canvas,
+        frame,
+        count: 46,
+        fall: -7,
+        sway: 14,
+        colors: const [0xFFFFF2B0, 0xFFFFD060, 0xFFFFFFFF],
+      );
+      butterflies(
+        canvas,
+        frame,
+        name,
+        450,
+        count: 18,
+        colors: const [0xFFFF9A3C, 0xFFF27AB4, 0xFFFFF2B0],
+      );
+      return;
+    }
+    if (name != 'land') return;
+    // The falls come down in streaks and turn to mist.
+    for (var k = 0; k < 34; k++) {
+      final life = (frame.time * (0.7 + hash01(k, 81) * 0.3) + k * 0.31) % 1;
+      final wide = 18 + life * 10;
       block(
         canvas,
-        around(hash01(k, 58) * ring, frame),
-        rowOf('land', 350 + (hash01(k, 59) * 90).round() - size, frame),
-        size,
-        size,
-        Color(life > 0.4 ? 0xFFFFF2B0 : 0xFFFF8A2C),
-        0.8,
+        around(391 + (hash01(k, 82) - 0.5) * 2 * wide, frame),
+        rowOf(name, 322 + (life * 70).round(), frame),
+        1,
+        5,
+        const Color(0xFFFFFFFF),
+        0.85,
+        frame.pixel,
+      );
+      final mist = (frame.time * 0.4 + k * 0.29) % 1;
+      block(
+        canvas,
+        around(362 + hash01(k, 83) * 60, frame),
+        rowOf(name, 398 - (mist * 14).round(), frame),
+        3 + k % 3,
+        2,
+        const Color(0xFFEFFFFF),
+        0.45 * (1 - mist),
         frame.pixel,
       );
     }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 480,
+      to: 760,
+      top: 396,
+      bottom: 414,
+      count: 40,
+      color: 0xFFFFE8B0,
+    );
+    birds(canvas, frame, name, 600, 320, light: 0xFFFFFFFF, dark: 0xFFB8A890);
+    // Bees about the hives.
+    for (var k = 0; k < 9; k++) {
+      final t = frame.time * (1.6 + hash01(k, 84)) + k * 2;
+      block(
+        canvas,
+        around(292 + math.sin(t) * 26 + math.sin(t * 2.7) * 7, frame),
+        rowOf(name, 408 + (math.cos(t * 1.4) * 15).round(), frame),
+        2,
+        1,
+        Color(k.isEven ? 0xFFFFD84A : 0xFF3A2414),
+        1,
+        frame.pixel,
+      );
+    }
+    gleam(canvas, frame, name, const [
+      (50, 396),
+      (66, 402),
+      (58, 412),
+      (664, 342),
+      (864, 410),
+      (870, 396),
+      (184, 298),
+      (520, 382),
+    ]);
+  }
+}
+
+/// Alfheim, a wood that shines by itself: lights drift up between the trees,
+/// and notes from a harp nobody plays.
+class AlfheimSky extends RealmSky {
+  AlfheimSky() : super(Realm.alfheim, RealmSky.deep);
+
+  static const _notes = [
+    [' aa', ' a ', ' a ', 'aa ', 'aa '],
+    ['aaaa', 'a  a', 'a  a', 'a aa', 'aa  '],
+  ];
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'near') {
+      specks(
+        canvas,
+        frame,
+        count: 54,
+        fall: -9,
+        sway: 16,
+        colors: const [0xFFFFFFFF, 0xFFB4FFE8, 0xFFFFC8F0, 0xFFC4DCFF],
+      );
+      butterflies(
+        canvas,
+        frame,
+        name,
+        444,
+        count: 18,
+        colors: const [0xFF8CF0FF, 0xFFFFA8E0, 0xFFFFFFFF],
+      );
+      return;
+    }
+    if (name != 'land') return;
+    for (var k = 0; k < 4; k++) {
+      final life = (frame.time * 0.14 + k / 4) % 1;
+      if (life > 0.92) continue;
+      letters(
+        canvas,
+        _notes[k % 2],
+        {'a': k.isEven ? 0xFFFFE27A : 0xFFFFFFFF},
+        around(886 + math.sin(life * 7 + k) * 9 + life * 12, frame),
+        rowOf(name, 388 - (life * 74).round(), frame),
+        frame,
+      );
+    }
+    // The elves' ring sparkles as they dance.
+    for (var k = 0; k < 12; k++) {
+      final a = frame.time * 0.7 + k * math.pi / 6;
+      block(
+        canvas,
+        around(842 + math.cos(a) * 30, frame),
+        rowOf(name, 420 + (math.sin(a) * 9).round() - k % 4 * 3, frame),
+        k.isEven ? 2 : 1,
+        k.isEven ? 2 : 1,
+        Color(k % 3 == 0 ? 0xFFFFF2B0 : 0xFFFFFFFF),
+        0.9,
+        frame.pixel,
+      );
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 480,
+      to: 672,
+      top: 404,
+      bottom: 424,
+      count: 22,
+      color: 0xFFFFFFFF,
+    );
+    gleam(canvas, frame, name, const [
+      (111, 200),
+      (420, 274),
+      (228, 400),
+      (364, 402),
+      (347, 356),
+      (618, 316),
+      (738, 408),
+      (918, 366),
+      (1038, 400),
+      (18, 408),
+    ]);
   }
 }
 
 // ── Atlantis ──────────────────────────────────────────────────────────────
 
-/// The sunken city: shafts of light, the silver temple of Poseidon inside
-/// three rings of wall, the god with his trident, shoals and a whale.
+/// The sunken city: the temple on its hill, the golden god with his trident,
+/// a drowned lighthouse, reefs, shoals, jellyfish and a whale.
 class AtlantisSky extends MythSky {
-  AtlantisSky() : super(WorldId.atlantis, const {'far': 0.05, 'near': 0.12});
+  AtlantisSky() : super(WorldId.atlantis, const {'land': 0.05, 'near': 0.12});
+
+  @override
+  int get ring => 1080;
 
   static const _fish = [
     ['y   yyyy  ', 'yy yywyoo ', ' yyyyyyyky', 'yy ooyyoo ', 'o   oooo  '],
@@ -871,70 +1578,95 @@ class AtlantisSky extends MythSky {
     {'y': 0xFFF08870, 'w': 0xFFFFDCC0, 'o': 0xFFB0484C, 'k': 0xFF241428},
   ];
 
+  static const _jelly = [
+    [
+      '  aaaaa  ',
+      ' awwaaaa ',
+      'awaaaaaab',
+      'aaaaaaaab',
+      ' b b b b ',
+      ' b b b b ',
+      '  b b b  ',
+      '  b   b  ',
+    ],
+    [
+      '         ',
+      ' aaaaaaa ',
+      'awwaaaaab',
+      'aaaaaaaab',
+      'a b b b a',
+      '  b b b  ',
+      '  b b b  ',
+      ' b  b  b ',
+      ' b     b ',
+    ],
+  ];
+
+  /// Swims round and round the city, a little ahead of the ball.
   @override
-  void behind(Canvas canvas, SkyFrame frame) {
-    // Shafts of light sway down from the surface.
-    for (var i = 0; i < 4; i++) {
-      final lean = (i - 1.5) * 0.16 + math.sin(frame.time * 0.22 + i) * 0.06;
-      final glow = 0.07 + 0.04 * math.sin(frame.time * 0.7 + i * 2.1);
-      for (var y = 0; y < frame.height * 0.62; y += 6) {
-        block(
-          canvas,
-          (frame.width * (0.42 + i * 0.07) + y * lean).round(),
-          y,
-          8 + i % 2 * 5 + y ~/ 24,
-          6,
-          const Color(0xFFD8FFF4),
-          glow * (1 - y / (frame.height * 0.62)),
-          frame.pixel,
-        );
-      }
-    }
-    final swim = MythSky.trip(frame.time, every: 40, time: 34);
-    if (swim == null) return;
-    final right = swim.trip.isOdd;
-    // The first one is on the screen already as the ball arrives.
-    final along = swim.trip == 0 ? 0.34 + swim.along * 0.66 : swim.along;
-    final x = along * (frame.width + 115);
-    still(
-      canvas,
-      'whale',
-      (right ? x - 112 : frame.width - x).round(),
-      (frame.height * 0.34 + math.sin(frame.time * 0.5) * 6).round(),
-      frame,
-      column: (frame.time * 2).floor() % 4,
-      row: right ? 1 : 0,
-      columns: 4,
-      rows: 2,
-    );
-  }
+  void behind(Canvas canvas, SkyFrame frame) => still(
+    canvas,
+    'whale',
+    around(70 + frame.time * 7, frame, wide: 115),
+    skyRow(172, frame) + (math.sin(frame.time * 0.5) * 6).round(),
+    frame,
+    column: (frame.time * 2).floor() % 4,
+    row: 1,
+    columns: 4,
+    rows: 2,
+  );
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     final near = name == 'near';
     // Shoals, each fish on its own beat.
-    for (var shoal = near ? 1 : 0; shoal < 4; shoal += 2) {
-      final right = shoal.isEven;
-      final span = frame.width + 80;
-      final lead =
-          (frame.time * (9 + shoal * 2) + hash01(shoal, 5) * span) % span;
+    for (var shoal = near ? 1 : 0; shoal < 10; shoal += 2) {
+      final right = shoal % 4 < 2;
+      final way = frame.time * (9 + shoal % 3 * 2) * (right ? 1 : -1);
+      final lead = shoal * 108 + 90 + way;
       for (var k = 0; k < 7; k++) {
         final dx = hash01(shoal, k, 6) * 52;
         final dy =
             hash01(shoal, k, 7) * 28 + math.sin(frame.time * 2 + k) * 1.5;
-        final x = right ? lead - dx - 14 : frame.width - lead + dx;
         letters(
           canvas,
           _fish[(frame.time * 5 + k).floor() % 2],
           _scales[shoal % 3],
-          x.round(),
-          (frame.height * (0.46 + shoal * 0.1) + dy).round(),
+          around(right ? lead - dx : lead + dx, frame),
+          rowOf(name, (270 + shoal % 5 * 26 + dy).round(), frame),
           frame,
           flip: !right,
         );
       }
     }
-    if (!near) return;
+    if (!near) {
+      _jellyfish(canvas, frame);
+      // The hot spring smokes and bubbles.
+      smoke(canvas, frame, name, 590, 398, color: 0xFF20343C, size: 6);
+      for (final (x, y) in const [(590, 398), (764, 424), (840, 372)]) {
+        sparks(
+          canvas,
+          frame,
+          name,
+          x,
+          y,
+          count: 8,
+          high: 90,
+          spread: 6,
+          colors: const [0xFFCFFFF6, 0xFFFFFFFF],
+        );
+      }
+      gleam(canvas, frame, name, const [
+        (244, 280),
+        (253, 277),
+        (262, 284),
+        (228, 306),
+        (762, 432),
+        (770, 436),
+        (127, 262),
+      ]);
+      return;
+    }
     for (var k = 0; k < 26; k++) {
       final rise =
           (frame.time * (0.05 + hash01(k, 9) * 0.05) + hash01(k, 8)) % 1;
@@ -947,62 +1679,120 @@ class AtlantisSky extends MythSky {
       block(canvas, x, y, 1, 1, const Color(0xFFFFFFFF), 0.9, frame.pixel);
     }
   }
+
+  void _jellyfish(Canvas canvas, SkyFrame frame) {
+    for (var k = 0; k < 8; k++) {
+      final t = frame.time * 0.9 + k * 1.7;
+      letters(
+        canvas,
+        _jelly[(t * 0.8).floor() % 2],
+        k.isEven
+            ? const {'a': 0xFFF4A0D8, 'w': 0xFFFFFFFF, 'b': 0xFFC46CC0}
+            : const {'a': 0xFFB4C4FF, 'w': 0xFFFFFFFF, 'b': 0xFF7C8CE0},
+        around(k * 135 + 24 + math.sin(t * 0.3) * 12, frame),
+        rowOf(
+          'land',
+          150 + (hash01(k, 12) * 90 + math.sin(t * 0.5) * 16).round(),
+          frame,
+        ),
+        frame,
+      );
+    }
+  }
 }
 
 // ── the Underworld ────────────────────────────────────────────────────────
 
-/// The cavern of the dead: the palace of Hades over a black river, Cerberus
-/// at its gate, Charon's boat, and souls that burn blue as they drift up.
+/// The cavern of the dead: the palace of Hades with Cerberus at its stair,
+/// Charon's boat, Elysium behind its gate, Tartarus in its fires, and souls
+/// that burn blue as they drift up.
 class UnderworldSky extends MythSky {
   UnderworldSky()
     : super(WorldId.underworld, const {'land': 0.05, 'near': 0.1});
 
   @override
+  int get ring => 1080;
+
+  static const _fires = [
+    (124, 322),
+    (126, 342),
+    (128, 358),
+    (130, 374),
+    (165, 322),
+    (177, 342),
+    (185, 356),
+    (195, 372),
+    (750, 362),
+    (768, 354),
+    (784, 362),
+    (743, 380),
+    (790, 380),
+  ];
+
+  @override
   void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name == 'land') {
-      for (var k = 0; k < 6; k++) {
-        final life = (frame.time * 0.035 + k / 6) % 1;
-        still(
-          canvas,
-          'soul',
-          (frame.width * (0.08 + hash01(k, 42) * 0.8) +
-                      math.sin(frame.time * 0.8 + k) * 9)
-                  .round() -
-              13,
-          (frame.height * (0.9 - life * 0.98)).round(),
-          frame,
-          column: (frame.time * 6 + k).floor() % 4,
-          columns: 4,
-        );
-      }
-      return;
-    }
-    // Charon takes a shade across the river.
-    final top = rowOf(name, 494, frame);
-    final way = (frame.time * 0.022 + 0.2) % 1;
-    still(
-      canvas,
-      'ferry',
-      (way * (frame.width + 80)).round() - 75,
-      top - 34 + (math.sin(frame.time * 1.4) * 1.2).round(),
-      frame,
-    );
-    // Ripples run over the river.
-    for (var k = 0; k < 22; k++) {
-      final x =
-          (hash01(k, 51) * frame.width + frame.time * (4 + k % 4)) %
-          (frame.width + 14);
-      block(
+    if (name != 'land') return;
+    for (var k = 0; k < 18; k++) {
+      final life = (frame.time * 0.035 + k * 0.29) % 1;
+      still(
         canvas,
-        x.round() - 14,
-        top + 3 + (hash01(k, 52) * 42).floor(),
-        5 + k % 8,
-        1,
-        const Color(0xFF9CC8D0),
-        0.2 + 0.2 * math.sin(frame.time * 2 + k),
-        frame.pixel,
+        'soul',
+        around(
+          (k + hash01(k, 42)) * ring / 18 + math.sin(frame.time * 0.8 + k) * 9,
+          frame,
+          wide: 30,
+        ),
+        rowOf(name, 440 - (life * 460).round(), frame),
+        frame,
+        column: (frame.time * 6 + k).floor() % 4,
+        columns: 4,
       );
     }
+    for (final (x, y) in _fires) {
+      sparks(canvas, frame, name, x, y, count: 3, high: 16, spread: 4);
+    }
+    // Embers over Tartarus.
+    for (var x = 770; x < 960; x += 14) {
+      sparks(canvas, frame, name, x, 408, count: 3, high: 120, spread: 20);
+    }
+    for (final (from, to, top, bottom) in const [
+      (0, 240, 443, 458),
+      (240, 330, 446, 474),
+      (480, 660, 452, 490),
+    ]) {
+      ripples(
+        canvas,
+        frame,
+        name,
+        from: from,
+        to: to,
+        top: top,
+        bottom: bottom,
+        count: 16,
+        color: 0xFF9CC8D0,
+      );
+    }
+    _ferry(canvas, frame);
+  }
+
+  /// Charon takes a shade down the river, past the palace.
+  void _ferry(Canvas canvas, SkyFrame frame) {
+    final way = (frame.time * 0.025 + 0.2) % 1;
+    final boat = art!['ferry'];
+    part(
+      canvas,
+      boat,
+      0,
+      0,
+      boat.width,
+      boat.height,
+      around(way * 180 - 4, frame),
+      rowOf('land', 453, frame) -
+          38 +
+          (math.sin(frame.time * 1.4) * 1.2).round(),
+      frame,
+      opacity: (math.min(way, 1 - way) * 12).clamp(0.0, 1.0),
+    );
   }
 }
 
@@ -1309,10 +2099,14 @@ class SandsSky extends MythSky {
 // ── the sky of Tengri ─────────────────────────────────────────────────────
 
 /// The great blue sky over the steppe: snow peaks, the tree of life with
-/// Samruk's golden egg on top and a serpent at its foot, Kazakh yurts, a
-/// golden eagle and a winged horse.
+/// Samruk's golden egg on top and a serpent round its trunk, Kazakh yurts,
+/// stone warriors, a lake, a golden eagle and a winged horse.
 class TengriSky extends MythSky {
-  TengriSky() : super(WorldId.tengri, const {'far': 0.03, 'near': 0.1});
+  TengriSky()
+    : super(WorldId.tengri, const {'far': 0.03, 'land': 0.06, 'near': 0.12});
+
+  @override
+  int get ring => 1080;
 
   @override
   void behind(Canvas canvas, SkyFrame frame) {
@@ -1320,8 +2114,8 @@ class TengriSky extends MythSky {
     still(
       canvas,
       'eagle',
-      (frame.width * 0.5 + math.sin(t) * frame.width * 0.34).round() - 46,
-      (frame.height * 0.45 + math.cos(t * 1.7) * 18).round() - 36,
+      around(110 + frame.time * 5 + math.sin(t) * 80, frame, wide: 100),
+      skyRow(178, frame) + (math.cos(t * 1.7) * 18).round(),
       frame,
       // It beats its wings now and then and glides between.
       column: (frame.time % 5) < 2 ? (frame.time * 8).floor() % 6 : 0,
@@ -1333,159 +2127,269 @@ class TengriSky extends MythSky {
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name == 'far') {
-      final ride = MythSky.trip(frame.time, every: 17, time: 12);
-      if (ride == null) return;
-      final right = ride.trip.isEven;
-      final span = frame.width + 84.0;
-      final x = right
-          ? ride.along * span - 80
-          : frame.width - ride.along * span;
-      final y =
-          frame.height * (0.33 - math.sin(ride.along * math.pi) * 0.12) +
-          math.sin(frame.time * 6) * 2;
-      for (var k = 1; k < 14; k++) {
-        block(
-          canvas,
-          (right ? x + 8 - k * 4 : x + 72 + k * 4).round(),
-          (y + 42 + math.sin(k * 0.9 + frame.time * 5) * 5).round(),
-          k.isEven ? 2 : 1,
-          k.isEven ? 2 : 1,
-          k % 3 == 0 ? const Color(0xFFFFFFFF) : const Color(0xFFFFE27A),
-          (1 - k / 14) * 0.9,
-          frame.pixel,
-        );
-      }
-      still(
+    if (name == 'far') return _horse(canvas, frame);
+    if (name == 'near') {
+      // Down of the feather grass on the wind.
+      specks(
         canvas,
-        'horse',
-        x.round(),
-        y.round(),
         frame,
-        column: (frame.time * 7).floor() % 4,
-        row: right ? 0 : 1,
-        columns: 4,
-        rows: 2,
+        count: 26,
+        fall: 5,
+        sway: 40,
+        colors: const [0xFFFFFFFF, 0xFFFFF4C8],
+      );
+      butterflies(
+        canvas,
+        frame,
+        name,
+        440,
+        count: 14,
+        colors: const [0xFFFFD84A, 0xFFFFFFFF, 0xFFFF8A4A],
       );
       return;
     }
-    // Smoke from the yurts.
-    for (final (x, y) in const [(44, 491), (103, 492)]) {
-      for (var k = 0; k < 8; k++) {
-        final life = (frame.time * 0.12 + k / 8) % 1;
-        block(
-          canvas,
-          (x + math.sin(life * 5 + k) * 3 + life * 9).round(),
-          (rowOf(name, y, frame) - life * 46).round(),
-          2 + (life * 4).floor(),
-          2 + (life * 3).floor(),
-          const Color(0xFFF4F0EA),
-          0.5 * (1 - life),
-          frame.pixel,
-        );
-      }
+    for (final (x, y) in const [
+      (34, 384),
+      (76, 380),
+      (104, 386),
+      (128, 374),
+      (330, 368),
+      (930, 370),
+      (958, 378),
+    ]) {
+      smoke(canvas, frame, name, x, y);
     }
+    sparks(canvas, frame, name, 56, 414, count: 9, high: 32);
+    smoke(canvas, frame, name, 55, 406, high: 60, lean: 18, opacity: 0.35);
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 430,
+      to: 680,
+      top: 372,
+      bottom: 396,
+      count: 40,
+      color: 0xFFE4F4FF,
+    );
+    // Cranes over the lake.
+    birds(
+      canvas,
+      frame,
+      name,
+      560,
+      300,
+      count: 4,
+      light: 0xFFFFFFFF,
+      dark: 0xFF9AA8B8,
+    );
+    gleam(canvas, frame, name, const [(196, 164), (206, 172), (200, 178)]);
+  }
+
+  void _horse(Canvas canvas, SkyFrame frame) {
+    final ride = MythSky.trip(frame.time, every: 17, time: 12);
+    if (ride == null) return;
+    final right = ride.trip.isEven;
+    final way = ride.along * 354;
+    final x = ride.trip * 160 + (right ? way - 80 : 270 - way);
+    final y =
+        skyRow(168, frame) -
+        math.sin(ride.along * math.pi) * 60 +
+        math.sin(frame.time * 6) * 2;
+    for (var k = 1; k < 14; k++) {
+      block(
+        canvas,
+        around(right ? x + 8 - k * 4 : x + 72 + k * 4, frame, wide: 140),
+        (y + 42 + math.sin(k * 0.9 + frame.time * 5) * 5).round(),
+        k.isEven ? 2 : 1,
+        k.isEven ? 2 : 1,
+        k % 3 == 0 ? const Color(0xFFFFFFFF) : const Color(0xFFFFE27A),
+        (1 - k / 14) * 0.9,
+        frame.pixel,
+      );
+    }
+    still(
+      canvas,
+      'horse',
+      around(x, frame, wide: 140),
+      y.round(),
+      frame,
+      column: (frame.time * 7).floor() % 4,
+      row: right ? 0 : 1,
+      columns: 4,
+      rows: 2,
+    );
   }
 }
 
 // ── the Land of Spirits ───────────────────────────────────────────────────
 
-/// A spring night by a still lake: a great moon, a snowy cone, a pagoda, a
-/// red gate in the water, cherry boughs, lanterns on the water and souls.
+/// A spring night: a great moon over a snowy cone, a gate in the lake, a
+/// pagoda, a stair of gates that foxes guard, cherry trees, a bridge over
+/// lotuses, lanterns on the water and souls.
 class SpiritsSky extends MythSky {
   SpiritsSky()
-    : super(WorldId.spirits, const {'far': 0.03, 'land': 0.07, 'near': 0.12});
+    : super(WorldId.spirits, const {'far': 0.03, 'land': 0.06, 'near': 0.12});
+
+  @override
+  int get ring => 1080;
 
   static const _petals = [0xFFF4B4CC, 0xFFE088AC, 0xFFFFDCE8];
+
+  /// Lanterns of stone and paper: where their light is.
+  static const _lights = [
+    (339, 402),
+    (394, 402),
+    (483, 404),
+    (544, 411),
+    (654, 410),
+    (699, 397),
+    (759, 401),
+    (819, 394),
+    (880, 402),
+    (984, 432),
+    (930, 390),
+  ];
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     if (name == 'land') {
-      final top = rowOf(name, 468, frame);
-      for (var k = 0; k < 22; k++) {
+      for (final (from, to, top, bottom) in const [
+        (-60, 285, 366, 450),
+        (550, 655, 412, 440),
+        (985, 1020, 416, 442),
+      ]) {
+        ripples(
+          canvas,
+          frame,
+          name,
+          from: from,
+          to: to,
+          top: top,
+          bottom: bottom,
+          count: (to - from) ~/ 5,
+          color: 0xFFE8B4CC,
+        );
+      }
+      _floating(canvas, frame);
+      // Moths about the lanterns.
+      for (var k = 0; k < _lights.length * 2; k++) {
+        final (x, y) = _lights[k ~/ 2];
+        final t = frame.time * (1.8 + hash01(k, 39)) + k;
         block(
           canvas,
-          (hash01(k, 31) * frame.width + math.sin(frame.time * 0.5 + k) * 6)
-              .round(),
-          top + (hash01(k, 32) * 68).floor(),
-          6 + k % 14,
+          around(x + math.sin(t) * 9, frame),
+          rowOf(name, y + (math.cos(t * 1.6) * 7).round(), frame),
           1,
-          const Color(0xFFE8B4CC),
-          0.18 + 0.2 * math.sin(frame.time * 1.3 + k * 1.9),
+          1,
+          const Color(0xFFFFF2C0),
+          0.9,
           frame.pixel,
         );
       }
       return;
     }
     if (name != 'near') return;
-    // Lanterns drift on the water to light the way of the spirits.
-    for (var k = 0; k < 6; k++) {
-      final span = frame.width + 30;
-      final x =
-          (hash01(k, 35) * span + frame.time * (2 + hash01(k, 33) * 2)) % span -
-          15;
-      final y =
-          rowOf(name, 478 + (hash01(k, 34) * 46).round(), frame) +
-          (math.sin(frame.time * 1.2 + k * 2) * 1.3).round();
-      still(canvas, 'lantern', x.round(), y, frame);
-      for (var ripple = 0; ripple < 4; ripple++) {
-        block(
-          canvas,
-          x.round() + 1 + (math.sin(frame.time * 3 + ripple + k) * 1.5).round(),
-          y + 19 + ripple * 3,
-          11 - ripple * 2,
-          1,
-          const Color(0xFFFFC46A),
-          0.6 - ripple * 0.13,
-          frame.pixel,
-        );
-      }
-    }
     // Hitodama, the souls, float about as small blue flames.
-    for (var k = 0; k < 4; k++) {
+    for (var k = 0; k < 9; k++) {
       final t = frame.time * 0.16 + k * 1.7;
       still(
         canvas,
         'soul',
-        (frame.width * (0.14 + 0.22 * k) + math.sin(t * 1.9) * 20).round() - 13,
-        (frame.height * (0.32 + 0.09 * (k % 3)) + math.cos(t * 2.3) * 14)
-            .round(),
+        around(k * 120 + 40 + math.sin(t * 1.9) * 20, frame, wide: 30),
+        rowOf(
+          name,
+          240 + (hash01(k, 40) * 130 + math.cos(t * 2.3) * 14).round(),
+          frame,
+        ),
         frame,
         column: (frame.time * 6 + k).floor() % 4,
         columns: 4,
       );
     }
-    final down = (frame.climb * 0.05).floor();
-    still(canvas, 'bough_left', 0, down, frame);
-    still(canvas, 'bough_right', frame.width - 89, down, frame);
-    for (var k = 0; k < 30; k++) {
-      final life =
-          (frame.time * (0.05 + hash01(k, 36) * 0.04) + hash01(k, 37)) % 1;
-      final x =
-          (hash01(k, 38) * frame.width +
-              life * 60 +
-              math.sin(life * 16 + k) * 8) %
-          frame.width;
+    // Fireflies low over the grass.
+    for (var k = 0; k < 60; k++) {
+      final glow = math.sin(frame.time * (0.6 + hash01(k, 45)) + k * 2.1);
+      if (glow < 0) continue;
       block(
         canvas,
-        x.round(),
-        (life * frame.height).round(),
-        (frame.time * 3 + k).floor().isEven ? 2 : 1,
+        around(
+          hash01(k, 43) * ring + math.sin(frame.time * 0.3 + k) * 12,
+          frame,
+        ),
+        rowOf(name, 440 + (hash01(k, 44) * 70).round(), frame),
         1,
-        Color(_petals[k % 3]),
-        0.9,
+        1,
+        const Color(0xFFD8FF8C),
+        glow,
         frame.pixel,
       );
+    }
+    specks(canvas, frame, count: 34, fall: 24, sway: 22, colors: _petals);
+  }
+
+  /// Lanterns drift on the lake to light the way of the spirits.
+  void _floating(Canvas canvas, SkyFrame frame) {
+    for (var k = 0; k < 5; k++) {
+      final way = (frame.time * 2 + k * 62) % 300;
+      final shown = (math.min(way, 300 - way) / 16).clamp(0.0, 1.0);
+      final x = around(way - 40, frame);
+      final y =
+          rowOf('land', 400 + (hash01(k, 34) * 26).round(), frame) +
+          (math.sin(frame.time * 1.2 + k * 2) * 1.3).round();
+      final lamp = art!['lantern'];
+      part(
+        canvas,
+        lamp,
+        0,
+        0,
+        lamp.width,
+        lamp.height,
+        x,
+        y,
+        frame,
+        opacity: shown,
+      );
+      for (var ripple = 0; ripple < 4; ripple++) {
+        block(
+          canvas,
+          x + 1 + (math.sin(frame.time * 3 + ripple + k) * 1.5).round(),
+          y + 19 + ripple * 3,
+          11 - ripple * 2,
+          1,
+          const Color(0xFFFFC46A),
+          (0.6 - ripple * 0.13) * shown,
+          frame.pixel,
+        );
+      }
     }
   }
 }
 
 // ── the City of the Sun ───────────────────────────────────────────────────
 
-/// The Great Temple of the Mexica at dawn, the Sun Stone in the sky behind it
-/// whose ring of days turns, and the feathered serpent winding across.
+/// Tenochtitlan at dawn: the Great Temple with the Sun Stone in the sky over
+/// it, whose ring of days turns, the feathered serpent winding across, the
+/// gardens on the lake, a smoking mountain and the market.
 class SunSky extends MythSky {
-  SunSky() : super(WorldId.sun, const {'far': 0.03, 'near': 0.09});
+  SunSky()
+    : super(WorldId.sun, const {'far': 0.03, 'land': 0.06, 'near': 0.12});
+
+  @override
+  int get ring => 1080;
+
+  static const _braziers = [
+    (66, 396),
+    (98, 408),
+    (172, 408),
+    (232, 394),
+    (307, 394),
+    (996, 400),
+    (103, 290),
+    (131, 290),
+    (143, 290),
+    (170, 290),
+  ];
 
   @override
   void behind(Canvas canvas, SkyFrame frame) {
@@ -1494,8 +2398,8 @@ class SunSky extends MythSky {
     still(
       canvas,
       'wheel',
-      (frame.width - 172) ~/ 2,
-      (frame.height * 0.17).round() + (frame.climb * 0.02).floor(),
+      around(135 - 86, frame, wide: 180),
+      skyRow(74, frame),
       frame,
       column: beat % 6,
       row: beat ~/ 6,
@@ -1503,6 +2407,64 @@ class SunSky extends MythSky {
       rows: 4,
     );
     _serpent(canvas, frame);
+  }
+
+  @override
+  void among(Canvas canvas, SkyFrame frame, String name) {
+    if (name == 'far') {
+      // Popocatepetl, the mountain that smokes.
+      smoke(
+        canvas,
+        frame,
+        name,
+        514,
+        250,
+        high: 110,
+        lean: 30,
+        size: 13,
+        color: 0xFFA88C7C,
+      );
+      return;
+    }
+    if (name == 'near') {
+      butterflies(
+        canvas,
+        frame,
+        name,
+        456,
+        count: 20,
+        colors: const [0xFFFF8A2C, 0xFFFFC23C, 0xFFF4F0E0],
+      );
+      return;
+    }
+    for (final (x, y) in _braziers) {
+      sparks(canvas, frame, name, x, y, count: 4, high: 20, spread: 5);
+    }
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 490,
+      to: 680,
+      top: 398,
+      bottom: 408,
+      count: 22,
+      color: 0xFFFFE8B8,
+    );
+    // Macaws about the ceiba.
+    birds(
+      canvas,
+      frame,
+      name,
+      885,
+      260,
+      count: 4,
+      wide: 60,
+      high: 34,
+      light: 0xFF2C8CF0,
+      dark: 0xFFE8402E,
+    );
+    gleam(canvas, frame, name, const [(135, 440), (128, 446), (142, 446)]);
   }
 
   /// The feathered serpent: a wave of green scales with a gold belly and a
@@ -1513,17 +2475,19 @@ class SunSky extends MythSky {
     const links = 66;
     final right = ride.trip.isEven;
     final way = right ? 1 : -1;
-    final lead = ride.along * (frame.width + 190) - 20;
+    // It crosses where the ball will have turned the view by then.
+    final lead = ride.along * 460 - 20;
+    final from = ride.trip * 200;
     for (var i = links; i >= 0; i--) {
       final back = lead - i * 2.4;
-      final x = right ? back : frame.width - back;
+      final x = right ? back : 270 - back;
       final y =
-          frame.height * 0.33 +
+          skyRow(176, frame) +
           math.sin(back * 0.045 - frame.time * 0.6) * 22 +
           math.sin(back * 0.021) * 14;
       final r = i < 3 ? 5.0 : 4.6 * (1 - i / (links * 1.15));
       final size = math.max(2, (r * 2).round());
-      final px = (x - r).round();
+      final px = around(from + x - r, frame, wide: 200);
       final py = (y - r).round();
       void dab(int dx, int dy, int w, int h, int color) =>
           block(canvas, px + dx, py + dy, w, h, Color(color), 1, frame.pixel);
