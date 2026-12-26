@@ -1097,6 +1097,28 @@ class HoopFlickGame extends FlameGame {
         rect,
         _sprite,
       );
+      if (island.paint case final paint?) {
+        // It does not hang over the edge.
+        canvas
+          ..save()
+          ..clipRect(
+            Rect.fromLTRB(
+              _screenX(island.left) + pixel,
+              rect.top,
+              _screenX(island.right) - pixel,
+              rect.bottom,
+            ),
+          );
+        _drawPaint(
+          canvas,
+          Offset(
+            left + sprite.originX * pixel + paint.x * unit,
+            _surfaces[island.id]! - paint.y * unit,
+          ),
+          island.seed,
+        );
+        canvas.restore();
+      }
       if (island.realm == Realm.muspelheim && core.rules.burns && crumble > 0) {
         _paintFlames(canvas, island, crumble);
       }
@@ -1210,6 +1232,7 @@ class HoopFlickGame extends FlameGame {
     _drawDust(canvas);
     _drawMatch(canvas);
     _drawBall(canvas);
+    _drawPower(canvas);
     _drawControl(canvas);
     if (core.lavaTop case final lava?) {
       _lava.paint(
@@ -1700,7 +1723,9 @@ class HoopFlickGame extends FlameGame {
     canvas.drawRect(outer, _dot);
     // Amber while the ball rolls and the throw is weaker.
     _dot.color =
-        (core.rolling ? const Color(0xFFFFB347) : const Color(0xFFFFF6C8))
+        (core.rolling && !(core.power == BallPower.airless && core.powerReady)
+                ? const Color(0xFFFFB347)
+                : const Color(0xFFFFF6C8))
             .withValues(alpha: alpha);
     canvas.drawRect(outer.deflate(_pixel), _dot);
   }
@@ -1861,6 +1886,154 @@ class HoopFlickGame extends FlameGame {
   static const _wingBallY = 18;
   static const _wingFlaps = 4;
 
+  /// How far a fall has been wound back, from 0 to 1.
+  double get _rewinding =>
+      ((core.simulationTime - core.rewindSince) / BallPower.rewindTime).clamp(
+        0.0,
+        1.0,
+      );
+
+  /// Where the ball is drawn: flying back while its fall is wound back.
+  Vec2 get _shownBall {
+    final k = _rewinding;
+    if (k == 1) return core.ball.position;
+    final eased = k * k * (3 - 2 * k);
+    return core.rewindFrom + (core.ball.position - core.rewindFrom) * eased;
+  }
+
+  /// The colours of the sparks of each power.
+  static const _powerColors = {
+    BallPower.classic: [Color(0xFFFFB054), Color(0xFFFFF6C8)],
+    BallPower.graffiti: [
+      Color(0xFFFF4FA3),
+      Color(0xFF35D0E8),
+      Color(0xFFFFE14A),
+    ],
+    BallPower.galaxy: [Color(0xFFB48CFF), Color(0xFFEFE6FF)],
+    BallPower.lava: [Color(0xFFFF8A1E), Color(0xFFFFE27A)],
+    BallPower.ice: [Color(0xFF9ADFF7), Color(0xFFFFFFFF)],
+    BallPower.chrome: [Color(0xFFC8D2DC), Color(0xFFFFFFFF)],
+    BallPower.snake: [Color(0xFF8CD04A), Color(0xFFE8F0A0)],
+    BallPower.airless: [Color(0xFFFFA24A), Color(0xFFFFE6C0)],
+    BallPower.retro: [Color(0xFF5AE0C8), Color(0xFFFF6FB0)],
+    BallPower.golden: [Color(0xFFFFD84A), Color(0xFFFFFBE0)],
+  };
+
+  /// Sparks: two that circle the ball while its power is ready, and a burst
+  /// where one was used. Nothing is written on the screen.
+  void _drawPower(Canvas canvas) {
+    final colors = _powerColors[core.power];
+    if (colors == null) return;
+    final pixel = _pixel;
+    void spark(Offset at, int size, Color color) {
+      final side = size * pixel;
+      final rect = Rect.fromLTWH(
+        ((at.dx - side / 2) / pixel).roundToDouble() * pixel,
+        ((at.dy - side / 2) / pixel).roundToDouble() * pixel,
+        side,
+        side,
+      );
+      _dot.color = const Color(0xFF14202E).withValues(alpha: .55 * color.a);
+      canvas.drawRect(rect.inflate(pixel), _dot);
+      _dot.color = color;
+      canvas.drawRect(rect, _dot);
+    }
+
+    final ball = _shownBall;
+    final centre = Offset(_screenX(ball.x), _screenY(ball.y));
+    if (_rewinding < 1) {
+      // The way back is a tail of the two colours.
+      for (var i = 1; i < 7; i++) {
+        final k = i / 7;
+        final at = core.rewindFrom + (ball - core.rewindFrom) * k;
+        spark(
+          Offset(_screenX(at.x), _screenY(at.y)),
+          i < 4 ? 1 : 2,
+          colors[i % colors.length].withValues(alpha: k),
+        );
+      }
+    }
+    final playing =
+        core.state != GameState.gameOver && core.state != GameState.warping;
+    if (core.powerReady && playing) {
+      final reach = core.ballRadius * _unit + pixel * 4;
+      for (var i = 0; i < 2; i++) {
+        final a = core.simulationTime * 3 + i * math.pi;
+        spark(
+          centre + Offset(math.cos(a) * reach, math.sin(a) * reach),
+          3,
+          colors[i % colors.length],
+        );
+      }
+    }
+    // While it recharges a ring of dots fills up round the ball.
+    if (core.powerCharge < 1 && playing) {
+      const dots = 12;
+      final lit = (core.powerCharge * dots).floor();
+      final reach = core.ballRadius * _unit + pixel * 5;
+      for (var i = 0; i < dots; i++) {
+        final a = -math.pi / 2 + i / dots * 2 * math.pi;
+        spark(
+          centre + Offset(math.cos(a) * reach, math.sin(a) * reach),
+          2,
+          i < lit ? colors.first : const Color(0x8014202E),
+        );
+      }
+    }
+    final age = (core.simulationTime - core.powerTime) / 0.5;
+    if (age < 0 || age >= 1) return;
+    final from = Offset(_screenX(core.powerAt.x), _screenY(core.powerAt.y));
+    for (var i = 0; i < 12; i++) {
+      final a = (i + hash01(core.powerUses, i, 93) * 0.6) / 12 * 2 * math.pi;
+      final far =
+          core.ballRadius *
+          _unit *
+          (1 +
+              (1.2 + hash01(core.powerUses, i, 94)) *
+                  (1 - (1 - age) * (1 - age)));
+      spark(
+        from + Offset(math.cos(a) * far, math.sin(a) * far),
+        age < .5 ? 3 : 2,
+        colors[i % colors.length].withValues(alpha: 1 - age * age),
+      );
+    }
+  }
+
+  /// The splash of paint where the graffiti ball touched an island: a blot on
+  /// the ground with drops running down from it.
+  void _drawPaint(Canvas canvas, Offset at, int seed) {
+    final colors = _powerColors[BallPower.graffiti]!;
+    final pixel = _pixel;
+    final first = seed.abs() % colors.length;
+    void dab(int x, int y, int w, int h, Color color) {
+      _dot.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          (at.dx / pixel).roundToDouble() * pixel + x * pixel,
+          at.dy.roundToDouble() + y * pixel,
+          w * pixel,
+          h * pixel,
+        ),
+        _dot,
+      );
+    }
+
+    final main = colors[first];
+    final other = colors[(first + 1) % colors.length];
+    dab(-10, 0, 21, 3, main);
+    dab(-7, -1, 13, 1, main);
+    dab(-8, 3, 15, 1, main);
+    for (final (x, salt) in const [(-8, 1), (-4, 2), (1, 3), (5, 4)]) {
+      final drop = 2 + (hash01(seed, salt, 95) * 6).round();
+      dab(x, 4, 2, drop, main);
+    }
+    dab(-5, 0, 6, 2, other);
+    dab(3, 1, 4, 2, other);
+    dab(-14, 1, 2, 2, other);
+    dab(13, 0, 3, 2, main);
+    dab(-3, 0, 2, 1, const Color(0xFFFFFFFF));
+  }
+
   void _drawBall(Canvas canvas) {
     final style = ballStyles.firstWhere(
       (style) => style.id == selectedBallId,
@@ -1873,7 +2046,7 @@ class HoopFlickGame extends FlameGame {
     final pixel = arena ? _unit / arenaPixels : _pixel;
     // The ball stays where it is while the player aims: the dots show the
     // throw.
-    final position = core.ball.position;
+    final position = _shownBall;
     var shrink = 1.0;
     if (core.state == GameState.warping &&
         core.warpProgress < GameConfig.warpSwitch) {
@@ -1901,7 +2074,7 @@ class HoopFlickGame extends FlameGame {
     final grounded =
         core.state == GameState.idle || core.state == GameState.aiming;
     final island = grounded ? core.standing : null;
-    final surface = _surfaces[island?.id];
+    final surface = _rewinding < 1 ? null : _surfaces[island?.id];
     final bottom = surface != null
         ? (surface - (position.y - core.ballRadius - island!.top) * _unit)
               .roundToDouble()

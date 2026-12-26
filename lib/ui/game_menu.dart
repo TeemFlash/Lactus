@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../data/admin_gate.dart';
 import '../data/app_language.dart';
 import '../data/challenges.dart';
 import '../data/customization_catalog.dart';
@@ -11,6 +12,7 @@ import '../data/mode_catalog.dart';
 import '../data/player_profile.dart';
 import '../game_core/game_mode.dart';
 import '../game_core/worlds.dart';
+import 'admin_panel.dart';
 import 'menu_theme.dart';
 import 'pixel_border.dart';
 
@@ -23,6 +25,7 @@ enum MenuPage {
   settings,
   challenges,
   modes,
+  admin,
 }
 
 class GameMenu extends StatelessWidget {
@@ -43,6 +46,9 @@ class GameMenu extends StatelessWidget {
     this.onRestart,
     this.onLook,
     this.importingPhoto = false,
+    this.adminGate = const AdminGate(),
+    this.onVisit,
+    this.counts = true,
     this.theme = WorldMenuTheme.classic,
   });
 
@@ -70,6 +76,13 @@ class GameMenu extends StatelessWidget {
   /// round.
   final VoidCallback? onLook;
   final bool importingPhoto;
+
+  /// The password of the admin panel, and its way into any world.
+  final AdminGate adminGate;
+  final void Function(WorldId world, Realm? realm)? onVisit;
+
+  /// Whether the round can set a record; one of a changed game cannot.
+  final bool counts;
 
   /// The look of every page but the start screen, which stays [WorldMenuTheme.classic].
   final WorldMenuTheme theme;
@@ -136,6 +149,20 @@ class GameMenu extends StatelessWidget {
                         MenuPage.settings => _settings(context),
                         MenuPage.challenges => _challenges(context),
                         MenuPage.modes => _modes(context),
+                        MenuPage.admin => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _header(_t('АДМИН-ПАНЕЛЬ', 'ADMIN PANEL')),
+                            const SizedBox(height: 20),
+                            AdminPanel(
+                              profile: profile,
+                              gate: adminGate,
+                              look: _look,
+                              cardShape: _cardShape,
+                              onVisit: onVisit,
+                            ),
+                          ],
+                        ),
                       },
                     ),
                   ),
@@ -311,6 +338,8 @@ class GameMenu extends StatelessWidget {
   Widget _pause(BuildContext context) {
     // A phone on its side has little height: closer together, all fits.
     final low = MediaQuery.sizeOf(context).height < 480;
+    final standing = best ?? profile.bestScore;
+    final record = counts ? math.max(score, standing) : standing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -334,10 +363,7 @@ class GameMenu extends StatelessWidget {
                     style: TextStyle(color: _ink, fontSize: 22),
                   ),
                   Text(
-                    _t(
-                      'РЕКОРД  ${math.max(score, best ?? profile.bestScore)}',
-                      'BEST  ${math.max(score, best ?? profile.bestScore)}',
-                    ),
+                    _t('РЕКОРД  $record', 'BEST  $record'),
                     key: const Key('pause-best'),
                     textAlign: TextAlign.right,
                     style: TextStyle(color: _muted, fontSize: 15),
@@ -481,26 +507,142 @@ class GameMenu extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _header(_t('МОЙ МЯЧ', 'MY BALL')),
-      const SizedBox(height: 28),
-      _adaptiveTiles([
-        for (final ball in ballStyles)
-          _choice(
-            key: 'ball-${ball.id}',
-            name: ball.nameFor(profile.language),
-            selected: profile.selectedBall == ball.id,
-            onTap: () => _save(context, () => profile.selectBall(ball.id)),
-            preview: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Image.asset(
-                ball.asset,
-                filterQuality: FilterQuality.none,
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
-      ]),
+      const SizedBox(height: 20),
+      for (final ball in ballStyles)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _ballRow(context, ball),
+        ),
     ],
   );
+
+  /// A ball, what it can do, and for a closed one the world that opens it.
+  Widget _ballRow(BuildContext context, BallStyle ball) {
+    final open = profile.isOpen(ball);
+    final selected = profile.selectedBall == ball.id;
+    final lock = ball.world == null
+        ? ''
+        : _t(
+            'Пройди мир «${worldCard(ball.world!).nameRu}»',
+            'Pass ${worldCard(ball.world!).nameEn}',
+          );
+    return Semantics(
+      button: true,
+      enabled: open,
+      selected: selected,
+      child: Material(
+        color: selected ? _look.choiceSelected : _look.choice,
+        clipBehavior: Clip.antiAlias,
+        shape: PixelBorder(
+          side: BorderSide(
+            color: selected ? _orange : _look.choiceBorder,
+            width: 3,
+          ),
+          light: const Color(0x1FFFFFFF),
+          shade: const Color(0x29000000),
+        ),
+        child: InkWell(
+          key: Key('ball-${ball.id}'),
+          onTap: open
+              ? () => _save(context, () => profile.selectBall(ball.id))
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            child: Row(
+              children: [
+                Opacity(
+                  opacity: open ? 1 : .4,
+                  child: Image.asset(
+                    ball.asset,
+                    width: 68,
+                    height: 68,
+                    filterQuality: FilterQuality.none,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ball.nameFor(profile.language).toUpperCase(),
+                        style: TextStyle(
+                          color: _ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        ball.powerFor(profile.language),
+                        style: TextStyle(
+                          color: _ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (ball.cooldown > 0) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.hourglass_bottom_rounded,
+                              size: 16,
+                              color: _ink,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                _t(
+                                  'Перезарядка ${ball.cooldown} с',
+                                  'Recharges in ${ball.cooldown} s',
+                                ),
+                                style: TextStyle(
+                                  color: _ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (!open) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Icon(Icons.lock_rounded, size: 16, color: _ink),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                lock,
+                                key: Key('ball-lock-${ball.id}'),
+                                style: TextStyle(
+                                  color: _ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle_rounded, size: 24, color: _orange),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _backgrounds(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -739,6 +881,33 @@ class GameMenu extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+      const SizedBox(height: 28),
+      Material(
+        color: _look.card,
+        shape: _cardShape,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          key: const Key('open-admin'),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 8,
+          ),
+          leading: Icon(
+            profile.adminOpen ? Icons.lock_open_rounded : Icons.lock_rounded,
+            color: _label,
+          ),
+          title: Text(
+            _t('Админ-панель', 'Admin panel'),
+            style: TextStyle(
+              color: _label,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          trailing: Icon(Icons.chevron_right_rounded, color: _label),
+          onTap: () => onPage(MenuPage.admin),
         ),
       ),
     ],

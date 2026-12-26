@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import '../config/game_config.dart';
 import '../game/art/moon_objects.dart' show moonObjectOf;
+import 'ball_power.dart';
+import 'game_tuning.dart';
 import 'island_bodies.dart';
 import 'shot_score.dart';
 import 'game_mode.dart';
@@ -10,6 +12,8 @@ import 'portals.dart';
 import 'terrain.dart';
 import 'worlds.dart';
 
+export 'ball_power.dart';
+export 'game_tuning.dart';
 export 'island_bodies.dart';
 export 'game_mode.dart';
 export 'match.dart';
@@ -88,6 +92,9 @@ class Island {
   /// The realm of the world tree it floats in; null away from the tree.
   Realm? realm;
   bool visited = false;
+
+  /// Where the graffiti ball has left its paint, from the middle of its top.
+  Vec2? paint;
   double landTime = double.negativeInfinity;
 
   /// When it started to crumble, and how long it holds; null while whole.
@@ -263,6 +270,164 @@ class GameSession {
   WorldId get rulesOf => _rulesOf;
   WorldId _rulesOf = WorldId.home;
 
+  /// What the ball can do; null for a ball without a power, as in the
+  /// challenges.
+  BallPower? power;
+
+  /// The power that counts now: a match is played without.
+  BallPower? get _power => _world.wide || !tuning.powers ? null : power;
+
+  /// What the admin panel changes in the game.
+  GameTuning get tuning => _tuning;
+  GameTuning _tuning = const GameTuning();
+  set tuning(GameTuning value) {
+    _tuning = value;
+    if (!value.plain) tuned = true;
+  }
+
+  /// Whether this round was ever played by other than the game's own numbers:
+  /// it counts for no record.
+  bool tuned = false;
+
+  /// When the power has recharged, and how much of that is done, from 0 to 1.
+  /// Only time in play counts.
+  double _chargedAt = 0;
+  double get _cooldown => (_power?.cooldown ?? 0) * tuning[TuningKnob.cooldown];
+  double get powerCharge => _cooldown <= 0
+      ? 1
+      : (1 - (_chargedAt - _simulationTime) / _cooldown).clamp(0.0, 1.0);
+  bool get _charged => powerCharge >= 1;
+  void _discharge() => _chargedAt = _simulationTime + _cooldown;
+
+  /// Throws left to the galaxy ball as if on the Moon.
+  int get lunarThrows => _lunarThrows;
+  int _lunarThrows = 0;
+
+  /// The count changes only when the next throw is begun, so a ball comes to
+  /// rest by the same weight it was thrown with.
+  bool _lunarThrown = false;
+  int get _lunarNext => _lunarThrows - (_lunarThrown ? 1 : 0);
+
+  /// Whether the throw being aimed is one off the springs of the airless
+  /// ball. It stays so for as long as the player aims.
+  bool _sprung = false;
+
+  /// Times a power has come into play, the last time of it, and where.
+  int powerUses = 0;
+  double powerTime = double.negativeInfinity;
+  Vec2 powerAt = const Vec2.zero();
+
+  /// While a flight is only planned, no power is used.
+  bool _planning = false;
+
+  void _usePower() {
+    if (_planning) return;
+    powerUses += 1;
+    powerTime = _simulationTime;
+    powerAt = ball.position;
+  }
+
+  /// Whether the power of the ball is there to be used, for those that are
+  /// not always.
+  bool get powerReady => switch (_power) {
+    BallPower.lava => _lavaTop != null && _charged,
+    BallPower.golden || BallPower.retro || BallPower.classic => _charged,
+    BallPower.galaxy => _lunarNext > 0 || _charged,
+    BallPower.airless => _springy,
+    _ => false,
+  };
+
+  /// Whether a throw now would be off the springs of the airless ball.
+  bool get _springy =>
+      _power == BallPower.airless &&
+      !airborne &&
+      (_state == GameState.aiming
+          ? _sprung
+          : standing != null &&
+                _simulationTime - landTime <= BallPower.springTime);
+
+  /// Gravity here as a share of home's.
+  double get _weight => _lunarThrows > 0 && _power == BallPower.galaxy
+      ? math.min(_rules.gravityScale, WorldId.moon.rules.gravityScale)
+      : _rules.gravityScale;
+
+  /// Where the ball last set out from, for a fall that is wound back.
+  ({Island? island, double offset, Vec2 at})? _undo;
+
+  void _remember() => _undo = (
+    island: standing,
+    offset: _launchOrigin.x - (standing?.x ?? 0),
+    at: _launchOrigin,
+  );
+
+  /// Where the ball was when its fall was wound back, and when.
+  Vec2 rewindFrom = const Vec2.zero();
+  double rewindSince = double.negativeInfinity;
+
+  /// Winds a fall back to where the ball last set out from, if it has the
+  /// power to. Points and streak stay as they were.
+  bool _rewind() {
+    final retro = _power == BallPower.retro && _charged;
+    final back = _undo;
+    if (!retro && !tuning.immortal || _world.wide || back == null) return false;
+    if (!tuning.immortal) _discharge();
+    rewindFrom = ball.position;
+    rewindSince = _simulationTime;
+    _dropAim();
+    final island = back.island;
+    standing = island;
+    if (island == null) {
+      _launchOrigin = back.at;
+    } else {
+      // It is whole again, wherever it has got to since.
+      if (!islands.contains(island)) {
+        islands
+          ..add(island)
+          ..sort((a, b) => a.id - b.id);
+      }
+      if (island.realm case final realm? when realm != this.realm) {
+        _setRealm(realm);
+      }
+      debris.removeWhere((piece) => piece.island == island);
+      island
+        ..crumbleStart = null
+        ..top += island.sunk
+        ..sunk = 0;
+      final hold = _bodyOf(island).uneven ? 1.0 : 0.9;
+      final x =
+          island.x +
+          back.offset.clamp(-island.halfWidth * hold, island.halfWidth * hold);
+      final rest = _rest(x);
+      _launchOrigin = Vec2(x, rest.isFinite ? rest : island.top + ballRadius);
+    }
+    ball.position = _launchOrigin;
+    ball.velocity = const Vec2.zero();
+    _rollSpeed = 0;
+    _airThrows = 0;
+    _hopping = false;
+    _restSince = _simulationTime;
+    if (_lavaTop case final lava?) {
+      _lavaTop = math.min(lava, _launchOrigin.y - GameConfig.lavaLag);
+    }
+    if (_launchOrigin.y < cameraBottom + 1.5) {
+      _cameraFrom = cameraBottom;
+      _cameraTo = math.max(
+        0,
+        _launchOrigin.y - _worldHeight * GameConfig.cameraAnchor,
+      );
+      _cameraStart = _simulationTime;
+    }
+    _state = GameState.idle;
+    _startRollingIfLoose();
+    _usePower();
+    return true;
+  }
+
+  /// The worlds whose road, or match, the ball has come to the end of, and
+  /// the last of them.
+  int worldsPassed = 0;
+  WorldId lastPassed = WorldId.home;
+
   /// How the round is played. It takes effect with the next [reset].
   GameMode mode = GameMode.journey;
 
@@ -284,6 +449,8 @@ class GameSession {
   double? get timeLeft => _timeLeft;
   double? _timeLeft;
   bool _clockRuns = false;
+  double get _sprintTime =>
+      GameConfig.sprintTime * tuning[TuningKnob.sprintTime];
 
   /// The dimensions a tour has been through, the present one included.
   List<WorldId> get toured => List.unmodifiable(_toured);
@@ -305,10 +472,14 @@ class GameSession {
 
   double _windAt(double time) {
     if (!_rules.windy) return 0;
+    final heavy = _power == BallPower.chrome ? BallPower.chromeWind : 1.0;
     final wave = math.sin(
       (time - _worldSince) / GameConfig.windTurn * 2 * math.pi + roundSeed % 7,
     );
-    return GameConfig.windPush * (wave * 1.6).clamp(-1.0, 1.0);
+    return GameConfig.windPush *
+        heavy *
+        tuning[TuningKnob.wind] *
+        (wave * 1.6).clamp(-1.0, 1.0);
   }
 
   /// The realm of the world tree the ball has climbed to; null away from
@@ -327,13 +498,22 @@ class GameSession {
 
   /// Islands in each realm.
   int get realmLength => switch (mode) {
+    _ when tuning[TuningKnob.road] > 0 => math.max(
+      1,
+      tuning[TuningKnob.road] *
+          GameConfig.islandsPerRealm ~/
+          GameConfig.islandsPerWorld,
+    ),
     GameMode.sprint || GameMode.tour => GameConfig.islandsPerRealmShort,
     _ => GameConfig.islandsPerRealm,
   };
 
   /// Islands from the start of this world's road to its portal.
   int get roadLength => _realm == null
-      ? mode.roadLength
+      ? switch (tuning[TuningKnob.road].round()) {
+          0 => mode.roadLength,
+          final road => road,
+        }
       : (Realm.values.length - _firstRealm.index) * realmLength;
 
   /// The realm of the island at [road] on the way up the tree.
@@ -429,7 +609,9 @@ class GameSession {
 
   /// Throws the ball has left in mid-air before it has to touch the grass:
   /// only the Wizard Stadium, which has nothing to stand on, gives any.
-  int get airThrows => _airThrows;
+  /// The winged ball has one more when its wings are rested.
+  int get airThrows => _airThrows + (_wingsReady ? 1 : 0);
+  bool get _wingsReady => _power == BallPower.golden && _charged;
   int _airThrows = 0;
 
   /// The match in the Wizard Stadium; null when there is none.
@@ -502,10 +684,19 @@ class GameSession {
   WorldId get warpFrom => _warpFrom;
 
   /// Gravity in the current world.
-  double get gravity => GameConfig.gravity * _rules.gravityScale;
+  double get gravity =>
+      GameConfig.gravity * _weight * tuning[TuningKnob.gravity];
 
   /// Launch speed of a full drag in the current world.
-  double get maxLaunchSpeed => GameConfig.vMax * _rules.speedScale;
+  double get maxLaunchSpeed =>
+      GameConfig.vMax *
+      math.sqrt(
+        _weight *
+            (_lunarThrows > 0 && _power == BallPower.galaxy
+                ? math.max(_rules.reachScale, WorldId.moon.rules.reachScale)
+                : _rules.reachScale),
+      ) *
+      tuning[TuningKnob.throwPower];
 
   /// Speed of a rolling ball along the ground, + to the right; zero when
   /// it holds still.
@@ -517,7 +708,7 @@ class GameSession {
   double get rollFriction =>
       (_rules.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
       (_uneven ? GameConfig.crownGrip : 1) *
-      _rules.gravityScale;
+      _weight;
 
   /// Whether the ball stands on something without a level top.
   bool get _uneven => switch (standing) {
@@ -533,13 +724,18 @@ class GameSession {
   /// and on ice once it starts to freeze.
   double get launchSpeed =>
       maxLaunchSpeed *
-      (rolling ? GameConfig.rollJumpScale : 1) *
+      (_springy
+          ? BallPower.springThrow
+          : rolling
+          ? GameConfig.rollJumpScale
+          : 1) *
       (1 - (1 - GameConfig.frostWeakest) * frost);
 
   /// How frozen the ball is, 0 to 1: on Ice Peak it freezes when it stands
   /// still too long, and thaws as soon as it flies.
   double get frost {
     if (!_rules.freezes ||
+        _power == BallPower.ice ||
         (_state != GameState.idle && _state != GameState.aiming)) {
       return 0;
     }
@@ -572,7 +768,8 @@ class GameSession {
         GameConfig.lavaSpeed +
             GameConfig.lavaAccel * (_simulationTime - _lavaSince),
       ) *
-      (eruption == null ? 1 : GameConfig.eruptionBoost);
+      (eruption == null ? 1 : GameConfig.eruptionBoost) *
+      tuning[TuningKnob.lava];
 
   /// How far the volcano's eruption has got, 0 to 1, in the Ember Lands;
   /// null between eruptions. The first comes a while after arriving.
@@ -642,8 +839,20 @@ class GameSession {
         return false;
       }
     }
-    final midAir = _state == GameState.flying && _airThrows > 0;
+    final midAir = _state == GameState.flying && airThrows > 0;
     if ((_state != GameState.idle && !midAir) || !point.isFinite) return false;
+    if (!midAir) {
+      _lunarThrows = _lunarNext;
+      _lunarThrown = false;
+      if (_power == BallPower.galaxy && _lunarThrows == 0 && _charged) {
+        // It recharges while the throws are made, so there is always a
+        // while of plain ones between.
+        _lunarThrows = BallPower.lunarThrows;
+        _discharge();
+        _usePower();
+      }
+    }
+    _sprung = _springy;
     _midAir = midAir;
     _aimStart = point;
     _drag = const Vec2.zero();
@@ -682,9 +891,20 @@ class GameSession {
     }
     _hopping = false;
     if (_midAir) {
-      _airThrows -= 1;
+      ball.velocity = _launchVelocity;
+      if (_airThrows > 0) {
+        _airThrows -= 1;
+      } else {
+        // One beat of the wings.
+        _discharge();
+        _usePower();
+      }
       _midAir = false;
     } else {
+      ball.velocity = _launchVelocity;
+      if (_springy) _usePower();
+      _lunarThrown = _lunarThrows > 0;
+      _remember();
       ball.position = _launchOrigin;
       _airThrows = _world.wide
           ? GameConfig.arenaAirThrows
@@ -692,7 +912,6 @@ class GameSession {
           ? 1
           : 0;
     }
-    ball.velocity = _launchVelocity;
     _aimStart = null;
     _accumulator = 0;
     wallBounces = 0;
@@ -779,6 +998,7 @@ class GameSession {
     if (_state != GameState.idle && _state != GameState.aiming) return null;
     final saved = (standing, _state, _rollSpeed, _launchOrigin, _restSince);
     final hop = (_hopping, _airThrows);
+    _planning = true;
     final rules = _rules;
     final aim = (_aimStart, _drag, _dragLength, wallBounces);
     final at = ball.position;
@@ -818,6 +1038,7 @@ class GameSession {
       _rollSpeed = saved.$3;
       _launchOrigin = saved.$4;
       _restSince = saved.$5;
+      _planning = false;
       _rules = rules;
       _hopping = hop.$1;
       _airThrows = hop.$2;
@@ -837,7 +1058,7 @@ class GameSession {
     if (!dt.isFinite || dt < 0) return;
     updateCount += 1;
     elapsedTime += dt;
-    _accumulator += dt;
+    _accumulator += dt * tuning[TuningKnob.speed];
     // Tolerance prevents equivalent frame partitions losing a tick to rounding.
     while (_accumulator + 1e-12 >= GameConfig.fixedDt) {
       _accumulator = math.max(0, _accumulator - GameConfig.fixedDt);
@@ -897,7 +1118,8 @@ class GameSession {
     }
     if (_state == GameState.flying &&
         ball.position.y + ballRadius < cameraBottom - GameConfig.deathMargin &&
-        ball.velocity.y < 0) {
+        ball.velocity.y < 0 &&
+        !_rewind()) {
       _state = GameState.gameOver;
     }
   }
@@ -992,7 +1214,9 @@ class GameSession {
         target.position = closest + normal * r;
       }
       var friction = GameConfig.bodyFriction;
-      var bounce = GameConfig.bodyRestitution;
+      var bounce = _power == BallPower.chrome
+          ? BallPower.chromeBounce
+          : GameConfig.bodyRestitution;
       var steep = double.infinity;
       if (body.uneven && normal.y > 0.3) {
         // The slope under the ball, not the corner of a pixel.
@@ -1162,8 +1386,13 @@ class GameSession {
     final island = touch.island;
     final incoming = ball.velocity;
     final r = ballRadius;
-    final x = ringed ? touch.x : touch.x.clamp(r, worldWidth - r);
     standing = island;
+    final snake = _power == BallPower.snake && island != null;
+    var x = ringed ? touch.x : touch.x.clamp(r, worldWidth - r);
+    if (snake && _pastEdge(x)) {
+      x = x.clamp(island.left, island.right);
+      _usePower();
+    }
     // On the hill the touchdown already knows the height it came down on.
     final rest = island == null
         ? touch.top + r
@@ -1174,7 +1403,8 @@ class GameSession {
     final slope = _restSlope(x);
     final along =
         (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
-    final speed = along * rollKeep;
+    // On ground without a level top the skin holds it where it lies.
+    final speed = snake && _uneven ? 0.0 : along * rollKeep;
     if (_rules.springs && -incoming.y > GameConfig.springFrom) {
       _rollSpeed = 0;
       ball.velocity = Vec2(speed, -incoming.y * GameConfig.springBack);
@@ -1195,18 +1425,29 @@ class GameSession {
     final island = touch.island;
     final fromTop = standingTop;
     final again = _hopping && island == standing;
-    if (_nextRealm(island) case final realm?) _setRealm(realm);
+    if (_nextRealm(island) case final realm?) {
+      _setRealm(realm);
+    }
     final springs = _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
     _restSince = _simulationTime;
     island?.landTime = _simulationTime;
     if (island != null && island.cracked) {
-      island.crumbleStart ??= _simulationTime;
+      if (island.crumbleStart == null) {
+        island.crumbleStart = _simulationTime;
+        island.crumbleTime =
+            GameConfig.crumbleTime *
+            tuning[TuningKnob.crumble] *
+            (_power == BallPower.ice ? BallPower.iceHold : 1);
+      }
     } else if (island != null && _rules.burns && !island.end) {
       if (island.crumbleStart == null) {
         island.crumbleStart = _simulationTime;
-        island.crumbleTime = GameConfig.burnTime;
+        island.crumbleTime =
+            GameConfig.burnTime *
+            tuning[TuningKnob.crumble] *
+            (_power == BallPower.lava ? BallPower.burnHold : 1);
       }
     }
     // Aimed in mid-air, it goes on being aimed from where it lies now.
@@ -1227,8 +1468,17 @@ class GameSession {
         (ringed || island.top > fromTop + GameConfig.collisionEpsilon);
     if (!scored) {
       misses += 1;
-      scoring.perfectStreak = 0;
+      if (_power == BallPower.graffiti && island?.paint != null) {
+        if (scoring.perfectStreak > 0) _usePower();
+      } else if (scoring.miss(forgiving: _forgiving)) {
+        _discharge();
+        _usePower();
+      }
       return;
+    }
+    if (_power == BallPower.graffiti) {
+      final touched = _launchOrigin - Vec2(island.x, island.top + ballRadius);
+      island.paint = touched;
     }
     // Those beside and below it still count: the ball may go round.
     island.visited = true;
@@ -1239,13 +1489,15 @@ class GameSession {
     lastAward = scoring.land(
       perfect: perfect,
       wallBounces: wallBounces,
-      multiplier: _rules.scoreMultiplier,
+      multiplier: _rules.scoreMultiplier * tuning[TuningKnob.points].round(),
+      forgiving: _forgiving,
     );
+    if (!perfect && scoring.perfectStreak > 0) {
+      _discharge();
+      _usePower();
+    }
     if (_timeLeft case final left?) {
-      _timeLeft = math.min(
-        GameConfig.sprintTime,
-        left + GameConfig.sprintIsland,
-      );
+      _timeLeft = math.min(_sprintTime, left + GameConfig.sprintIsland);
     }
     _maybeStrayPortal(island);
     awardTime = _simulationTime;
@@ -1326,6 +1578,7 @@ class GameSession {
   /// island's edge, or on a slope steeper than friction allows.
   void _startRollingIfLoose() {
     if (_rollSpeed != 0) return;
+    if (_power == BallPower.snake && _uneven) return;
     final x = ball.position.x;
     final pull = _pullAt(x);
     if (_pastEdge(x)) {
@@ -1365,6 +1618,16 @@ class GameSession {
       final edge = x < left ? left : right;
       x = 2 * edge - x;
       speed = -speed * GameConfig.wallRestitution;
+    }
+    if (_power == BallPower.snake && _pastEdge(x)) {
+      final island = standing!;
+      x = x.clamp(island.left, island.right);
+      ball.position = Vec2(x, _rest(x));
+      _launchOrigin = ball.position;
+      _rollSpeed = 0;
+      _restSince = _simulationTime;
+      _usePower();
+      return;
     }
     // Ground it can roll onto, and anything taller ahead: a wall.
     final y = _rest(
@@ -1422,11 +1685,42 @@ class GameSession {
       }
     }
     if (ball.position.y - ballRadius > lava) return;
+    if (_jumpOffLava(lava) || _rewind()) return;
     _aimStart = null;
     _drag = const Vec2.zero();
     _dragLength = 0;
     _rollSpeed = 0;
     _state = GameState.gameOver;
+  }
+
+  static Vec2? _paintOf(List<Object?> fields) => switch (fields) {
+    [_, _, _, _, _, _, _, _, _, final num x, final num y] => Vec2(
+      x.toDouble(),
+      y.toDouble(),
+    ),
+    _ => null,
+  };
+
+  bool get _forgiving => _power == BallPower.classic && _charged;
+
+  /// The lava ball bounces off the lava when it is charged, and may be thrown on
+  /// from up there.
+  bool _jumpOffLava(double lava) {
+    if (_power != BallPower.lava || !_charged) return false;
+    _discharge();
+    if (!airborne) _dropAim();
+    _rollSpeed = 0;
+    _hopping = false;
+    ball.position = Vec2(ball.position.x, lava + ballRadius + 0.01);
+    ball.velocity = Vec2(
+      ball.velocity.x * 0.5,
+      math.sqrt(2 * gravity * BallPower.lavaJump),
+    );
+    _airThrows = 1;
+    wallBounces = 0;
+    if (_state != GameState.aiming) _state = GameState.flying;
+    _usePower();
+    return true;
   }
 
   /// Floating islands move; a ball resting on one moves with it.
@@ -1683,6 +1977,7 @@ class GameSession {
     _launchOrigin = _startSpot;
     ball.position = _launchOrigin;
     ball.velocity = const Vec2.zero();
+    _remember();
     _spawnIslands();
   }
 
@@ -1727,6 +2022,7 @@ class GameSession {
       for (var side = 0; side < GameConfig.ringSides; side++)
         math.max(
           lerp(GameConfig.islandHalfWidthMax, GameConfig.islandHalfWidthMin) *
+              tuning[TuningKnob.islandSize] *
               (0.88 + _random.nextDouble() * 0.24),
           // The last island of a road is a wide, safe place to jump from.
           end ? 1.2 : 0.0,
@@ -1746,7 +2042,8 @@ class GameSession {
     final gap =
         (gapMin + _random.nextDouble() * (gapMax - gapMin)) *
         from.reachScale *
-        from.gapScale;
+        from.gapScale *
+        tuning[TuningKnob.gap];
     final fromX = previous?.baseX ?? GameConfig.startX;
     final fromTop =
         previous?.baseTop ?? groundHeight(ground, GameConfig.startX);
@@ -1800,8 +2097,9 @@ class GameSession {
       top = fromTop + 2.3 + _random.nextDouble() * 0.3;
     }
     final crackedShare =
-        GameConfig.crackedShareMin +
-        (GameConfig.crackedShareMax - GameConfig.crackedShareMin) * hard;
+        (GameConfig.crackedShareMin +
+            (GameConfig.crackedShareMax - GameConfig.crackedShareMin) * hard) *
+        tuning[TuningKnob.cracked];
     double either(double most) => (_random.nextDouble() * 2 - 1) * most;
     return [
       for (final (side, halfWidth) in widths.indexed)
@@ -1925,8 +2223,14 @@ class GameSession {
       ..clear()
       ..add(world);
     _finished = false;
-    _timeLeft = mode == GameMode.sprint ? GameConfig.sprintTime : null;
+    _timeLeft = mode == GameMode.sprint ? _sprintTime : null;
     _clockRuns = false;
+    tuned = !tuning.plain;
+    _chargedAt = _simulationTime;
+    _lunarThrows = 0;
+    _lunarThrown = false;
+    powerTime = double.negativeInfinity;
+    rewindSince = double.negativeInfinity;
     _heldBack = 0;
     _hopping = false;
     _rollSpeed = 0;
@@ -2070,7 +2374,10 @@ class GameSession {
   void _maybeStrayPortal(Island island) {
     if (!_hasRoads || island.end || _strayPortal != null) return;
     final random = math.Random(hash(roundSeed + island.id * 3571));
-    if (random.nextDouble() >= strayPortalChance) return;
+    if (random.nextDouble() >=
+        strayPortalChance * tuning[TuningKnob.strayPortals]) {
+      return;
+    }
     openStrayPortal();
   }
 
@@ -2178,6 +2485,10 @@ class GameSession {
         : ((center - previous).dot(travel) / lengthSquared).clamp(0.0, 1.0);
     final closest = previous + travel * t;
     if ((closest - center).length > portal.radius) return;
+    if (portal != _strayPortal) {
+      lastPassed = _world;
+      worldsPassed += 1;
+    }
     _warpPortal = portal;
     _warpFrom = _world;
     _warpStart = _simulationTime;
@@ -2217,6 +2528,7 @@ class GameSession {
       _warpPortal = null;
       _warpSwitched = false;
       _state = GameState.idle;
+      _remember();
       if (mode == GameMode.tour &&
           _world.isHome &&
           mode.worlds.every(_toured.contains)) {
@@ -2263,10 +2575,7 @@ class GameSession {
     }
     if (!_toured.contains(world)) _toured.add(world);
     if (_timeLeft case final left?) {
-      _timeLeft = math.min(
-        GameConfig.sprintTime,
-        left + GameConfig.sprintPortal,
-      );
+      _timeLeft = math.min(_sprintTime, left + GameConfig.sprintPortal);
     }
     _worldIslands = 0;
     _worldSince = _simulationTime;
@@ -2359,6 +2668,9 @@ class GameSession {
       'islandCount': _islandCount,
       'score': scoring.total,
       'streak': scoring.perfectStreak,
+      'charge': math.max(0, _chargedAt - _simulationTime),
+      'lunar': _lunarNext,
+      'tuned': tuned,
       'landings': landings,
       'touchdowns': touchdowns,
       'misses': misses,
@@ -2394,6 +2706,8 @@ class GameSession {
             island.visited ? 1 : 0,
             island.end ? 1 : 0,
             island.road,
+            island.paint?.x,
+            island.paint?.y,
           ],
       ],
     };
@@ -2425,7 +2739,7 @@ class GameSession {
       }
       if (mode == GameMode.sprint) {
         _timeLeft = (save['timeLeft']! as num).toDouble();
-        _clockRuns = _timeLeft! < GameConfig.sprintTime;
+        _clockRuns = _timeLeft! < _sprintTime;
       }
       if (save['toured'] case final List<Object?> names) {
         _toured
@@ -2440,6 +2754,11 @@ class GameSession {
       _random = math.Random(roundSeed ^ (_islandCount * 7919));
       scoring.total = save['score']! as int;
       scoring.perfectStreak = save['streak']! as int;
+      // Rounds saved before balls had powers have none of these.
+      _chargedAt =
+          _simulationTime + ((save['charge'] as num?)?.toDouble() ?? 0);
+      _lunarThrows = save['lunar'] as int? ?? 0;
+      tuned = tuned || save['tuned'] == true;
       landings = save['landings']! as int;
       touchdowns = save['touchdowns']! as int;
       misses = save['misses']! as int;
@@ -2495,6 +2814,7 @@ class GameSession {
                 end: fields[7] == 1,
               )
               ..visited = fields[6] == 1
+              ..paint = _paintOf(fields)
               ..road = fields[8] as int
               ..realm = _realmAt(fields[8] as int);
         island.motionStart = _simulationTime - _heldBack;
@@ -2534,6 +2854,7 @@ class GameSession {
           : null;
       _lavaSince = _simulationTime;
       _state = GameState.idle;
+      _remember();
       _startRollingIfLoose();
       _spawnIslands();
       return true;

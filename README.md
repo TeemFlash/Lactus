@@ -183,18 +183,43 @@ These goals were designed for Lactus. They are not real records or challenges is
 
 ## Your ball, your court
 
-Ten ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, Retro, and Winged, a golden ball with feathered wings that flap in flight. Every ball is 32-bit pixel art on the same grid as the islands: 16 frames of spin, a squash on landing, and light that stays at the top left while the ball turns. The patterns and materials change; the physics stays the same.
+Ten ball designs: Classic, Graffiti, Galaxy, Lava, Ice, Chrome, Snakeskin, Airless, Retro, and Winged, a golden ball with feathered wings that flap in flight. Every ball is 32-bit pixel art on the same grid as the islands: 16 frames of spin, a squash on landing, and light that stays at the top left while the ball turns.
+
+Every ball can do something the others cannot. The strong abilities recharge while you play; a ring of dots round the ball fills up, and two sparks circle it when it is ready. No ability gives points, and none counts in the star challenges or the stadium match.
+
+| Ball | Ability | Recharge | Opens by passing |
+| --- | --- | --- | --- |
+| Classic | A PERFECT streak survives a slip | 20 s | open from the start |
+| Graffiti | Paints islands; coming back to its paint keeps the streak | always on | Pixel Lands |
+| Galaxy | Three throws in a row in Moon gravity | 30 s | the Moon |
+| Lava | Bounces up off lava; burning islands hold twice as long | 30 s | the Ember Lands |
+| Ice | Never freezes; cracked islands hold twice as long | always on | Ice Peak |
+| Chrome | Hardly moved by wind; bounces harder off rock | always on | Atlantis |
+| Snakeskin | Grips the edge of an island | always on | City of the Sun |
+| Airless | A throw within a second of landing is 15% stronger | always on | Olympus |
+| Retro | A fall is rewound to where the last throw was made | 60 s | Sands of Ra |
+| Winged | One more throw in mid-air | 20 s | Wizard Stadium |
+
+A world is passed when the ball leaves it through the portal at the end of its road. To have every ball open from the start, set `ballsOpenByWorlds` to `false` in `lib/data/customization_catalog.dart`.
 
 Choose the painted islands sky, a light background, an indoor court, or its evening variant. Over the other backgrounds the hill and islands stay; only the sky changes. You can also pick a photo from your gallery: it stays on your device.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Ball catalog: Classic, Graffiti, Galaxy, Lava, Ice, and Chrome"><br><b>Your shot, your style</b></td>
+    <td align="center"><img src="docs/screenshots/balls.png" width="280" alt="Ball catalog: each ball with its ability, its recharge time and, for a locked one, the world that opens it"><br><b>Your shot, your style</b></td>
     <td align="center"><img src="docs/screenshots/settings.png" width="280" alt="Settings on Ice Peak in frost blue: sound, vibration, and Russian or English language selection, with snowflakes and an icy ground strip"><br><b>Your settings</b></td>
   </tr>
 </table>
 
 Switch between Russian and English instantly, including from the pause menu, without losing the current jump or score. Sound and vibration have separate controls. A PERFECT landing, a landing on a new island, a plain touchdown and a portal each have their own 8-bit sound and vibration.
+
+### Admin panel
+
+Settings have an admin panel behind a password. It opens every ball, starts a round in any world or realm, and changes the game itself: gravity, throw power, speed, islands, lava, wind, points, recharge, stray portals, sprint time and the length of the road, plus a ball that cannot be lost. A round of a changed game sets no records. Only a salted hash of the password is in the source (`lib/data/admin_gate.dart`); it keeps players out, not someone who builds the app.
+
+<p align="center">
+  <img src="docs/screenshots/admin.png" width="280" alt="Admin panel: switches for an immortal ball, abilities and unlocking, and sliders for gravity, throw power, speed and islands">
+</p>
 
 ## Interface
 
@@ -270,7 +295,7 @@ flutter analyze
 flutter test
 ```
 
-Both checks were run before publication: no analyzer issues and **282 tests passed**. Coverage includes physics and bounces, islands all the way round and a ball that jumps once round the world, landings from above, island generation in every style, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, things over the Moon that float, carry the ball, make it hop and let it roll off, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, the rule of each mythical dimension and of each of the nine realms, panoramas that join up, the pictures of its scenery, the hill it starts on and a bot that climbs through all of them, every mode with its clock, end and record, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays, the real stars over the Moon, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, the screen turning on its side and back, the match in the Wizard Stadium (the roles, goals through each ring, saves, the winged ball and who may catch it, points deciding the match, spiked balls, a wind-up and a lunge, a foul and its free throw, what a drag throws, a bot that mostly wins and an idle side that always loses, a round saved mid-match, and the points and game over card on screen), scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
+Both checks were run before publication: no analyzer issues and **304 tests passed**. Coverage includes physics and bounces, islands all the way round and a ball that jumps once round the world, landings from above, island generation in every style, solid islands that the ball and the preview bounce off, roads of 12 islands that end at a portal, cracked islands that crumble, frost on Ice Peak, things over the Moon that float, carry the ball, make it hop and let it roll off, eruptions, a round kept when the app closes, a bot that climbs 60 islands on 60 layouts without a miss, portals that a plain jump never enters, rides through every world in order and back home, a start that rests on the grass, rolling with inertia off edges and down slopes, a weaker jump while rolling, longer rolls on ice and the Moon, Moon gravity and reach, the rule of each mythical dimension and of each of the nine realms, panoramas that join up, the pictures of its scenery, the hill it starts on and a bot that climbs through all of them, every mode with its clock, end and record, lava that waits during a ride, keeps up with the climb and ends the round when it reaches the ball, the pixel skies with lit mountain faces, the aurora's rays, the real stars over the Moon, the volcano and the turning Earth, the stadium's picture and wizards, throws in mid-air, the screen turning on its side and back, the match in the Wizard Stadium (the roles, goals through each ring, saves, the winged ball and who may catch it, points deciding the match, spiked balls, a wind-up and a lunge, a foul and its free throw, what a drag throws, a bot that mostly wins and an idle side that always loses, a round saved mid-match, and the points and game over card on screen), what each ball can do, planned and flown alike in every world, the recharge, the admin panel and its numbers, scoring, launch gestures, persistence, challenge rules, language changes without resetting the round, and the pause, restart and game over screens in the look of each world.
 
 ### Build for Android
 

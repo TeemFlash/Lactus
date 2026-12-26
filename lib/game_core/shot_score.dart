@@ -24,6 +24,14 @@ class ShotScore {
   int total = 0;
   int perfectStreak = 0;
 
+  /// Breaks the streak, unless the ball is [forgiving]: returns whether a
+  /// streak was saved.
+  bool miss({bool forgiving = false}) {
+    if (forgiving && perfectStreak > 0) return true;
+    perfectStreak = 0;
+    return false;
+  }
+
   /// Scores a first landing on an island: [perfect] when it hit the middle,
   /// with a bonus after touching a side wall on the way, all of it times
   /// [multiplier] in worlds away from home.
@@ -31,9 +39,14 @@ class ShotScore {
     required bool perfect,
     required int wallBounces,
     int multiplier = 1,
+    bool forgiving = false,
   }) {
     final bounce = wallBounces > 0;
-    perfectStreak = perfect ? perfectStreak + 1 : 0;
+    if (perfect) {
+      perfectStreak += 1;
+    } else {
+      miss(forgiving: forgiving);
+    }
     final base = perfect
         ? GameConfig.perfectBase +
               math.min<int>(perfectStreak - 1, GameConfig.perfectBonusMax)

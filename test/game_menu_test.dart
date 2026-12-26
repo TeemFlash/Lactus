@@ -229,6 +229,15 @@ void main() {
     addTearDown(profile.dispose);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.balls));
     final style = ballStyles.last;
+    expect(find.text(style.power), findsOneWidget);
+    // It opens with its world.
+    expect(find.byKey(Key('ball-lock-${style.id}')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(Key('ball-${style.id}')));
+    await tester.tap(find.byKey(Key('ball-${style.id}')));
+    expect(profile.selectedBall, 'classic');
+    await profile.passWorld(style.world!);
+    await tester.pump();
+    expect(find.byKey(Key('ball-lock-${style.id}')), findsNothing);
     await tester.ensureVisible(find.byKey(Key('ball-${style.id}')));
     await tester.tap(find.byKey(Key('ball-${style.id}')));
     await tester.pump();

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../config/game_config.dart';
+import '../data/admin_gate.dart';
 import '../data/background_photo.dart';
 import '../data/challenges.dart';
 import '../data/mode_catalog.dart';
@@ -28,6 +29,7 @@ class GameScreen extends StatefulWidget {
     this.startupMessage,
     this.pickPhoto = chooseBackgroundPhoto,
     this.feedback,
+    this.adminGate = const AdminGate(),
   });
 
   final bool debugInput;
@@ -35,6 +37,7 @@ class GameScreen extends StatefulWidget {
   final String? startupMessage;
   final Future<String?> Function() pickPhoto;
   final GameFeedback? feedback;
+  final AdminGate adminGate;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -55,6 +58,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _seenTouchdowns = 0;
   int _seenMisses = 0;
   int? _seenStray;
+  int _seenPowers = 0;
+  int _seenPassed = 0;
   ChallengeProgress? _challenge;
   bool _challengeResult = false;
   GameState _observedState = GameState.idle;
@@ -103,6 +108,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     _challenge = null;
+    _applyRules();
     _challengeResult = false;
     _roundRecorded = false;
     _bestBefore = _best;
@@ -136,10 +142,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game.darkBackground = _profile.selectedBackground == 'night';
     _game.skyBackdrop = _profile.selectedBackground == 'islands';
     _game.selectedBallId = _profile.selectedBall;
+    _applyRules();
     _feedback.soundEnabled = _profile.soundEnabled;
     _feedback.vibrationEnabled = _profile.vibrationEnabled;
     unawaited(_feedback.load());
   }
+
+  /// The power of the ball and the numbers of the admin panel. A challenge is
+  /// a test of skill, the same for every ball.
+  void _applyRules() => _game.core
+    ..power = _challenge == null ? BallPower.of(_profile.selectedBall) : null
+    ..tuning = _profile.tuning;
 
   void _profileChanged() {
     _applyProfile();
@@ -185,6 +198,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _observedState != GameState.warping) {
       unawaited(_feedback.playPortal());
     }
+    if (core.powerUses > _seenPowers) unawaited(_feedback.playPower());
+    _seenPowers = core.powerUses;
+    if (core.worldsPassed > _seenPassed) {
+      _seenPassed = core.worldsPassed;
+      final world = core.lastPassed;
+      if (!_profile.passedWorlds.contains(world)) _openBallsOf(world);
+    }
     if (core.strayPortal case final stray? when stray.id != _seenStray) {
       _seenStray = stray.id;
       unawaited(_feedback.playPortal());
@@ -213,6 +233,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       });
     }
   }
+
+  /// The end of [world] was reached for the first time: its ball opens. The
+  /// player hears of it when the menu is next open, not in mid-game.
+  void _openBallsOf(WorldId world) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_profile.passWorld(world).catchError((_) {}));
+      });
 
   /// Whether the screen was asked to lie on its side.
   bool _wide = false;
@@ -255,6 +282,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _recordRound() {
     if (_roundRecorded) return;
     _roundRecorded = true;
+    if (_game.core.tuned) return;
     unawaited(
       switch (_modeKey) {
         null => _profile.recordScore(_game.core.score),
@@ -274,26 +302,38 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   /// Starts a round: a [challenge], a [mode] picked in the menu (in [world]
   /// for a single dimension), or the last mode again.
-  void _start({String? challenge, GameMode? mode, WorldId? world}) {
+  /// [visit] and [realm] are where the admin panel starts a journey.
+  void _start({
+    String? challenge,
+    GameMode? mode,
+    WorldId? world,
+    WorldId? visit,
+    Realm? realm,
+  }) {
     _recordRound();
     unawaited(_profile.saveRound(null).catchError((_) {}));
     _savedLandings = -1;
     _challenge = null;
     _challengeResult = false;
     final core = _game.core;
-    if (challenge != null) {
+    if (challenge != null || visit != null) {
       core.mode = GameMode.journey;
     } else if (mode != null) {
       core.mode = mode;
       core.singleWorld = world ?? WorldId.home;
     }
     core.portalsEnabled = challenge == null;
+    core
+      ..power = challenge == null ? BallPower.of(_profile.selectedBall) : null
+      ..tuning = _profile.tuning;
     // A journey starts again in the world it was in; from the main menu
     // that is Pixel Lands.
     // Up the world tree a lost round goes on from the realm it was in.
     _game.restart(
-      world: challenge == null ? core.retryWorld : WorldId.home,
-      realm: challenge == null && mode == null ? core.retryRealm : null,
+      world: challenge != null ? WorldId.home : visit ?? core.retryWorld,
+      realm: challenge == null && mode == null
+          ? realm ?? core.retryRealm
+          : null,
     );
     _roundRecorded = false;
     _bestBefore = _best;
@@ -346,6 +386,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game.core
       ..mode = GameMode.journey
       ..portalsEnabled = true;
+    _applyRules();
     _game.restart();
   }
 
@@ -796,6 +837,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         _start(challenge: _challenge?.definition.id),
                     onLook: _game.canLookAround ? () => _look(true) : null,
                     importingPhoto: _importingPhoto,
+                    adminGate: widget.adminGate,
+                    onVisit: (world, realm) =>
+                        _start(visit: world, realm: realm),
+                    counts: !_game.core.tuned,
                     theme: WorldMenuTheme.of(_game.core.world),
                   ),
                 if (_challengeResult && _challenge != null)
@@ -820,8 +865,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// games show it. It lets touches through: a drag starts the next round.
   Widget _gameOverCard() {
     final score = _game.core.score;
-    final best = math.max(score, _best);
-    final record = score > 0 && score > _bestBefore;
+    final counts = !_game.core.tuned;
+    final best = counts ? math.max(score, _best) : _best;
+    final record = counts && score > 0 && score > _bestBefore;
     return DecoratedBox(
       key: const Key('game-over'),
       decoration: const ShapeDecoration(

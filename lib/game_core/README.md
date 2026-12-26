@@ -74,3 +74,9 @@ In the Ember Lands (`risingLava`) `lavaTop` starts `lavaLag` below `cameraBottom
 ## The hill and its cave
 
 At home the hill is hollow: above `pixelLandsLedge` the ball meets its top (`ground`), below it the floor of the cave and the low ground on the right (`pixelLandsCave`) and the roof (`pixelLandsRoof`). With `caveStart`, as in the app, rounds at home start at `caveStartX` in the cave (`inCave`), and the first island floats over the middle of the hill, where a throw from the low ground reaches it. Without it, as in most tests, they start on top at `startX`. In the other worlds the hill is solid, a profile of its own without the cliff of the cave's mouth (`farGround`), and rounds start on top of it. `_hitHill` bounces the ball off any rock it flies into.
+
+## Powers and tuning
+
+`power` is what the ball can do (`BallPower`; null in challenges, ignored in the match). Those with a `cooldown` recharge in simulated seconds: `powerCharge` runs from 0 to 1, `powerReady` says whether it can be used, `powerUses`, `powerTime` and `powerAt` tell of the last use. Whatever changes a throw also changes `previewTrajectory`, `predictLanding` and `predictRest`; the number of light throws and the stronger throw are fixed when the aim begins.
+
+`tuning` (`GameTuning`) multiplies the game's numbers from the admin panel; `tuned` marks a round that was ever changed, which sets no record. `worldsPassed` and `lastPassed` count worlds left through the portal at the end of the road.

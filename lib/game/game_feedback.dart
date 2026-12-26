@@ -90,6 +90,13 @@ class GameFeedback {
     if (soundEnabled) await _play('warp.wav', volume: 0.8);
   }
 
+  /// The power of the ball came into play: a quiet, quick chime.
+  Future<void> playPower() async {
+    if (_disposed) return;
+    if (vibrationEnabled) unawaited(_vibrate(scored: true, perfect: false));
+    if (soundEnabled) await _play('coin.wav', volume: 0.5);
+  }
+
   Future<void> _play(String sound, {required double volume}) async {
     final pool = _pools[sound];
     final playing = _playing[sound] ?? 0;

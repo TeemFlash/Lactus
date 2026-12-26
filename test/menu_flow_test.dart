@@ -170,8 +170,10 @@ void main() {
     expect(game.paused, isTrue);
     expect(game.core.state, GameState.idle);
     expect(game.core.simulationTime, time);
+    await profile.passWorld(WorldId.ice);
     await tap(tester, 'open-balls');
     await tap(tester, 'ball-ice');
+    expect(game.core.power, BallPower.ice);
     expect(profile.selectedBall, 'ice');
     expect(game.selectedBallId, 'ice');
     await tap(tester, 'menu-back');
