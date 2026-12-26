@@ -56,11 +56,20 @@ Vec2 dragOnto(
         // Where there is no level top, or the island springs, moves or the
         // wind blows, the hops and the roll are played out.
         final rules = core.rules;
+        if (rules.heels) {
+          // It is held as soon as it is down: see [settle].
+          if ((landing.touch.x - there).abs() < target.halfWidth * 0.75) {
+            return drag;
+          }
+          continue;
+        }
         if (rules.moves ||
             rules.springs ||
             target.realm != core.realm ||
             rules.windy ||
             rules.swims ||
+            rules.wishes ||
+            rules.dice ||
             core.world == WorldId.moon) {
           if (core.predictRest(drag)?.island == target) return drag;
           continue;
@@ -104,9 +113,22 @@ Vec2? _searchDrag(GameSession core, Island target) {
 /// ticks it took.
 int settle(GameSession core, {int limit = 2400}) {
   var ticks = 0;
+  void hold() {
+    // On a deck a player takes hold of the ball as soon as it is down.
+    if (!core.rules.heels || core.state != GameState.idle || !core.rolling) {
+      return;
+    }
+    core.beginAim(const Vec2.zero());
+    while (core.rolling && core.state == GameState.aiming) {
+      core.update(GameConfig.fixedDt);
+    }
+    core.cancelAim();
+  }
+
   while ((core.state == GameState.flying || core.rolling) && ticks < limit) {
     core.update(GameConfig.fixedDt);
     ticks++;
+    hold();
   }
   return ticks;
 }
@@ -117,6 +139,11 @@ int settle(GameSession core, {int limit = 2400}) {
 Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
   var target = core.nextIsland!;
   var drag = const Vec2.zero();
+  if (core.rules.heels) {
+    // On a deck a player holds on first: the ball stops as they aim.
+    core.beginAim(const Vec2.zero());
+    core.update(0.4);
+  }
   // Where the wind turns or the islands glide, a player waits for the moment.
   for (var wait = 0; ; wait++) {
     try {
@@ -129,7 +156,7 @@ Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
       target = core.nextIsland!;
     }
   }
-  core.beginAim(const Vec2.zero());
+  if (core.state != GameState.aiming) core.beginAim(const Vec2.zero());
   core.releaseAim(drag);
   settle(core);
   return target;

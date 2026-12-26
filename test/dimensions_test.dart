@@ -22,8 +22,8 @@ void fling(GameSession core, Vec2 drag) {
 void main() {
   final myths = WorldId.values.where((world) => world.isMyth);
 
-  test('every dimension of myth has a rule that no other has', () {
-    expect(myths, hasLength(8));
+  test('every dimension of myth and tale has a rule that no other has', () {
+    expect(myths, hasLength(13));
     final rules = {
       for (final world in myths)
         (
@@ -35,9 +35,14 @@ void main() {
           world.rules.turns,
           world.rules.mirrors,
           world.rules.sweeps,
+          world.rules.heels,
+          world.rules.watched,
+          world.rules.sticks,
+          world.rules.wishes,
+          world.rules.dice,
         ),
     };
-    expect(rules, hasLength(8));
+    expect(rules, hasLength(13));
   });
 
   for (final world in myths) {

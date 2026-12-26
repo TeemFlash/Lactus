@@ -62,7 +62,12 @@ void main() {
           }
           final plan = core.predictRest(drag);
           expect(core.powerUses, began, reason: '$power planned with');
-          expect(plan?.island, next, reason: '$power in $world');
+          // On a deck the player takes hold of the ball as soon as it is
+          // down, which the plan of a throw does not know.
+          final planned = core.rules.heels
+              ? core.predictLanding(drag)?.touch.island
+              : plan?.island;
+          expect(planned, next, reason: '$power in $world');
           core.releaseAim(drag);
           settle(core);
           if (core.state == GameState.warping) break;

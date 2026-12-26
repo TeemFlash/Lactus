@@ -78,10 +78,10 @@ class IslandBody {
   }
 }
 
-/// How the islands of [world] look, and so how they are shaped. In Asgard
-/// they are those of the [realm] they float in.
+/// How the islands of [world] look, and so how they are shaped. Where there
+/// are realms they are those of the [realm] they float in.
 IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
-  WorldId.asgard when realm != null => switch (realm) {
+  WorldId.asgard || WorldId.road when realm != null => switch (realm) {
     Realm.helheim => IslandStyle.underworld,
     Realm.niflheim => IslandStyle.ice,
     Realm.muspelheim => IslandStyle.fire,
@@ -91,6 +91,15 @@ IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
     Realm.vanaheim => IslandStyle.vanaheim,
     Realm.alfheim => IslandStyle.alfheim,
     Realm.asgard => IslandStyle.asgard,
+    Realm.hills => IslandStyle.hills,
+    Realm.oldwood => IslandStyle.oldwood,
+    Realm.falls => IslandStyle.falls,
+    Realm.halls => IslandStyle.svartalfheim,
+    Realm.goldwood => IslandStyle.goldwood,
+    Realm.plains => IslandStyle.plains,
+    Realm.whitecity => IslandStyle.whitecity,
+    Realm.blackland => IslandStyle.blackland,
+    Realm.doom => IslandStyle.fire,
   },
   // The arena has no islands.
   WorldId.home || WorldId.stadium => IslandStyle.pixelLands,
@@ -105,6 +114,11 @@ IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
   WorldId.tengri => IslandStyle.tengri,
   WorldId.spirits => IslandStyle.spirits,
   WorldId.sun => IslandStyle.sun,
+  WorldId.road => IslandStyle.hills,
+  WorldId.corsairs => IslandStyle.corsairs,
+  WorldId.winter => IslandStyle.winter,
+  WorldId.jungle => IslandStyle.jungle,
+  WorldId.lamp => IslandStyle.lamp,
 };
 
 /// Art pixels across an island [halfWidth] u wide on each side.

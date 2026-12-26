@@ -30,8 +30,11 @@ void main() {
       final core = _climb(seed: seed);
       expect(core.realm, Realm.helheim);
       expect(core.rules.dark, isTrue);
-      expect(core.islandsLeft, Realm.values.length * core.realmLength);
-      for (final realm in Realm.values) {
+      expect(
+        core.islandsLeft,
+        Realm.of(WorldId.asgard).length * core.realmLength,
+      );
+      for (final realm in Realm.of(WorldId.asgard)) {
         for (var i = 0; i < core.realmLength; i++) {
           _hop(core);
           expect(core.realm, realm, reason: 'seed $seed, island $i');
@@ -78,7 +81,7 @@ void main() {
 
   test('each realm has a rule of its own', () {
     final rules = [
-      for (final realm in Realm.values)
+      for (final realm in Realm.of(WorldId.asgard))
         (
           realm.rules.dark,
           realm.rules.slides,
@@ -157,7 +160,7 @@ void main() {
 
   test('a single dimension stays in the city once it is there', () {
     final core = _climb(mode: GameMode.single);
-    _hop(core, Realm.values.length * core.realmLength + 3);
+    _hop(core, Realm.of(WorldId.asgard).length * core.realmLength + 3);
     expect(core.realm, Realm.asgard);
     expect(core.portal, isNull);
     expect(core.nextIsland, isNotNull);

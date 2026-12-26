@@ -134,9 +134,39 @@ RuleCard worldCard(WorldId world) => switch (world) {
     'Острова едут, прицел держит время',
     'Islands glide, aiming holds time',
   ),
+  WorldId.road => const RuleCard(
+    'Долгая дорога',
+    'The Long Road',
+    'Девять земель до огненной горы',
+    'Nine lands to the mountain of fire',
+  ),
+  WorldId.corsairs => const RuleCard(
+    'Море корсаров',
+    'Corsair Sea',
+    'Палубы качает, мяч скатывается',
+    'Decks heel and the ball rolls off',
+  ),
+  WorldId.winter => const RuleCard(
+    'Зима за дверью',
+    'Winter Behind the Door',
+    'Мяч вязнет в снегу и замерзает',
+    'Snow holds the ball, frost sets in',
+  ),
+  WorldId.jungle => const RuleCard(
+    'Игра джунглей',
+    'Jungle Game',
+    'Кубики меняют правила в пути',
+    'Dice change the rules on the way',
+  ),
+  WorldId.lamp => const RuleCard(
+    'Город Аладдина',
+    'City of Aladdin',
+    'Лампа дарит второй бросок в воздухе',
+    'The lamp grants a throw in mid-air',
+  ),
 };
 
-/// The names of the realms on the way up the world tree.
+/// The names of the realms on the road through a world.
 String realmName(Realm realm, AppLanguage language) => switch (realm) {
   Realm.helheim => language.text('Хельхейм', 'Helheim'),
   Realm.niflheim => language.text('Нифльхейм', 'Niflheim'),
@@ -147,4 +177,23 @@ String realmName(Realm realm, AppLanguage language) => switch (realm) {
   Realm.vanaheim => language.text('Ванахейм', 'Vanaheim'),
   Realm.alfheim => language.text('Альвхейм', 'Alfheim'),
   Realm.asgard => language.text('Асгард', 'Asgard'),
+  Realm.hills => language.text('Зелёные холмы', 'Green Hills'),
+  Realm.oldwood => language.text('Старый лес', 'Old Wood'),
+  Realm.falls => language.text('Долина водопадов', 'Valley of Falls'),
+  Realm.halls => language.text('Подгорные залы', 'Halls Below'),
+  Realm.goldwood => language.text('Золотой лес', 'Golden Wood'),
+  Realm.plains => language.text('Степь всадников', 'Plains of Riders'),
+  Realm.whitecity => language.text('Белый город', 'White City'),
+  Realm.blackland => language.text('Чёрная земля', 'Black Land'),
+  Realm.doom => language.text('Огненная гора', 'Mountain of Fire'),
+};
+
+/// What the dice of the Jungle Game have brought.
+String diceName(DiceRule rule, AppLanguage language) => switch (rule) {
+  DiceRule.wind => language.text('Кубики: ветер', 'Dice: wind'),
+  DiceRule.springs => language.text('Кубики: батут', 'Dice: springs'),
+  DiceRule.mirror => language.text('Кубики: зеркало', 'Dice: mirror'),
+  DiceRule.night => language.text('Кубики: ночь', 'Dice: night'),
+  DiceRule.walk => language.text('Кубики: острова идут', 'Dice: islands walk'),
+  DiceRule.slide => language.text('Кубики: скользко', 'Dice: slippery'),
 };

@@ -490,6 +490,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _ => Color(mythLook(world)!.ink),
   };
 
+  /// The name of the realm the ball has just come to, or of what the dice
+  /// have just brought.
+  String? get _newRule => switch ((_game.newRealm, _game.newDice)) {
+    (final realm?, _) => realmName(realm, _profile.language),
+    (_, final rule?) => diceName(rule, _profile.language),
+    _ => null,
+  };
+
   Widget _score(double height, bool night) => SizedBox(
     height: height,
     child: FittedBox(
@@ -714,9 +722,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                         night,
                                       ),
                                     ),
-                                  if (_game.newRealm case final realm?)
+                                  if (_newRule case final rule?)
                                     Text(
-                                      realmName(realm, _profile.language),
+                                      rule,
                                       key: const Key('realm-name'),
                                       style: TextStyle(
                                         color: const Color(0xFFFFF6C8),

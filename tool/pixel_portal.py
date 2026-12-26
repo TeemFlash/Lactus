@@ -5,7 +5,9 @@ Writes assets/images/portals/<world>_mark.png, the sign that bobs above a
 portal to say where it leads: a house for home, a snowflake for Ice Peak, a
 crescent for the Moon, a flame for the Ember Lands, a goal ring for the
 Wizard Stadium, and for the worlds of myth a bolt, a rune, a trident, a
-skull, the key of life, a sun, a red gate and a stepped pyramid. The portals themselves are drawn by the game
+skull, the key of life, a sun, a red gate and a stepped
+pyramid; for the worlds of tales a ring, a skull over crossed bones, a street
+lamp, a die and an oil lamp. The portals themselves are drawn by the game
 (lib/game/art/spark_portal.dart).
 
 Everything comes from this script: no outside art. Run from the repository
@@ -167,6 +169,66 @@ PALETTES = {
         (76, 224, 192),
         (255, 244, 190),
     ],
+    # Leather and gold.
+    'road': [
+        (20, 12, 8),
+        (52, 32, 16),
+        (92, 58, 24),
+        (136, 90, 34),
+        (178, 124, 44),
+        (214, 160, 60),
+        (244, 196, 72),
+        (255, 224, 130),
+        (255, 252, 220),
+    ],
+    # Night sea and old gold.
+    'corsairs': [
+        (4, 16, 28),
+        (10, 36, 56),
+        (16, 60, 84),
+        (24, 92, 112),
+        (38, 128, 138),
+        (70, 170, 164),
+        (240, 192, 72),
+        (255, 224, 150),
+        (244, 255, 250),
+    ],
+    # Snow and lamplight.
+    'winter': [
+        (16, 26, 60),
+        (34, 54, 108),
+        (56, 84, 156),
+        (84, 122, 196),
+        (124, 164, 224),
+        (168, 202, 242),
+        (255, 206, 110),
+        (255, 232, 170),
+        (255, 255, 255),
+    ],
+    # Jungle and ivory.
+    'jungle': [
+        (6, 24, 14),
+        (14, 52, 28),
+        (24, 86, 42),
+        (36, 122, 56),
+        (56, 160, 72),
+        (92, 200, 92),
+        (232, 220, 184),
+        (130, 255, 170),
+        (255, 255, 240),
+    ],
+    # Dusk and lamp gold.
+    'lamp': [
+        (22, 10, 46),
+        (52, 26, 92),
+        (86, 42, 132),
+        (130, 58, 156),
+        (176, 76, 160),
+        (224, 112, 150),
+        (255, 200, 70),
+        (255, 226, 130),
+        (255, 250, 224),
+    ],
     # The grass of Pixel Lands with a golden rim: the way home.
     'home': [
         (10, 26, 14),
@@ -316,6 +378,61 @@ MARKS = {
         '..p...p..',
         '..p...p..',
         '..w...w..',
+    ],
+    'road': [
+        '...www...',
+        '..w...w..',
+        '.w.....w.',
+        'w..ppp..w',
+        'w.pp.pp.w',
+        'w..ppp..w',
+        '.w.....w.',
+        '..w...w..',
+        '...www...',
+    ],
+    'corsairs': [
+        '..wwwww..',
+        '.wwwwwww.',
+        '.w..w..w.',
+        '.wwwwwww.',
+        '..w.w.w..',
+        'p.......p',
+        '.pp...pp.',
+        '...ppp...',
+        '.pp...pp.',
+    ],
+    'winter': [
+        '....w....',
+        '..wwwww..',
+        '..wpppw..',
+        '..wpppw..',
+        '..wpppw..',
+        '...www...',
+        '....w....',
+        '....w....',
+        '..wwwww..',
+    ],
+    'jungle': [
+        '.wwwwwww.',
+        'wwwwwwwww',
+        'ww.www.ww',
+        'wwwwwwwww',
+        'wwww.wwww',
+        'wwwwwwwww',
+        'ww.www.ww',
+        'wwwwwwwww',
+        '.wwwwwww.',
+    ],
+    'lamp': [
+        '....p....',
+        '...ppp...',
+        '.w.www..w',
+        'w.wwwwwww',
+        'w.wwwwww.',
+        '.wwwwww..',
+        '...ww....',
+        '..wwww...',
+        '.wwwwww..',
     ],
     'sun': [
         '....w....',

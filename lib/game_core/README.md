@@ -54,8 +54,15 @@ The worlds of myth, `isMyth`, each have one rule of their own in `WorldRules`:
 | `tengri` | 2 | `turns`: the rows of islands go round, each the other way, at `turnSpeed` |
 | `spirits` | 2 | `mirrors`: `throwOf(drag)` swaps left and right |
 | `sun` | 2 | `sweeps`: islands glide `sweepX` to each side, at `sweepAiming` of their pace while aiming |
+| `road` | 3 | the road through its realms, see below |
+| `corsairs` | 2 | `heels`: `heelOf(island)` is the slope of a deck, up to `heelMost`, once to and fro in `heelTime`; a ball rolls with `deckGrip` of the friction, but not while aiming |
+| `winter` | 2 | `sticks`: a ball stays where it lands; `freezes` |
+| `jungle` | 3 | `dice`: every `diceIslands` islands `diceRule` changes, and `rules` with it; the round's seed decides the order |
+| `lamp` | 2 | `wishes`: one more throw in mid-air |
 
-In Asgard the road goes up the world tree through every `Realm`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it), `svartalfheim` `lifts` (islands go up and down by `liftY` in `liftTime`), `jotunheim` has reach 1.35, `midgard` `turns`, `vanaheim` `springs`, `alfheim` has gravity 0.35 and `asgard` is `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
+Along the Long Road the rules of the realms are known ones but for `blackland`, which is `watched`: every `watchEvery` s `beam` crosses the screen, after a `beamWarning`; an island it finds the ball resting on breaks in `watchCrumble` s.
+
+In Asgard the road goes up the world tree through every `Realm` of `Realm.of(WorldId.asgard)`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it), `svartalfheim` `lifts` (islands go up and down by `liftY` in `liftTime`), `jotunheim` has reach 1.35, `midgard` `turns`, `vanaheim` `springs`, `alfheim` has gravity 0.35 and `asgard` is `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
 
 `GameSession.rules` are the rules in force: the world's own, unless the mode changes them. `GameMode` (`game_mode.dart`) is set in `mode` and takes effect with the next `reset()`: `journey`; `sprint` with `timeLeft`; `flood`, `rules.withLava()` everywhere; `chaos`, where each portal takes the rules of another world, `rulesOf`; `tour`, which counts `toured` and ends `finished`; `single`, in `singleWorld` with no portals. A snapshot keeps them.
 

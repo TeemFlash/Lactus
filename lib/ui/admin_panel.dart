@@ -114,7 +114,7 @@ class AdminPanel extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final world in WorldId.values)
-              if (world != WorldId.asgard)
+              if (Realm.of(world).isEmpty)
                 _chip(
                   'visit-${world.name}',
                   worldCard(world).nameFor(profile.language),
@@ -124,7 +124,7 @@ class AdminPanel extends StatelessWidget {
               _chip(
                 'visit-${realm.name}',
                 realmName(realm, profile.language),
-                () => onVisit?.call(WorldId.asgard, realm),
+                () => onVisit?.call(realm.world, realm),
               ),
           ],
         ),

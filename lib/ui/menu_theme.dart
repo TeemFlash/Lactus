@@ -360,6 +360,111 @@ class WorldMenuTheme {
     scenery: WorldId.sun,
   );
 
+  /// The Long Road: green hills, leather and gold.
+  static const road = WorldMenuTheme(
+    background: Color(0xFF1E3420),
+    card: Color(0xFF2C4A2C),
+    cardBorder: Color(0xFFE8C04C),
+    ink: Color(0xFFFFF8E0),
+    muted: Color(0xFFA8C098),
+    title: Color(0xFFFFE27A),
+    primary: Color(0xFF4C8A38),
+    secondary: Color(0xFF8A5C34),
+    accent: Color(0xFFF0C850),
+    choice: Color(0xFF24402A),
+    choiceSelected: Color(0xFF3E6A3A),
+    choiceBorder: Color(0xFF6A9458),
+    switchThumb: Color(0xFFFFE27A),
+    switchTrack: Color(0xFF4C8A38),
+    switchOff: Color(0xFF5A6E54),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.road,
+  );
+
+  /// The Corsair Sea: night water, tar and old gold.
+  static const corsairs = WorldMenuTheme(
+    background: Color(0xFF0E2A3C),
+    card: Color(0xFF163C50),
+    cardBorder: Color(0xFFF0C048),
+    ink: Color(0xFFF4FFF8),
+    muted: Color(0xFF88B4B8),
+    title: Color(0xFFFFDC78),
+    primary: Color(0xFF1E7C84),
+    secondary: Color(0xFF7E4E30),
+    accent: Color(0xFFF0C048),
+    choice: Color(0xFF123244),
+    choiceSelected: Color(0xFF24586A),
+    choiceBorder: Color(0xFF3C7C88),
+    switchThumb: Color(0xFFFFDC78),
+    switchTrack: Color(0xFF1E7C84),
+    switchOff: Color(0xFF46606C),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.corsairs,
+  );
+
+  /// The Winter behind the Door: snow blue and lamplight.
+  static const winter = WorldMenuTheme(
+    background: Color(0xFF24386A),
+    card: Color(0xFF34508C),
+    cardBorder: Color(0xFFCFE4FA),
+    ink: Color(0xFFFFFFFF),
+    muted: Color(0xFFA4BCE4),
+    title: Color(0xFFFFE4A0),
+    primary: Color(0xFF4C78C8),
+    secondary: Color(0xFFA84458),
+    accent: Color(0xFFFFD880),
+    choice: Color(0xFF2A4278),
+    choiceSelected: Color(0xFF466CB0),
+    choiceBorder: Color(0xFF6C90D0),
+    switchThumb: Color(0xFFFFE4A0),
+    switchTrack: Color(0xFF4C78C8),
+    switchOff: Color(0xFF566A98),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.winter,
+  );
+
+  /// The Jungle Game: deep green, ivory and old wood.
+  static const jungle = WorldMenuTheme(
+    background: Color(0xFF12341E),
+    card: Color(0xFF1E4C2A),
+    cardBorder: Color(0xFFE8DCB8),
+    ink: Color(0xFFFFFCE8),
+    muted: Color(0xFF98C4A0),
+    title: Color(0xFF7CF4A0),
+    primary: Color(0xFF2E8C44),
+    secondary: Color(0xFF8A5230),
+    accent: Color(0xFF5CF08A),
+    choice: Color(0xFF183E24),
+    choiceSelected: Color(0xFF2C6A3C),
+    choiceBorder: Color(0xFF4C8C58),
+    switchThumb: Color(0xFF7CF4A0),
+    switchTrack: Color(0xFF2E8C44),
+    switchOff: Color(0xFF4A6A50),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.jungle,
+  );
+
+  /// The City of the Lamp: dusk violet and lamp gold.
+  static const lamp = WorldMenuTheme(
+    background: Color(0xFF2C1A50),
+    card: Color(0xFF44287A),
+    cardBorder: Color(0xFFFFD04A),
+    ink: Color(0xFFFFF4E4),
+    muted: Color(0xFFBCA0DC),
+    title: Color(0xFFFFDC6C),
+    primary: Color(0xFFA03C88),
+    secondary: Color(0xFF1E8488),
+    accent: Color(0xFFFFD04A),
+    choice: Color(0xFF361F62),
+    choiceSelected: Color(0xFF5E3A98),
+    choiceBorder: Color(0xFF8058BC),
+    switchThumb: Color(0xFFFFDC6C),
+    switchTrack: Color(0xFFA03C88),
+    switchOff: Color(0xFF64508A),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.lamp,
+  );
+
   static WorldMenuTheme of(WorldId world) => switch (world) {
     WorldId.home => home,
     WorldId.ice => ice,
@@ -374,6 +479,11 @@ class WorldMenuTheme {
     WorldId.tengri => tengri,
     WorldId.spirits => spirits,
     WorldId.sun => sun,
+    WorldId.road => road,
+    WorldId.corsairs => corsairs,
+    WorldId.winter => winter,
+    WorldId.jungle => jungle,
+    WorldId.lamp => lamp,
   };
 }
 

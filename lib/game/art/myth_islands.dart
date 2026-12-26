@@ -1,4 +1,5 @@
 import 'island_pixels.dart';
+import 'tale_islands.dart';
 
 /// Palettes, carvings and the little things that stand on the islands of
 /// the worlds of myth and of the realms below Asgard. All of it is drawn here, letter by letter.
@@ -1559,5 +1560,5 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
     glyphs: _elfMarks,
     masonry: Masonry.boulders,
   ),
-  _ => null,
+  _ => taleProps(style),
 };

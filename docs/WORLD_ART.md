@@ -112,6 +112,14 @@ The layers of a panorama are 1080 columns wide and join up with themselves: `Myt
 
 The wind of Asgard is drawn as streaks as long as it is strong, and the dark of the Underworld as a shade with holes of light round the ball, the islands and the portals. To add a world: a `WorldId` with its `WorldRules`, an `IslandStyle` with palette and props, a scene in `tool/scenes`, a `MythSky` with its layers in `assets/worlds/myth/`, a `MythLook`, a `WorldMenuTheme`, a `worldCard` and a mark in `tool/pixel_portal.py`.
 
+### The worlds of tales
+
+![The worlds of tales](screenshots/tales.png)
+
+The Long Road, the Corsair Sea, the Winter behind the Door, the Jungle Game and the City of Aladdin are in the spirit of tales and films the owner named. They share the mood and nothing else: no names, characters, logos, lettering or pictures from them, only scenes of our own. Keep it so: the repository is public. Aladdin and his lamp come from the Thousand and One Nights.
+
+The Long Road is a road of realms like the climb to Asgard: `hills`, `oldwood`, `falls`, `halls`, `goldwood`, `plains`, `whitecity`, `blackland` and `doom`, each with a scene of that name. `tales.py` holds what the scenes share: the class `Tale` with its ground, trees, meadow and materials, and houses, horses, tents and domes. `tale_islands.dart` has the islands, `tale_skies.dart` what moves; a row in it is the row in the picture a scene writes to `SCENES_OUT`, less 100. Decks that heel over are drawn column by column (`_paintHeeled`), the beam of the tower by `_drawBeam`.
+
 ### The stadium all the way round
 
 `tool/stadium_ring.py` joins the owner's stadium picture into a ring, unmirrored, with its two ends in a double tower; `StadiumSky` turns it and flies the wizards over it. It is ready for an upright Wizard Stadium, but the world is still played on its side, where `StadiumPicture.paint` draws it.

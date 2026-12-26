@@ -482,8 +482,8 @@ class GameSession {
         (wave * 1.6).clamp(-1.0, 1.0);
   }
 
-  /// The realm of the world tree the ball has climbed to; null away from
-  /// the tree, and in a round of chaos.
+  /// The realm the ball has come to, in a world that has them; null in the
+  /// others, and in a round of chaos.
   Realm? get realm => _realm;
   Realm? _realm;
 
@@ -514,16 +514,21 @@ class GameSession {
           0 => mode.roadLength,
           final road => road,
         }
-      : (Realm.values.length - _firstRealm.index) * realmLength;
+      : _realmsLeft.length * realmLength;
 
-  /// The realm of the island at [road] on the way up the tree.
+  /// The realms of the present climb.
+  List<Realm> get _realmsLeft =>
+      Realm.of(_firstRealm.world).skipWhile((r) => r != _firstRealm).toList();
+
+  /// The realm of the island at [road].
   Realm? _realmAt(int road) {
     if (_realm == null) return null;
-    final passed = math.max(0, road - 1) ~/ realmLength + _firstRealm.index;
-    return Realm.values[math.min(passed, Realm.values.length - 1)];
+    final realms = _realmsLeft;
+    final passed = math.max(0, road - 1) ~/ realmLength;
+    return realms[math.min(passed, realms.length - 1)];
   }
 
-  /// The realm the ball gets to on [island], if that is further up the tree.
+  /// The realm the ball gets to on [island], if that is further on.
   Realm? _nextRealm(Island? island) => switch (island?.realm) {
     final realm? when realm.index > _realm!.index => realm,
     _ => null,
@@ -537,6 +542,102 @@ class GameSession {
     if (mode == GameMode.flood) _rules = _rules.withLava();
   }
 
+  /// What the dice have brought, where they are thrown; null before the
+  /// first island and in every other world.
+  DiceRule? get diceRule => _diceRule;
+  DiceRule? _diceRule;
+
+  /// When they brought it.
+  double get diceSince => _diceSince;
+  double _diceSince = 0;
+
+  /// What the dice bring for the islands from [road] on. The round's seed
+  /// decides, so a saved round goes on as it was.
+  DiceRule? _diceAt(int road) {
+    if (!_rulesOf.rules.dice || _world.wide || road < 1) return null;
+    final order = [...DiceRule.values]
+      ..shuffle(math.Random(hash(roundSeed + worldVisits * 7121 + 13)));
+    return order[(road - 1) ~/ GameConfig.diceIslands % order.length];
+  }
+
+  /// The rule the dice bring as the ball gets to [island], if it is new.
+  DiceRule? _nextDice(Island? island) => switch (_diceAt(island?.road ?? 0)) {
+    final rule? when rule != _diceRule => rule,
+    _ => null,
+  };
+
+  void _setDice(DiceRule rule) {
+    _settle();
+    _diceRule = rule;
+    _diceSince = _simulationTime;
+    _rules = mode == GameMode.flood ? rule.rules.withLava() : rule.rules;
+  }
+
+  /// How far the deck of [island] heels over now, rise over run: it lies
+  /// level for a while, goes over to one side, and then to the other.
+  double heelOf(Island island) {
+    if (!_rules.heels || island.end) return 0;
+    final time = _simulationTime - _heldBack + _ahead0 - island.motionStart;
+    final wave = math.sin(time * 2 * math.pi / GameConfig.heelTime);
+    final side = island.road.isEven ? 1 : -1;
+    return side *
+        wave.sign *
+        math.max(0, wave.abs() - 0.3) /
+        0.7 *
+        GameConfig.heelMost;
+  }
+
+  /// Seconds into the present round of the tower's beam; null where none is.
+  double? get _watch => _rules.watched && _state != GameState.warping
+      ? (_simulationTime - math.max(_worldSince, _realmSince)) %
+            GameConfig.watchEvery
+      : null;
+
+  static const _beamFrom = GameConfig.watchEvery - GameConfig.watchTime;
+
+  /// Where the beam of the tower is on its way across the screen, -1 at one
+  /// side to 1 at the other and 0 on the ball; null while it is away.
+  double? get beam => switch (_watch) {
+    final since? when since >= _beamFrom =>
+      ((since - _beamFrom) / GameConfig.watchTime * 2 - 1) * _beamWay,
+    _ => null,
+  };
+
+  /// It comes from one side, and the next time from the other.
+  int get _beamWay {
+    final since = _simulationTime - math.max(_worldSince, _realmSince);
+    return (since ~/ GameConfig.watchEvery).isEven ? 1 : -1;
+  }
+
+  /// How near the beam is to coming, 0 to 1.
+  double get beamWarning => switch (_watch) {
+    final since? when since < _beamFrom =>
+      (1 - (_beamFrom - since) / GameConfig.watchWarning).clamp(0.0, 1.0),
+    _ => 0,
+  };
+
+  /// Whether the beam goes on to the right as it comes.
+  bool get beamToRight => _beamWay > 0;
+
+  double? _beamWas;
+
+  /// An island the beam finds a resting ball on begins to fall apart.
+  void _lookForBall() {
+    final was = _beamWas;
+    final now = _beamWas = beam;
+    if (was == null || now == null || was.sign == now.sign) return;
+    final island = standing;
+    if (island == null ||
+        island.end ||
+        airborne ||
+        _state == GameState.gameOver ||
+        island.crumbleStart != null) {
+      return;
+    }
+    island.crumbleStart = _simulationTime;
+    island.crumbleTime = GameConfig.watchCrumble * tuning[TuningKnob.crumble];
+  }
+
   /// Islands that move stop where they are, and set out from there.
   void _settle() {
     for (final island in islands) {
@@ -546,13 +647,14 @@ class GameSession {
     }
   }
 
-  /// The tree grows where Asgard is played by its own rules.
+  /// The realms are there where a world that has them is played by its own
+  /// rules.
   void _findTree([Realm? from]) {
     _realm = null;
-    _firstRealm = from ?? Realm.values.first;
-    if (_world == WorldId.asgard && _rulesOf == WorldId.asgard) {
-      _setRealm(_firstRealm);
-    }
+    _diceRule = null;
+    final realms = Realm.of(_world);
+    if (realms.isEmpty || _rulesOf != _world) return;
+    _setRealm(_firstRealm = realms.contains(from) ? from! : realms.first);
   }
 
   void _setWorld(WorldId world, [Realm? from]) {
@@ -708,6 +810,7 @@ class GameSession {
   double get rollFriction =>
       (_rules.slides ? GameConfig.iceFriction : GameConfig.rollFriction) *
       (_uneven ? GameConfig.crownGrip : 1) *
+      (_rules.heels && _state != GameState.aiming ? GameConfig.deckGrip : 1) *
       _weight;
 
   /// Whether the ball stands on something without a level top.
@@ -908,7 +1011,7 @@ class GameSession {
       ball.position = _launchOrigin;
       _airThrows = _world.wide
           ? GameConfig.arenaAirThrows
-          : _rules.swims
+          : _rules.swims || _rules.wishes
           ? 1
           : 0;
     }
@@ -1017,6 +1120,9 @@ class GameSession {
               if (_nextRealm(touch.island) case final realm?) {
                 _rules = realm.rules;
               }
+              if (_nextDice(touch.island) case final rule?) {
+                _rules = rule.rules;
+              }
               _state = _putDown(touch) ? GameState.flying : GameState.idle;
             }
             if (ball.position.y < cameraBottom - 2 && ball.velocity.y < 0) {
@@ -1065,6 +1171,7 @@ class GameSession {
       _simulationTime += GameConfig.fixedDt;
       _moveCamera();
       _moveIslands();
+      _lookForBall();
       _crumble();
       if (_lavaTop != null) _riseLava();
       _runClock();
@@ -1079,6 +1186,8 @@ class GameSession {
       } else if (_rollSpeed != 0 &&
           (_state == GameState.idle || _state == GameState.aiming)) {
         _roll();
+      } else if (_rules.heels && _state == GameState.idle) {
+        _startRollingIfLoose();
       }
       if (_match != null) _playMatch();
       _gather();
@@ -1404,7 +1513,9 @@ class GameSession {
     final along =
         (incoming.x + incoming.y * slope) / math.sqrt(1 + slope * slope);
     // On ground without a level top the skin holds it where it lies.
-    final speed = snake && _uneven ? 0.0 : along * rollKeep;
+    final speed = snake && _uneven || _rules.sticks && !_pastEdge(x)
+        ? 0.0
+        : along * rollKeep;
     if (_rules.springs && -incoming.y > GameConfig.springFrom) {
       _rollSpeed = 0;
       ball.velocity = Vec2(speed, -incoming.y * GameConfig.springBack);
@@ -1428,6 +1539,7 @@ class GameSession {
     if (_nextRealm(island) case final realm?) {
       _setRealm(realm);
     }
+    if (_nextDice(island) case final rule?) _setDice(rule);
     final springs = _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
@@ -1561,7 +1673,7 @@ class GameSession {
 
   /// The pull of gravity along the ground at [x], + towards +x.
   double _pullAt(double x) {
-    final slope = _restSlope(x);
+    final slope = _restSlope(x) + (standing == null ? 0 : heelOf(standing!));
     return -gravity *
         GameConfig.rollInertia *
         slope /
@@ -1579,6 +1691,7 @@ class GameSession {
   void _startRollingIfLoose() {
     if (_rollSpeed != 0) return;
     if (_power == BallPower.snake && _uneven) return;
+    if (_rules.sticks && !_pastEdge(ball.position.x)) return;
     final x = ball.position.x;
     final pull = _pullAt(x);
     if (_pastEdge(x)) {
@@ -1600,7 +1713,7 @@ class GameSession {
     final y0 = ball.position.y;
     final slope = _restSlope(x0);
     final norm = math.sqrt(1 + slope * slope);
-    final pull = -gravity * GameConfig.rollInertia * slope / norm;
+    final pull = _pullAt(x0);
     // On an island's corner nothing holds the ball: friction lets go.
     final friction = _pastEdge(x0) ? 0.0 : rollFriction;
     final before = _rollSpeed;
@@ -1730,7 +1843,7 @@ class GameSession {
       island.lastTop = island.top;
     }
     if (!_rules.moves) return;
-    if ((_rules.sweeps || _rules.lifts || _rules.turns) &&
+    if ((_rules.sweeps || _rules.lifts || _rules.turns || _rules.heels) &&
         _state == GameState.aiming &&
         !_midAir) {
       _heldBack += GameConfig.fixedDt * (1 - GameConfig.sweepAiming);
@@ -2050,7 +2163,7 @@ class GameSession {
     // Floating islands keep room to float in.
     final drift = _rules.drifts
         ? GameConfig.driftX
-        : _rules.sweeps
+        : _rules.sweeps || _rules.dice
         ? GameConfig.sweepX
         : 0.0;
     // Wherever the ball stops on an island, it must be able to rise past the
@@ -2182,7 +2295,7 @@ class GameSession {
 
   /// A new round, from the foot of the hill in [world]: a player who lost in
   /// another world tries again there.
-  /// Up the world tree it may start from [realm].
+  /// Where there are realms it may start from [realm].
   void reset({WorldId world = WorldId.home, Realm? realm}) {
     _state = GameState.idle;
     _dropAim();
@@ -2215,6 +2328,7 @@ class GameSession {
       _rulesOf = world;
       _rules = world.rules;
       _realm = null;
+      _diceRule = null;
     } else {
       _setWorld(world, realm);
     }
@@ -2829,6 +2943,7 @@ class GameSession {
       final x = (save['ballX']! as num).toDouble();
       final y = (save['ballY']! as num).toDouble();
       _launchOrigin = Vec2(x, standing == null ? y : standing!.top + 0.4);
+      if (_nextDice(standing) case final rule?) _setDice(rule);
       if (standing == null) {
         _launchOrigin = Vec2(
           x,

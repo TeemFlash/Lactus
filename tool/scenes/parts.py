@@ -350,3 +350,111 @@ def crag_on(s, layer, rock, green, column, far, top, r, seed, down=95):
             1.9,
         )
     return at(column, far, top)
+
+
+def disc(shape, r, thick, place, look, sides=20):
+    """A round slab that stands upright, its face at this place towards -Y."""
+    return shape.lathe([(r, 0), (r, thick)], sides, place, look, False, math.pi / 2, math.pi / 2)
+
+
+def galleon(seed=1, torn=0.0, sails=True, brace=0.95):
+    """A three-master, 40 long, its bow towards +X and its waterline at 0.
+    Looks: planks, trim, sail, dark, light, flag. torn is the share of the
+    sails that is gone; the yards are braced round so that they show."""
+    dice, s = np.random.RandomState(seed), Shape()
+
+    def beam(t):
+        bow = min(max((t - 0.25) / 0.75, 0), 1)
+        return 4.7 * math.sqrt(max(1 - bow**2.2, 0)) * (0.8 + 0.2 * min((t + 1) / 0.5, 1)) + 0.08
+
+    def rim(t):
+        high = 4.6 + 1.5 * t * t
+        return high + (3.6 if t < -0.52 else 0) + (1.7 if t < -0.8 else 0) + (1.5 if t > 0.6 else 0)
+
+    hull, rails = [], ([], [])
+    for t in np.linspace(-1, 1, 61):
+        b, r = beam(t), rim(t)
+        x = t * 20 + max(0, t - 0.8) * 8
+        hull.append(
+            [(x, b * math.sin(a), r - (r + 1.5) * math.cos(a) ** 0.8) for a in np.linspace(-1.57, 1.57, 17)]
+        )
+        for k, side in enumerate((-1, 1)):
+            rails[k].append((x, side * b, r))
+    s.sheet(np.array(hull), 0, False)
+    for rail in rails:
+        s.tube(rail, 0.24, 1, 6)
+        s.tube([(x, y * 1.03, 3.7 + 1.2 * (x / 20) ** 2) for x, y, _ in rail], 0.17, 1, 5)
+    # The stern with its lit cabin, and lit windows along the side of it.
+    b = beam(-1)
+    s.box((0.5, b * 2, 7.6), (-20, 0, 3.4), 0)
+    for z in (5.4, 8.3):
+        for y in np.linspace(-0.62, 0.62, 4):
+            s.box((0.3, b * 0.3, 1.5), (-20.3, y * b, z), 4)
+    for side in (-1, 1):
+        for x in (-18.4, -16.2, -14.0):
+            s.box((1.2, 0.3, 1.3), (x, side * (beam(x / 20) + 0.02), 6.3), 4)
+        for k in range(8):
+            x = -11.5 + k * 3.1
+            s.box((1.3, 0.35, 1.2), (x, side * (beam(x / 20) * 0.985), 2.0 + 0.6 * (x / 20) ** 2), 3)
+    s.lathe([(0.2, 0), (0.7, 0.5), (0.7, 1.4), (0.1, 2.0)], 8, (-20.4, 0, 12.0), 4)
+    s.tube([(18, 0, 6.6), (30, 0, 11.8)], (0.45, 0.2), 1, 7)
+    for x, high, wide in ((-11.5, 25, 5.6), (0.5, 32, 7.4), (12, 27, 6.4)):
+        s.tube([(x, 0, 2), (x, 0, high * 0.6), (x, 0, high)], (0.5, 0.4, 0.18), 1, 8)
+        s.lathe([(0.7, 0), (1.2, 0.9)], 10, (x, 0, high * 0.66), 1, False)
+        way = np.array((math.cos(math.pi / 2 - brace), -math.sin(math.pi / 2 - brace), 0))
+        ahead = np.array((-way[1], way[0], 0))
+        levels = (0.36, 0.64, 0.91)
+        for k, level in enumerate(levels):
+            half, z = wide * (1 - 0.22 * k), high * level
+            root = np.array((x, 0, z))
+            s.tube([root - way * half, root + way * half], 0.2, 1, 6)
+            if not sails or k == 0:
+                continue
+            low = high * levels[k - 1] + 0.5
+            u, v = np.meshgrid(np.linspace(-1, 1, 19), np.linspace(0, 1, 15))
+            wider = half * (0.93 + 0.2 * v)
+            belly = 0.35 + 2.0 * np.sin(v * math.pi * 0.85) * (1 - 0.55 * u * u)
+            grid = root + way * (u * wider)[..., None] + ahead * belly[..., None]
+            grid[..., 2] = z - v * (z - low)
+            # Rags hang down from what is left, longer here and shorter there.
+            left = 1.02 - torn * (0.2 + 1.1 * dice.rand(18) ** 1.5)
+            for j in range(14):
+                for i in range(18):
+                    hole = torn and dice.rand() < torn * 0.13 and j > 2
+                    if v[j, 0] > left[i] or hole:
+                        continue
+                    s.add([grid[j, i], grid[j, i + 1], grid[j + 1, i + 1], grid[j + 1, i]], [(0, 1, 2, 3)], 2)
+        for side in (-1, 1):
+            for dx in (-2.2, 2.2):
+                s.tube([(x + dx, side * 4.2, 5), (x, 0, high * 0.68)], 0.07, 1, 4)
+    for a, b_ in (((29, 0, 11.4), (12, 0, 25)), ((12, 0, 26), (0.5, 0, 30)), ((0.5, 0, 22), (-11.5, 0, 24))):
+        s.tube([a, b_], 0.07, 1, 4)
+    if sails:
+        for a, low, top in ((27, (15, 9), (13, 22)), (23, (13, 8), (12.4, 17))):
+            s.add([(a, 0.1, 10.6), (low[0], -0.8, low[1]), (top[0], 0, top[1])], [(0, 1, 2)], 2)
+    u, v = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 4))
+    s.sheet(np.dstack([0.5 - u * 4.6, np.sin(u * 6) * 0.35, 32 - v * 2.8 - u * 0.4]), 5)
+    return s
+
+
+def palm_tree(high, seed):
+    """Looks: frond, trunk, nut."""
+    rand = np.random.RandomState(seed)
+    t = np.linspace(0, 1, 9)
+    lean = (rand.rand(2) - 0.5) * high * 0.7
+    path = np.stack([lean[0] * t**2, lean[1] * t**2, high * t], 1)
+    shape = Shape().tube(path, high * (0.036 - 0.012 * t), 1, 7)
+    for k in range(9):
+        way = k / 9 * math.tau + rand.rand() * 0.4
+        q = np.linspace(0, 1, 8)
+        reach = high * (0.42 + 0.1 * rand.rand())
+        mid = path[-1] + np.stack(
+            [np.cos(way) * q * reach, np.sin(way) * q * reach, reach * (0.5 * q - 0.95 * q**2)], 1
+        )
+        side = np.array((-math.sin(way), math.cos(way), 0)) * high
+        wide = (0.075 * np.sin(np.clip(q * 0.9 + 0.12, 0, 1) * math.pi))[:, None]
+        drop = np.array((0, 0, -high * 0.05)) * (wide > 0)
+        shape.sheet(np.stack([mid - side * wide + drop, mid, mid + side * wide + drop]), 0)
+    for k in range(3):
+        shape.ball(high * 0.035, path[-1] + ((k - 1) * high * 0.05, -0.2, -high * 0.05), 2, 7)
+    return shape

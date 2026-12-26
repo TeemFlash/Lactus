@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import '../../game_core/worlds.dart';
 import 'noise.dart';
+import 'tale_skies.dart';
 import 'world_skies.dart';
 
 /// The pictures of the worlds of myth: one pixel of theirs is one art pixel.
@@ -39,6 +40,19 @@ class MythArt {
     'tengri': ['sky', 'far', 'land', 'near'],
     'spirits': ['sky', 'far', 'land', 'near'],
     'sun': ['sky', 'far', 'land', 'near'],
+    'hills': ['sky', 'far', 'land', 'near'],
+    'oldwood': ['sky', 'land', 'near'],
+    'falls': ['sky', 'land', 'near'],
+    'halls': ['sky', 'land', 'near'],
+    'goldwood': ['sky', 'land', 'near'],
+    'plains': ['sky', 'far', 'land', 'near'],
+    'whitecity': ['sky', 'far', 'land', 'near'],
+    'blackland': ['sky', 'far', 'land', 'near'],
+    'doom': ['sky', 'far', 'land', 'near'],
+    'corsairs': ['sky', 'land', 'near'],
+    'winter': ['sky', 'far', 'land', 'near'],
+    'jungle': ['sky', 'land', 'near'],
+    'lamp': ['sky', 'far', 'land', 'near'],
   };
 
   static const _sprites = [
@@ -133,10 +147,15 @@ abstract class MythSky extends WorldSky {
     WorldId.tengri => TengriSky(),
     WorldId.spirits => SpiritsSky(),
     WorldId.sun => SunSky(),
+    WorldId.road => HillsSky(),
+    WorldId.corsairs => CorsairSky(),
+    WorldId.winter => WinterSky(),
+    WorldId.jungle => JungleSky(),
+    WorldId.lamp => LampSky(),
     _ => null,
   };
 
-  /// The sky of a [realm] on the way up the world tree.
+  /// The sky of a [realm] on the road through a world.
   static MythSky ofRealm(Realm realm) => switch (realm) {
     Realm.helheim => HelheimSky(),
     Realm.niflheim => NiflheimSky(),
@@ -147,6 +166,15 @@ abstract class MythSky extends WorldSky {
     Realm.vanaheim => VanaheimSky(),
     Realm.alfheim => AlfheimSky(),
     Realm.asgard => AsgardSky(),
+    Realm.hills => HillsSky(),
+    Realm.oldwood => OldwoodSky(),
+    Realm.falls => FallsSky(),
+    Realm.halls => HallsSky(),
+    Realm.goldwood => GoldwoodSky(),
+    Realm.plains => PlainsSky(),
+    Realm.whitecity => WhitecitySky(),
+    Realm.blackland => BlacklandSky(),
+    Realm.doom => DoomSky(),
   };
 
   final WorldId world;
@@ -860,11 +888,10 @@ class AsgardSky extends MythSky {
 
 // ── the realms below Asgard ───────────────────────────────────────────────
 
-/// One of the realms on the way up the world tree, whose trunk stands in all
-/// of them.
+/// One of the realms on the road through a world.
 abstract class RealmSky extends MythSky {
   RealmSky(this.realm, Map<String, double> parallax)
-    : super(WorldId.asgard, parallax);
+    : super(realm.world, parallax);
 
   final Realm realm;
 

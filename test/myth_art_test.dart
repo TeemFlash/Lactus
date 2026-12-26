@@ -85,7 +85,7 @@ void main() {
         }
       }
     }
-    expect(styles, hasLength(13));
+    expect(styles, hasLength(24));
   });
 
   test('nothing stands where the ball starts', () {

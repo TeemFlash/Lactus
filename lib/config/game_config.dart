@@ -287,6 +287,24 @@ abstract final class GameConfig {
   static const liftY = 0.4;
   static const liftTime = 5.0;
 
+  // The Corsair Sea: decks heel over by up to [heelMost] (rise over run), to
+  // and fro once in [heelTime] s, level for a while in between. They are wet:
+  // a ball rolls with [deckGrip] of the usual friction, until the player aims.
+  static const heelMost = 0.17;
+  static const heelTime = 6.4;
+  static const deckGrip = 0.3;
+
+  // The black land: every [watchEvery] s the beam of the tower crosses the
+  // screen in [watchTime] s, after a warning of [watchWarning] s. An island it
+  // finds the ball resting on holds for [watchCrumble] s more.
+  static const watchEvery = 9.0;
+  static const watchTime = 2.6;
+  static const watchWarning = 1.8;
+  static const watchCrumble = 1.8;
+
+  /// The Jungle Game: islands from one throw of the dice to the next.
+  static const diceIslands = 3;
+
   // A sprint starts with [sprintTime] s, the most there can be; a new
   // island gives [sprintIsland] back and a portal [sprintPortal].
   static const sprintTime = 40.0;

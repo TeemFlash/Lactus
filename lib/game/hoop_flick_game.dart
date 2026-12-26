@@ -408,7 +408,7 @@ class HoopFlickGame extends FlameGame {
   static const turnWait = 1.0;
   double _turnLeft = 0;
 
-  /// The realm of the world tree on the screen, the one the ball has just
+  /// The realm on the screen, the one the ball has just
   /// left, and where the camera was as it did.
   Realm? _shownRealm;
   Realm? _realmLeft;
@@ -426,6 +426,10 @@ class HoopFlickGame extends FlameGame {
   /// The realm to name on the screen, just after the ball got there.
   Realm? get newRealm =>
       core.simulationTime - core.realmSince < realmTitle ? core.realm : null;
+
+  /// What the dice have just brought, to name on the screen.
+  DiceRule? get newDice =>
+      core.simulationTime - core.diceSince < realmTitle ? core.diceRule : null;
 
   void _followRealm() {
     if (core.realm == _shownRealm) return;
@@ -765,12 +769,10 @@ class HoopFlickGame extends FlameGame {
     final art = _mythArt;
     if (art == null) return;
     if (core.world == WorldId.moon) art.want(WorldId.moon.name);
-    if (core.realm case final realm? when realm != Realm.asgard) {
-      art.want(Realm.values[realm.index + 1].name);
-    }
+    if (core.realm?.next case final next?) art.want(next.name);
     for (final portal in [...core.portals, ?core.strayPortal]) {
       final to = portal.destination;
-      final name = to == WorldId.asgard ? Realm.values.first.name : to.name;
+      final name = Realm.of(to).firstOrNull?.name ?? to.name;
       if (MythArt.layers.containsKey(name)) art.want(name);
     }
   }
@@ -845,7 +847,7 @@ class HoopFlickGame extends FlameGame {
     );
   }
 
-  /// Up the tree: the realm the ball has left sinks away under a bank of
+  /// On the road: the realm the ball has left sinks away under a bank of
   /// cloud, and the next one comes down from above.
   void _paintRealmChange(
     Canvas canvas,
@@ -928,7 +930,7 @@ class HoopFlickGame extends FlameGame {
     }
     if ((top - _groundRoom) * pixel >= size.y) return;
     final width = (GameConfig.ringWidth * ppu).round();
-    // At the foot of the tree it is that of the realm there.
+    // Where there are realms it is that of the first one.
     final style = styleOf(
       core.world,
       core.realm == null ? null : core.firstRealm,
@@ -1093,12 +1095,17 @@ class HoopFlickGame extends FlameGame {
           rect.left > size.x) {
         continue;
       }
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        rect,
-        _sprite,
-      );
+      final heel = core.heelOf(island);
+      if (heel == 0) {
+        canvas.drawImageRect(
+          image,
+          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+          rect,
+          _sprite,
+        );
+      } else {
+        _paintHeeled(canvas, sprite, rect, heel);
+      }
       if (island.paint case final paint?) {
         // It does not hang over the edge.
         canvas
@@ -1115,13 +1122,15 @@ class HoopFlickGame extends FlameGame {
           canvas,
           Offset(
             left + sprite.originX * pixel + paint.x * unit,
-            _surfaces[island.id]! - paint.y * unit,
+            _surfaces[island.id]! - (paint.y + heel * paint.x) * unit,
           ),
           island.seed,
         );
         canvas.restore();
       }
-      if (island.realm == Realm.muspelheim && core.rules.burns && crumble > 0) {
+      if ((island.realm?.rules.burns ?? false) &&
+          core.rules.burns &&
+          crumble > 0) {
         _paintFlames(canvas, island, crumble);
       }
     }
@@ -1133,7 +1142,44 @@ class HoopFlickGame extends FlameGame {
     });
   }
 
-  /// An island of Muspelheim burns from the ball outwards, higher and higher.
+  /// A deck that heels over: its columns go up on one side and down on the
+  /// other by whole art pixels.
+  void _paintHeeled(
+    Canvas canvas,
+    IslandSprite sprite,
+    Rect rect,
+    double heel,
+  ) {
+    final pixel = _pixel;
+    final image = sprite.image;
+    final columns = image.width ~/ sprite.scale;
+    int rise(int column) => (heel * (column - sprite.originX)).round();
+    for (var from = 0; from < columns;) {
+      var to = from + 1;
+      while (to < columns && rise(to) == rise(from)) {
+        to += 1;
+      }
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(
+          from * sprite.scale * 1.0,
+          0,
+          to * sprite.scale * 1.0,
+          image.height * 1.0,
+        ),
+        Rect.fromLTWH(
+          rect.left + from * pixel,
+          rect.top - rise(from) * pixel,
+          (to - from) * pixel,
+          rect.height,
+        ),
+        _sprite,
+      );
+      from = to;
+    }
+  }
+
+  /// An island of fire burns from the ball outwards, higher and higher.
   void _paintFlames(Canvas canvas, Island island, double burnt) {
     final pixel = _pixel;
     final half = (island.halfWidth * GameConfig.islandPixelsPerUnit).round();
@@ -1220,6 +1266,7 @@ class HoopFlickGame extends FlameGame {
     if (size.x <= 0 || size.y <= 0) return;
     if (core.rules.windy) _drawWind(canvas);
     if (core.rules.dark) _drawDark(canvas);
+    if (core.rules.watched) _drawBeam(canvas);
     for (var i = 0; i < _preview.length; i++) {
       _drawAimDot(canvas, _preview[i], 1 - i / GameConfig.previewDots);
     }
@@ -1277,6 +1324,54 @@ class HoopFlickGame extends FlameGame {
             (y + dy).roundToDouble() * pixel,
             math.min(6, long - k) * pixel,
             pixel,
+          ),
+          _dot,
+        );
+      }
+    }
+  }
+
+  /// The beam of the tower comes down from above and crosses the screen; the
+  /// side it will come from glows first.
+  void _drawBeam(Canvas canvas) {
+    final pixel = _pixel;
+    final width = (size.x / pixel).ceil();
+    final height = (size.y / pixel).ceil();
+    final warning = core.beamWarning;
+    if (warning > 0) {
+      final beat = 0.6 + 0.4 * math.sin(core.simulationTime * 14);
+      for (var k = 0; k < 7; k++) {
+        _dot.color = Color.fromRGBO(
+          255,
+          96,
+          24,
+          warning * beat * 0.5 * (1 - k / 7),
+        );
+        final x = core.beamToRight ? k * 3 : width - (k + 1) * 3;
+        canvas.drawRect(Rect.fromLTWH(x * pixel, 0, 3 * pixel, size.y), _dot);
+      }
+    }
+    final beam = core.beam;
+    if (beam == null) return;
+    final foot = _screenX(core.ball.position.x) / pixel + beam * width * 0.95;
+    final level = _screenY(core.ball.position.y) / pixel;
+    const step = 4;
+    for (var y = 0; y < height; y += step) {
+      final down = y / math.max(1, level);
+      final middle = width / 2 + (foot - width / 2) * down;
+      for (final (wide, color) in const [
+        (26, Color(0x30FF7A24)),
+        (17, Color(0x40FFA040)),
+        (7, Color(0x58FFE8A0)),
+      ]) {
+        final half = (3 + wide * down).round();
+        _dot.color = color;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (middle.round() - half) * pixel,
+            y * pixel,
+            half * 2 * pixel,
+            step * pixel,
           ),
           _dot,
         );
@@ -1686,7 +1781,7 @@ class HoopFlickGame extends FlameGame {
         Color(0xFFFFA02E),
         Color(0xFF6A5A58),
       ],
-      WorldId.asgard when core.realm != null && core.realm != Realm.helheim => [
+      _ when core.realm != null && core.realm != Realm.helheim => [
         for (final tone in const [0, 2])
           Color(
             islandPalette(islandStyleOf(core.world, core.realm)).grass[tone],
@@ -1837,6 +1932,11 @@ class HoopFlickGame extends FlameGame {
           WorldId.tengri => (0.66, 0.68, 0.7),
           WorldId.spirits => (0.5, 0.62, 0.95),
           WorldId.sun => (0.5, 0.72, 0.9),
+          WorldId.road => (0.5, 0.5, 0.75),
+          WorldId.corsairs => (0.5, 0.48, 0.85),
+          WorldId.winter => (0.5, 0.54, 0.6),
+          WorldId.jungle => (0.5, 0.56, 0.7),
+          WorldId.lamp => (0.5, 0.48, 0.8),
           _ => (0.45, 0.36, 0.9),
         };
         frame(Offset(tall.width * x, tall.height * y), tall.width * across);
@@ -2078,7 +2178,12 @@ class HoopFlickGame extends FlameGame {
     final island = grounded ? core.standing : null;
     final surface = _rewinding < 1 ? null : _surfaces[island?.id];
     final bottom = surface != null
-        ? (surface - (position.y - core.ballRadius - island!.top) * _unit)
+        ? (surface -
+                  (position.y -
+                          core.ballRadius -
+                          island!.top +
+                          core.heelOf(island) * (position.x - island.x)) *
+                      _unit)
               .roundToDouble()
         : (_screenY(position.y) + core.ballRadius * _unit * shrink)
               .roundToDouble();

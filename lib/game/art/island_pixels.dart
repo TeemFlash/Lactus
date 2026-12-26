@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'moon_objects.dart';
 import 'myth_islands.dart';
+import 'tale_islands.dart';
 import 'noise.dart';
 import 'pixel_image.dart';
 
@@ -199,6 +200,17 @@ enum IslandStyle {
   midgard,
   vanaheim,
   alfheim,
+  hills,
+  oldwood,
+  falls,
+  goldwood,
+  plains,
+  whitecity,
+  blackland,
+  corsairs,
+  winter,
+  jungle,
+  lamp,
 }
 
 /// One generated island: its pixels plus where the walkable top sits.
@@ -350,6 +362,17 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.midgard => midgardIslands,
   IslandStyle.vanaheim => vanaheimIslands,
   IslandStyle.alfheim => alfheimIslands,
+  IslandStyle.hills => hillsIslands,
+  IslandStyle.oldwood => oldwoodIslands,
+  IslandStyle.falls => fallsIslands,
+  IslandStyle.goldwood => goldwoodIslands,
+  IslandStyle.plains => plainsIslands,
+  IslandStyle.whitecity => whitecityIslands,
+  IslandStyle.blackland => blacklandIslands,
+  IslandStyle.corsairs => corsairsIslands,
+  IslandStyle.winter => winterIslands,
+  IslandStyle.jungle => jungleIslands,
+  IslandStyle.lamp => lampIslands,
 };
 
 class _IslandBuilder {
@@ -1032,6 +1055,9 @@ class _IslandBuilder {
       IslandStyle.sun,
       IslandStyle.midgard,
       IslandStyle.vanaheim,
+      IslandStyle.hills,
+      IslandStyle.plains,
+      IslandStyle.jungle,
     }.contains(style)) {
       _grass();
     }
