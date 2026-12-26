@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../config/game_config.dart';
 import '../game_core/game_session.dart';
 import '../data/customization_catalog.dart';
+import 'art/stadium_sky.dart';
 import 'stadium_picture.dart';
 import 'art/fire_sky.dart';
 import 'art/ice_sky.dart';
@@ -218,6 +219,7 @@ class HoopFlickGame extends FlameGame {
   final _realmSkies = <Realm, MythSky>{};
   MythArt? _mythArt;
   StadiumPicture? _arena;
+  final _stadiumSky = StadiumSky();
   final _lava = LavaLayer();
   bool _lastLavaWarning = false;
   bool _lastRolling = false;
@@ -754,7 +756,7 @@ class HoopFlickGame extends FlameGame {
     WorldId.ice => _iceSky..art = _mythArt,
     WorldId.moon => _moonAround..art = _mythArt,
     WorldId.fire => _fireSky..art = _mythArt,
-    WorldId.stadium => null,
+    WorldId.stadium => _stadiumSky..picture = _arena,
     _ => (_mythSkies[world] ??= MythSky.of(world)!)..art = _mythArt,
   };
 

@@ -11,6 +11,7 @@ class StadiumPicture {
     this._edges,
     this._wizards,
     this._balls,
+    this._ring,
   );
 
   static Future<StadiumPicture> load(
@@ -22,6 +23,7 @@ class StadiumPicture {
       decode('assets/images/stadium_edges.png'),
       decode('assets/images/wizards.png'),
       decode('assets/images/stadium_balls.png'),
+      decode('assets/worlds/stadium_ring.webp'),
     ]);
     return StadiumPicture(
       images[0],
@@ -29,6 +31,7 @@ class StadiumPicture {
       images[2],
       images[3],
       images[4],
+      images[5],
     );
   }
 
@@ -44,6 +47,11 @@ class StadiumPicture {
 
   /// Four frames of the winged ball, then the spiked one.
   final Image _balls;
+
+  /// The picture without what flies in it, joined to itself all the way
+  /// round, with more sky above.
+  final Image _ring;
+  int get ringWidth => _ring.width;
 
   /// The sky along the picture's top edge, which goes on above it.
   static const _sky = Color(0xFF4345F2);
@@ -140,6 +148,31 @@ class StadiumPicture {
     canvas.restore();
   }
 
+  /// Fills [size] with the ring at [scale] screen pixels to one of its own,
+  /// its first column at [left] and its last row at [bottom].
+  void paintRing(
+    Canvas canvas,
+    Size size, {
+    required double scale,
+    required double left,
+    required double bottom,
+  }) {
+    final wide = _ring.width * scale;
+    final top = bottom - _ring.height * scale;
+    if (top > 0) {
+      _dot.color = const Color(0xFF2628B0);
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, top + 1), _dot);
+    }
+    for (var x = left; x < size.width; x += wide) {
+      canvas.drawImageRect(
+        _ring,
+        Rect.fromLTWH(0, 0, _ring.width.toDouble(), _ring.height.toDouble()),
+        Rect.fromLTWH(x, top, wide, _ring.height * scale),
+        _soft,
+      );
+    }
+  }
+
   /// The wizard [index] facing right about the origin, one unit to a pixel
   /// of the picture; [frame] makes the scarf flutter.
   void paintWizard(Canvas canvas, int index, int frame) => canvas.drawImageRect(
@@ -178,6 +211,7 @@ class StadiumPicture {
     _image.dispose();
     _wizards.dispose();
     _balls.dispose();
+    _ring.dispose();
     _gaps.dispose();
     _edges.dispose();
   }

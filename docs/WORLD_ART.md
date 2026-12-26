@@ -111,3 +111,9 @@ The layers of a panorama are 1080 columns wide and join up with themselves: `Myt
 | `myth_looks.dart` | `MythLook`: dust, ink, interface colours and the tiles that cover the screen on the way in |
 
 The wind of Asgard is drawn as streaks as long as it is strong, and the dark of the Underworld as a shade with holes of light round the ball, the islands and the portals. To add a world: a `WorldId` with its `WorldRules`, an `IslandStyle` with palette and props, a scene in `tool/scenes`, a `MythSky` with its layers in `assets/worlds/myth/`, a `MythLook`, a `WorldMenuTheme`, a `worldCard` and a mark in `tool/pixel_portal.py`.
+
+### The stadium all the way round
+
+`tool/stadium_ring.py` joins the owner's stadium picture into a ring, unmirrored, with its two ends in a double tower; `StadiumSky` turns it and flies the wizards over it. It is ready for an upright Wizard Stadium, but the world is still played on its side, where `StadiumPicture.paint` draws it.
+
+![The upright stadium, a preview](screenshots/stadium_ring_preview.png)
