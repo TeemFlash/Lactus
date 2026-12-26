@@ -69,14 +69,15 @@ class HoopFlickGame extends FlameGame {
   bool get looking => _lookTurn != null;
 
   /// Whether the ball is in a world that is painted all the way round.
-  bool get canLookAround => switch (_skyAround) {
+  bool get canLookAround => switch (_skyNow) {
     final MythSky sky => sky.ring != null && sky.art != null,
+    null => core.world.isHome && _backdrop?.ringSky != null,
     _ => false,
   };
 
   void startLooking() {
     if (looking || !canLookAround) return;
-    _lookTurn = _turn;
+    _lookTurn = core.world.isHome ? (_viewLeft * _ppu).roundToDouble() : _turn;
     _lookUp = 0;
     _lookSpeed = 0;
     resumeEngine();
@@ -117,10 +118,52 @@ class HoopFlickGame extends FlameGame {
       math.max(0.0, core.cameraBottom - _arrivalCamera) *
       GameConfig.islandPixelsPerUnit;
 
-  /// A world painted all the way round turns as the ball climbs: once round
-  /// in some forty islands.
-  /// Up the world tree each realm is entered at its best side.
-  double get _turn => (core.realm == null ? _climb : _realmClimb) * 0.3;
+  /// The left edge of the screen in the world, which goes all the way round:
+  /// the view follows the ball to either side.
+  double _view = 0;
+
+  /// Where the view was when the ball came to this world or realm: its best
+  /// side is seen from there.
+  double _viewFrom = 0;
+
+  /// How far the view turns ahead of a throw while the player aims.
+  double _lead = 0;
+
+  static const _half = GameConfig.worldWidth / 2;
+
+  /// A whole number of art pixels, so that everything moves as one.
+  double get _viewLeft =>
+      core.ringed ? (_view * _ppu).roundToDouble() / _ppu : 0;
+  static const _ppu = GameConfig.islandPixelsPerUnit;
+
+  /// Where the left side of the screen is in the world now.
+  @visibleForTesting
+  double get viewLeft => _viewLeft;
+
+  void _followBall(double dt) {
+    if (!core.ringed) return;
+    final aiming = core.state == GameState.aiming;
+    final flung = aiming ? core.throwOf(core.drag).x / core.maxLaunchSpeed : 0;
+    _lead += (flung * 4.2 - _lead) * (1 - math.exp(-6 * dt));
+    final to = core.ball.position.x + _lead - _half;
+    _view += (to - _view) * (1 - math.exp(-9 * dt));
+    // A fast ball never gets away.
+    _view = _view.clamp(
+      core.ball.position.x - _half * 1.75,
+      core.ball.position.x - _half * 0.25,
+    );
+  }
+
+  /// Puts the view on the ball at once.
+  void _centreView() {
+    _lead = 0;
+    _view = core.ball.position.x - _half;
+    _viewFrom = _view;
+  }
+
+  /// The scenery stands still behind the islands: it turns as far as they
+  /// do, once round in [GameConfig.ringWidth] units.
+  double get _turn => ((_viewLeft - _viewFrom) * _ppu).roundToDouble();
 
   /// Art pixels the camera has climbed since the ball came to this realm.
   double get _realmClimb =>
@@ -133,6 +176,7 @@ class HoopFlickGame extends FlameGame {
   /// A new round, in [world].
   void restart({WorldId world = WorldId.home, Realm? realm}) {
     core.reset(world: world, realm: realm);
+    _centreView();
     _portalSeen.clear();
     _followWorld();
     _arrivalCamera = core.cameraBottom;
@@ -148,7 +192,7 @@ class HoopFlickGame extends FlameGame {
   }
 
   final bool debugInput;
-  final core = GameSession(caveStart: true);
+  late final core = GameSession(caveStart: true);
   final changes = ValueNotifier<int>(0);
   final pointerEvents = <String>[];
   int? activePointer;
@@ -184,6 +228,10 @@ class HoopFlickGame extends FlameGame {
   bool _lastEnding = false;
   Realm? _lastRealm;
 
+  /// The picture of the ground begins at this column of the world, out of
+  /// sight of where a round starts, and is this much wider than the ring.
+  static const _groundFrom = 540;
+  static const _groundJoin = 40;
   Image? _groundImage;
   var _groundRoom = 0;
 
@@ -394,6 +442,7 @@ class HoopFlickGame extends FlameGame {
   void _followWorld() {
     _followRealm();
     if (core.world == _shownWorld) return;
+    _centreView();
     if (core.world.wide != _shownWorld.wide) _turnLeft = turnWait;
     _shownWorld = core.world;
     core.resize(worldHeight);
@@ -403,7 +452,7 @@ class HoopFlickGame extends FlameGame {
   }
 
   /// The flag on the starting hill of the Moon, and where it stands: its
-  /// column in art pixels, or null when it is on the horizon instead.
+  /// column in art pixels, or null when the hill is out of sight.
   Image? _hillFlag;
   int? _hillFlagX;
 
@@ -411,12 +460,13 @@ class HoopFlickGame extends FlameGame {
   double get _hillTop =>
       core.ground.fold(0.0, (top, point) => math.max(top, point.y));
 
-  /// Finds the flag of the Moon a place where no island hides it as the
-  /// ball arrives: on the starting hill while that is in view, otherwise on
-  /// the horizon.
+  /// Finds the flag of the Moon a place on the starting hill, while that is
+  /// in view, where no island hides it as the ball arrives. There is another
+  /// among the craters: see [MoonAround].
   void _plantFlag() {
     _hillFlagX = null;
     if (core.world != WorldId.moon || !hasLayout || size.x <= 0) return;
+    if (core.cameraBottom >= _hillTop - 0.5) return;
     const ppu = GameConfig.islandPixelsPerUnit;
     final height = (size.y / _pixel).ceil();
     double down(double y) => height - (y - core.cameraBottom) * ppu;
@@ -433,9 +483,6 @@ class HoopFlickGame extends FlameGame {
           ),
         ),
     ];
-    final onHill = core.cameraBottom < _hillTop - 0.5;
-    _moonSky.plantFlag((size.x / _pixel).ceil(), height, onHill ? null : rocks);
-    if (!onHill) return;
     _hillFlag ??= rasterizePixels(kazakhFlag());
     // Not behind the ball either.
     final ball = core.launchOrigin;
@@ -459,29 +506,31 @@ class HoopFlickGame extends FlameGame {
   @visibleForTesting
   Rect? get flagCloth {
     final pixel = _pixel;
-    final (x, top) = switch (_hillFlagX) {
-      final x? => (
-        x,
+    final x = _hillFlagX;
+    if (core.world != WorldId.moon || x == null) return null;
+    final top =
         (_screenY(_hillAt(x)) / pixel).round() -
-            _hillFlag!.height ~/ kazakhFlagScale +
-            3,
-      ),
-      null => _moonSky.flagSpot(
-        ((core.cameraBottom - _arrivalCamera) * GameConfig.islandPixelsPerUnit),
-      ),
-    };
-    if (core.world != WorldId.moon || x < 0) return null;
+        _hillFlag!.height ~/ kazakhFlagScale +
+        3;
     return Rect.fromLTWH(
-      x * pixel,
+      _column(x) * pixel,
       top * pixel,
       kazakhFlagWidth * pixel,
       kazakhFlagCloth * pixel,
     );
   }
 
+  /// Where column [x] of the ground is on the screen, in art pixels: the
+  /// nearest of its places round the ring.
+  double _column(int x) {
+    const ring = GameConfig.ringWidth * _ppu;
+    final at = x - _viewLeft * _ppu;
+    return (at + ring / 4) % ring - ring / 4;
+  }
+
   /// Height of the hill under a pole at art column [x].
   double _hillAt(int x) =>
-      groundHeight(core.ground, (x + 1) / GameConfig.islandPixelsPerUnit);
+      core.groundAt((x + 1) / GameConfig.islandPixelsPerUnit);
 
   @override
   void update(double dt) {
@@ -512,11 +561,13 @@ class HoopFlickGame extends FlameGame {
         ? core.previewTrajectory()
         : const [];
     _followWorld();
+    _followBall(dt);
     // The sky of the world a portal leads to is drawn before the ride.
-    if (core.portal?.destination case final destination?
-        when hasLayout && size.x > 0) {
-      _skyOf(destination)
-          ?.prepare((size.x / _pixel).ceil(), (size.y / _pixel).ceil());
+    if (hasLayout && size.x > 0) {
+      for (final portal in core.portals) {
+        _skyOf(portal.destination)
+            ?.prepare((size.x / _pixel).ceil(), (size.y / _pixel).ceil());
+      }
     }
     // Flame calls update(0) during layout; notify the HUD on a frame tick.
     if (dt > 0) {
@@ -674,7 +725,7 @@ class HoopFlickGame extends FlameGame {
       core.lavaTop! > core.cameraBottom &&
       core.state != GameState.gameOver;
 
-  double _screenX(double x) => _left + x * _unit;
+  double _screenX(double x) => _left + (x - _viewLeft) * _unit;
   double _screenY(double y) => size.y - (y - core.cameraBottom) * _unit;
 
   @override
@@ -692,12 +743,6 @@ class HoopFlickGame extends FlameGame {
     null => _skyOf(core.world),
   };
 
-  /// What is seen while looking round the world.
-  WorldSky? get _skyAround => switch (_skyNow) {
-    MoonSky() => _moonAround..art = _mythArt,
-    final sky => sky,
-  };
-
   MythSky _skyOfRealm(Realm realm) =>
       realm == Realm.asgard
             ? _skyOf(WorldId.asgard)! as MythSky
@@ -707,7 +752,7 @@ class HoopFlickGame extends FlameGame {
   WorldSky? _skyOf(WorldId world) => switch (world) {
     WorldId.home => null,
     WorldId.ice => _iceSky..art = _mythArt,
-    WorldId.moon => _moonSky,
+    WorldId.moon => _moonAround..art = _mythArt,
     WorldId.fire => _fireSky..art = _mythArt,
     WorldId.stadium => null,
     _ => (_mythSkies[world] ??= MythSky.of(world)!)..art = _mythArt,
@@ -721,10 +766,10 @@ class HoopFlickGame extends FlameGame {
     if (core.realm case final realm? when realm != Realm.asgard) {
       art.want(Realm.values[realm.index + 1].name);
     }
-    for (final portal in [core.portal, core.strayPortal]) {
-      final to = portal?.destination;
-      final name = to == WorldId.asgard ? Realm.values.first.name : to?.name;
-      if (MythArt.layers.containsKey(name)) art.want(name!);
+    for (final portal in [...core.portals, ?core.strayPortal]) {
+      final to = portal.destination;
+      final name = to == WorldId.asgard ? Realm.values.first.name : to.name;
+      if (MythArt.layers.containsKey(name)) art.want(name);
     }
   }
 
@@ -752,12 +797,12 @@ class HoopFlickGame extends FlameGame {
       final left = _realmLeft;
       final since = core.simulationTime - core.realmSince;
       if (looking) {
-        _skyAround?.paint(canvas, frame(_lookUp, viewTurn));
+        sky.paint(canvas, frame(_lookUp, viewTurn));
       } else if (left != null && since < realmChange) {
         _paintRealmChange(
           canvas,
           _skyOfRealm(left),
-          frame(_leftClimb + _realmClimb, (_leftClimb + _realmClimb) * 0.3),
+          frame(_leftClimb + _realmClimb, _turn),
           sky,
           frame(_realmClimb, _turn),
           since / realmChange,
@@ -773,6 +818,20 @@ class HoopFlickGame extends FlameGame {
     }
     final backdrop = _backdrop;
     if (backdrop == null) return;
+    if (paintWorldRing(
+      canvas,
+      Size(size.x, size.y),
+      backdrop,
+      turn: looking ? viewTurn : (_viewLeft * _ppu).roundToDouble(),
+      climb: looking
+          ? _lookUp
+          : core.cameraBottom * GameConfig.islandPixelsPerUnit,
+      pixel: _pixel,
+      sky: skyBackdrop || looking,
+      groundTint: _nightTint,
+    )) {
+      return;
+    }
     paintWorldPicture(
       canvas,
       Size(size.x, size.y),
@@ -857,7 +916,7 @@ class HoopFlickGame extends FlameGame {
         flag,
         Rect.fromLTWH(0, 0, flag.width.toDouble(), flag.height.toDouble()),
         Rect.fromLTWH(
-          x * pixel,
+          _column(x) * pixel,
           (ground - flag.height ~/ kazakhFlagScale + 3) * pixel,
           flag.width * pixel / kazakhFlagScale,
           flag.height * pixel / kazakhFlagScale,
@@ -866,7 +925,7 @@ class HoopFlickGame extends FlameGame {
       );
     }
     if ((top - _groundRoom) * pixel >= size.y) return;
-    final width = (size.x / pixel).ceil();
+    final width = (GameConfig.ringWidth * ppu).round();
     // At the foot of the tree it is that of the realm there.
     final style = styleOf(
       core.world,
@@ -889,32 +948,47 @@ class HoopFlickGame extends FlameGame {
           : 0;
       final rows = (hillTop * ppu).ceil() + 2 + _groundRoom;
       final tops = [
-        for (var x = 0; x < width; x++)
+        for (var x = 0; x < width + _groundJoin; x++)
           _groundRoom +
-              ((hillTop - groundHeight(core.ground, (x + 0.5) / ppu)) * ppu)
+              ((hillTop - core.groundAt((_groundFrom + x + 0.5) / ppu)) * ppu)
                   .round(),
       ];
-      _groundImage = rasterizePixels(
-        moon
-            ? moonGround(height: rows, tops: tops, seed: 3)
-            : painted == null
-            ? mythGround(height: rows, tops: tops, style: style)
-            : groundFill(height: rows, tops: tops, colors: painted, seed: 3),
-      );
+      const start = GameConfig.ringWidth * ppu - _groundFrom;
+      final ground = moon
+          ? moonGround(
+              height: rows,
+              tops: tops,
+              seed: 3,
+              trackFrom: start.round() + 54,
+            )
+          : painted == null
+          ? mythGround(
+              height: rows,
+              tops: tops,
+              style: style,
+              clearFrom: start.round() + 80,
+              clearTo: start.round() + 122,
+            )
+          : groundFill(height: rows, tops: tops, colors: painted, seed: 3);
+      _groundImage = rasterizePixels(joinRing(ground, width));
       _groundKey = key;
     }
     final image = _groundImage!;
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      Rect.fromLTWH(
-        0,
-        (top - _groundRoom) * pixel,
-        image.width * pixel,
-        image.height * pixel,
-      ),
-      _pixelArt,
-    );
+    final from = (_viewLeft * ppu - _groundFrom) % width;
+    for (final left in [-from, width - from]) {
+      if (left * pixel >= size.x) continue;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Rect.fromLTWH(
+          left * pixel,
+          (top - _groundRoom) * pixel,
+          image.width * pixel,
+          image.height * pixel,
+        ),
+        _pixelArt,
+      );
+    }
     if (core.world == WorldId.moon) _paintCastaway(canvas);
   }
 
@@ -937,7 +1011,7 @@ class HoopFlickGame extends FlameGame {
         castawayHeight * castawayScale * 1.0,
       ),
       Rect.fromLTWH(
-        x * pixel,
+        _column(x) * pixel,
         (ground - castawayHeight + 3) * pixel,
         castawayWidth * pixel,
         castawayHeight * pixel,
@@ -984,6 +1058,8 @@ class HoopFlickGame extends FlameGame {
       _paintDebris(canvas, piece, spriteOf(piece.island));
     }
     for (final island in core.islands) {
+      // Those behind the player's back are drawn when it is nearly time.
+      if ((island.x - _viewLeft - _half).abs() > _half * 2.4) continue;
       final sprite = spriteOf(island);
       // A crumbling island shakes harder as its time runs out.
       final crumble = island.crumbleProgress(core.simulationTime);
@@ -994,7 +1070,7 @@ class HoopFlickGame extends FlameGame {
         final beat = (core.simulationTime * 30).floor();
         shake = (beat.isEven ? 1 : -1) * (k > 0.5 ? 2 : 1) * pixel;
       }
-      final left = (island.x * unit - sprite.originX * pixel + shake)
+      final left = (_screenX(island.x) - sprite.originX * pixel + shake)
           .roundToDouble();
       final top =
           (size.y -
@@ -1009,7 +1085,12 @@ class HoopFlickGame extends FlameGame {
         image.width * pixel / sprite.scale,
         image.height * pixel / sprite.scale,
       );
-      if (rect.bottom < 0 || rect.top > size.y) continue;
+      if (rect.bottom < 0 ||
+          rect.top > size.y ||
+          rect.right < 0 ||
+          rect.left > size.x) {
+        continue;
+      }
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -1073,7 +1154,7 @@ class HoopFlickGame extends FlameGame {
     final fade = (1 - age / GameConfig.debrisTime).clamp(0.0, 1.0);
     final island = piece.island;
     final image = sprite.image;
-    final left = island.x * _unit - sprite.originX * pixel;
+    final left = _screenX(island.x) - sprite.originX * pixel;
     final top =
         size.y -
         (island.top - core.cameraBottom) * _unit -
@@ -1118,7 +1199,7 @@ class HoopFlickGame extends FlameGame {
     for (var i = 0; i < _preview.length; i++) {
       _drawAimDot(canvas, _preview[i], 1 - i / GameConfig.previewDots);
     }
-    if (core.portal case final portal?) {
+    for (final portal in core.portals) {
       _drawPortal(canvas, portal);
     }
     if (core.strayPortal case final portal?) _drawPortal(canvas, portal);
@@ -1217,8 +1298,8 @@ class HoopFlickGame extends FlameGame {
       final pulse = 0.72 + 0.12 * math.sin(core.simulationTime * 2 + island.id);
       lamp(island.x, island.top, island.halfWidth * 1.4, pulse);
     }
-    for (final portal in [core.portal, core.strayPortal]) {
-      if (portal != null) lamp(portal.x, portal.y, 2.6, 1);
+    for (final portal in [...core.portals, ?core.strayPortal]) {
+      lamp(portal.x, portal.y, 2.6, 1);
     }
     canvas.restore();
   }
@@ -1637,12 +1718,17 @@ class HoopFlickGame extends FlameGame {
   void _drawPortal(Canvas canvas, Portal portal) {
     final pixel = _pixel;
     final center = Offset(_screenX(portal.x), _screenY(portal.y));
-    if (center.dy < -SparkPortal.radius * pixel) return;
+    const reach = SparkPortal.radius + 12;
+    if (center.dy < -SparkPortal.radius * pixel ||
+        center.dx < -reach * pixel ||
+        center.dx > size.x + reach * pixel) {
+      return;
+    }
     final time = core.simulationTime;
     final riding = core.state == GameState.warping;
     if (!_portalSeen.containsKey(portal.id)) {
       _portalSeen
-        ..removeWhere((id, _) => id < portal.id - 2)
+        ..removeWhere((id, _) => id < portal.id - 2 * GameConfig.ringSides)
         ..[portal.id] = time;
     }
     final age = time - _portalSeen[portal.id]!;

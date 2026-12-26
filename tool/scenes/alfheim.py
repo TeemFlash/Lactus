@@ -193,28 +193,18 @@ for k, colors in enumerate(
 for k, (column, far, size) in enumerate(
     (
         (200, 27, 1.25),
-        (258, 34, 1.3),
-        (300, 24, 1.0),
         (30, 30, 1.2),
         (478, 32, 1.1),
         (700, 27, 1.2),
-        (750, 36, 1.35),
-        (800, 26, 1.0),
         (915, 34, 1.3),
-        (960, 25, 1.05),
-        (1010, 40, 1.4),
         (1060, 27, 1.1),
         (380, 46, 1.4),
-        (170, 44, 1.3),
-        (230, 60, 1.5),
-        (780, 58, 1.5),
-        (930, 62, 1.6),
     )
 ):
     for part in trees[k % 4]:
         s.put("land", part, stand(column, far, -0.3), k * 1.3, size)
-for k in range(330):
-    column, far = dice.rand() * ROUND, 66 * (5 ** dice.rand())
+for k in range(90):
+    column, far = dice.rand() * ROUND, 110 * (3 ** dice.rand())
     x, y, _ = at(column, far)
     if (
         noise(x / 60, y / 60, 40) < 0.0
@@ -354,7 +344,7 @@ for ring_, (n, r, up) in enumerate(((8, 0.36, 0.22), (6, 0.2, 0.36))):
         a = k / n * math.tau + ring_
         lily.ball((0.17, 0.09, 0.28), (math.cos(a) * r, math.sin(a) * r, up), 1, 6, a + math.pi / 2)
 lily = s.mesh(lily, (s.look("pad", "5EB090", "A0E0B8", 1), s.look("lily", "FFF0FF", glow=0.6)))
-for k in range(46):
+for k in range(16):
     s.put(
         "land",
         lily,
@@ -446,4 +436,5 @@ s.render(
         over(image, mask, np.float32(dawn)) if name == "sky" else (image, mask)
     ),
     color=1.12,
+    thin=("land", "near"),
 )

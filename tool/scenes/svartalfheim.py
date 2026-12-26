@@ -361,4 +361,8 @@ for k in range(27):
             0,
             1,
         )
-s.render(("sky", "land", "near"), color=1.2)
+s.render(
+    ("sky", "land", "near"),
+    color=1.2,
+    thin=("land", "near"),
+)

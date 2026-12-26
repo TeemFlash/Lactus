@@ -76,7 +76,7 @@ weed = s.look("weed", "D0D0D0", "FFFFFF", 0.6, tinted=True, bump=0, glow=0.25)
 main = s.mesh(temple(6, 9, 6.2), (silver, slates, gold, gloom, azure, ivory, orichalcum))
 s.put("land", main, hill + (0, 0, 13.3 - EYE), facing(140, 0.45), 0.86)
 steps = Shape()
-for k in range(34):
+for k in range(14):
     steps.box((4.4, 0.75, 0.6), (0, k * 0.27, k * 0.2), 0)
 s.put("land", s.mesh(steps, ivory), stand(131, 17.5, -0.4), facing(131, 0.12))
 
@@ -184,7 +184,7 @@ ring(72, 9, tin, ivory, 6, (30, 31, 32))
 ring(100, 19, bronze, gold, 6, (50, 51, 60))
 
 # --- Far streets: houses, columns, a stepped lighthouse, arches of a bridge.
-for k in range(230):
+for k in range(62):
     column = dice.rand() * ROUND
     far = 46 + dice.rand() * 70
     spot = stand(column, far, -0.6)
@@ -352,7 +352,7 @@ s.melt(
 def kelp(high, seed):
     dice = np.random.RandomState(seed)
     points, tint = [], []
-    for _ in range(9):
+    for _ in range(3):
         t = np.linspace(0, 1, 20)
         turn, r = dice.rand() * math.tau, dice.rand() * 0.8
         tall = high * (0.6 + dice.rand() * 0.5)
@@ -360,20 +360,20 @@ def kelp(high, seed):
         y = math.sin(turn) * r + np.cos(t * 4 + turn) * 0.4 * t
         for k in range(19):
             root = np.array((x[k], y[k], t[k] * tall))
-            out = np.array((math.cos(k * 2.4), math.sin(k * 2.4), 0.55)) * 0.7
-            side = np.array((-math.sin(k * 2.4), math.cos(k * 2.4), 0)) * 0.13
+            out = np.array((math.cos(k * 2.4), math.sin(k * 2.4), 0.75)) * 1.15
+            side = np.array((0.1, 0.1, 0.32))
             points += [root - side, root + side, root + out]
-            tint += [np.array(rgb("2F6A2E" if k % 2 else "7E9A34")) * (0.5 + t[k])] * 3
+            tint += [np.array(rgb("2F6A2E" if k % 2 else "7E9A34")) * (0.8 + t[k])] * 3
     return Shape().add(points, np.arange(len(points)).reshape(-1, 3).tolist()), np.array(tint)
 
 
 forest = [s.mesh(kelp(h, k)[0], weed, kelp(h, k)[1]) for k, h in enumerate((13, 9, 17))]
-for k in range(120):
+for k in range(21):
     middle = (690, 1040, 475)[k % 3]
     s.put(
         "land",
         forest[k % 3],
-        stand(middle + dice.randn() * 26, 24 + dice.rand() * 24, -0.3),
+        stand(middle + dice.randn() * 34, 26 + dice.rand() * 24, -0.3),
         dice.rand() * 6,
         0.8 + dice.rand() * 0.5,
     )
@@ -422,8 +422,11 @@ pipe = Shape()
 for x, y, h in ((0, 0, 1.4), (0.35, 0.1, 1.0), (-0.3, 0.15, 1.15), (0.1, -0.3, 0.75)):
     pipe.lathe([(0.12, 0), (0.17, h * 0.8), (0.2, h), (0.13, h), (0.1, h * 0.6)], 10, (x, y, 0))
 pipe = [s.mesh(pipe, paints[k]) for k in (2, 3, 1)]
-for k in range(230):
-    column_, far = dice.rand() * ROUND, 9.5 + dice.rand() ** 1.4 * 20
+# A few reefs, with bare sand between them.
+reefs = [(40, 12), (190, 10), (335, 13), (470, 11), (640, 12), (880, 13), (1000, 11)]
+for k in range(70):
+    middle, near_ = reefs[k % len(reefs)]
+    column_, far = middle + dice.randn() * 11, near_ + dice.rand() * 6
     kind = dice.rand()
     mesh = (
         bush[dice.randint(12)]
@@ -448,7 +451,7 @@ for k in range(5):
     a = k / 5 * math.tau
     star.tube([(0, 0, 0.1), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.04)], (0.17, 0.04), 0, 6)
 star = [s.mesh(star, paints[k]) for k in (0, 2, 1)]
-for k in range(34):
+for k in range(10):
     s.put(
         "land",
         star[k % 3],
@@ -536,4 +539,5 @@ s.render(
     ("sky", "land", "near"),
     after=lambda name, image, mask: (sea, np.ones_like(mask)) if name == "sky" else (image, mask),
     color=1.15,
+    thin=("land", "near"),
 )

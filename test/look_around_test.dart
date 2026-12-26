@@ -17,14 +17,14 @@ void main() {
     await tester.pump();
     expect(game.viewTurn, 0);
 
-    // The world turns a little as the ball climbs.
+    // The world turns with the ball as it goes round.
     await hop(tester, game);
     await hop(tester, game);
     for (var i = 0; i < 120; i++) {
       game.update(1 / 60);
     }
     final turned = game.viewTurn;
-    expect(turned, greaterThan(5));
+    expect(turned.abs(), greaterThan(5));
 
     await tester.tap(find.byKey(const Key('pause-game')));
     await tester.pump();
@@ -64,7 +64,7 @@ void main() {
     final game = await boot(tester, PlayerProfile());
     await tester.runAsync(game.loadBackdrops);
     await startClassic(tester);
-    game.restart(world: WorldId.home);
+    game.restart(world: WorldId.stadium);
     await tester.pump();
     await tester.tap(find.byKey(const Key('pause-game')));
     await tester.pump();

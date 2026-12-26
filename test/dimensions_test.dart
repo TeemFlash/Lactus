@@ -32,7 +32,7 @@ void main() {
           world.rules.swims,
           world.rules.dark,
           world.rules.sinks,
-          world.rules.wraps,
+          world.rules.turns,
           world.rules.mirrors,
           world.rules.sweeps,
         ),
@@ -128,20 +128,20 @@ void main() {
     expect(core.state, isNot(GameState.idle));
   });
 
-  test('the sky of Tengri has no walls', () {
+  test('rows of the sky of Tengri go round, each the other way', () {
     final core = roundIn(WorldId.tengri);
-    core.islands.clear();
-    fling(core, const Vec2(1.6, -2.4));
-    var leaps = 0;
-    var last = core.ball.position.x;
-    for (var i = 0; i < 100; i++) {
-      core.update(GameConfig.fixedDt);
-      if ((core.ball.position.x - last).abs() > 5) leaps++;
-      last = core.ball.position.x;
+    final before = {for (final island in core.islands) island: island.x};
+    core.update(1);
+    for (final island in core.islands.where((island) => !island.end)) {
+      final moved = island.x - before[island]!;
+      final way = island.road.isEven ? 1 : -1;
+      // Give or take a whole turn: an island is kept on the ball's side.
+      final round = (moved / GameConfig.ringWidth).round();
+      expect(
+        moved - round * GameConfig.ringWidth,
+        closeTo(way * GameConfig.turnSpeed, 0.02),
+      );
     }
-    expect(leaps, 1);
-    expect(core.wallBounces, 0);
-    expect(core.ball.velocity.x, lessThan(0), reason: 'it flies on left');
   });
 
   test('the Land of Spirits swaps left and right', () {

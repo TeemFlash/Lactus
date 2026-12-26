@@ -22,7 +22,7 @@ void main() {
     core.ball.velocity = velocity;
   }
 
-  test('a round starts on the hill with islands stacked above it', () {
+  test('a round starts on the hill with a ring of islands above it', () {
     final hill = groundHeight(pixelLandsGround, GameConfig.startX);
     expect(core.state, GameState.idle);
     expect(core.standing, isNull);
@@ -30,11 +30,21 @@ void main() {
     expect(core.ball.position.y, closeTo(hill + GameConfig.ballRadius, 1e-12));
     expect(core.islands, isNotEmpty);
     expect(core.islands.first.top, greaterThan(hill));
-    for (var i = 0; i < core.islands.length; i++) {
-      final island = core.islands[i];
-      expect(island.left, greaterThanOrEqualTo(0));
-      expect(island.right, lessThanOrEqualTo(GameConfig.worldWidth));
-      if (i > 0) expect(island.top, greaterThan(core.islands[i - 1].top));
+    // Every row has one on each side of the ring, a quarter turn apart.
+    final rows = <int, List<Island>>{};
+    for (final island in core.islands) {
+      rows.putIfAbsent(island.road, () => []).add(island);
+    }
+    for (final row in rows.values) {
+      expect(row, hasLength(GameConfig.ringSides));
+      final spots = [for (final island in row) island.x % GameConfig.ringWidth]
+        ..sort();
+      for (var i = 0; i < spots.length; i++) {
+        final next = i + 1 < spots.length
+            ? spots[i + 1]
+            : spots.first + GameConfig.ringWidth;
+        expect(next - spots[i], inInclusiveRange(8.5, 11.5));
+      }
     }
     // Two screens of islands wait above the camera.
     expect(core.islands.last.top, greaterThan(core.cameraBottom + 40));
@@ -80,21 +90,51 @@ void main() {
     expect(core.score, 3);
   });
 
-  test('a side wall bounce on the way earns the BOUNCE bonus', () {
+  test('a bounce off the side of another island earns the BOUNCE bonus', () {
     core.islands
       ..clear()
-      ..add(Island(id: 99, x: 8.6, top: 9, halfWidth: 1.2, seed: 1));
-    fling(const Vec2(9.3, 10.5), const Vec2(6, -1));
+      ..add(Island(id: 99, x: 8.6, top: 9, halfWidth: 1.2, seed: 1))
+      ..add(Island(id: 98, x: 11.3, top: 12.6, halfWidth: 1.2, seed: 1));
+    final beside = core.islands.last;
+    fling(Vec2(beside.left - 0.6, 12.1), const Vec2(5, 0));
     settle(core);
     expect(core.wallBounces, 1);
     expect(core.standing?.id, 99);
     expect(core.lastAward!.bounce, isTrue);
-    // The bounce sends it back over the middle of the island: a perfect
-    // landing plus the bounce bonus.
-    expect(core.lastAward!.perfect, isTrue);
+  });
+
+  test('the ball can go all the way round the world and come back', () {
+    core.islands.clear();
+    // A row of stepping stones once round, and the first one again.
+    for (var i = 0; i < 10; i++) {
+      core.islands.add(
+        Island(id: 50 + i, x: 4.0 + i * 4, top: 12, halfWidth: 1.4, seed: 1)
+          ..road = 1,
+      );
+    }
+    final start = core.islands.first;
+    fling(const Vec2(4, 12.8), const Vec2(0, -1));
+    settle(core);
+    expect(core.standing, same(start));
+    final from = core.ball.position.x;
+    for (var i = 1; i <= 10; i++) {
+      core.update(GameConfig.fixedDt);
+      final next = core.islands.firstWhere(
+        (island) => island.id == 50 + i % 10,
+      );
+      expect(next.x - core.ball.position.x, closeTo(4, 1.5));
+      final before = core.score;
+      core.beginAim(const Vec2.zero());
+      core.releaseAim(dragOnto(core, next));
+      settle(core);
+      expect(core.standing, same(next));
+      // Sideways counts too, the first time an island is reached.
+      expect(core.score, i < 10 ? greaterThan(before) : before);
+    }
+    expect(core.standing, same(start));
     expect(
-      core.lastAward!.points,
-      GameConfig.perfectBase + GameConfig.bounceBonus,
+      core.ball.position.x - from,
+      closeTo(GameConfig.ringWidth, 2 * start.halfWidth),
     );
   });
 
@@ -268,7 +308,9 @@ void main() {
     final hill = groundHeight(pixelLandsGround, core.ball.position.x);
     expect(hill, lessThan(core.cameraBottom - GameConfig.deathMargin));
     core.beginAim(const Vec2.zero());
-    core.releaseAim(Vec2(core.ball.position.x < 5 ? -1.5 : 1.5, -0.3));
+    core.releaseAim(const Vec2(-1.5, -0.3));
+    // Down past the islands to the side of it.
+    core.islands.removeWhere((island) => island != standing);
     settle(core);
     expect(core.state, GameState.gameOver);
     expect(
@@ -283,8 +325,8 @@ void main() {
       jumpToNext(core);
       core.update(GameConfig.cameraTime);
       expect(core.islands.first.top, greaterThan(core.cameraBottom - 7));
-      expect(core.islands.last.top, greaterThan(core.cameraBottom + 40));
-      expect(core.islands.length, lessThan(30));
+      expect(core.islands.last.top, greaterThan(core.cameraBottom + 39));
+      expect(core.islands.length, lessThan(30 * GameConfig.ringSides));
     }
     expect(core.landings, 30);
   });

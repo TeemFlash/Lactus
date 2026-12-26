@@ -1,6 +1,17 @@
 /// Gameplay values use world units (u) and seconds; this file stays pure Dart.
 abstract final class GameConfig {
   static const worldWidth = 10.0;
+
+  /// Every world but the Wizard Stadium goes round the player like the wall
+  /// of a tower: [ringWidth] u along it and the ball is back where it was. The
+  /// screen shows [worldWidth] of them.
+  static const ringWidth = 40.0;
+
+  /// Islands stand all the way round: each row of the road has one on every
+  /// side, [ringWidth] / [ringSides] u apart, each up to [ringRise] higher or
+  /// lower than the row.
+  static const ringSides = 4;
+  static const ringRise = 0.35;
   static const ballRadius = 0.40;
   static const gravity = 28.0;
   static const collisionEpsilon = 1e-9;
@@ -266,6 +277,10 @@ abstract final class GameConfig {
   // [sweepAiming] of their pace while the player aims.
   static const sweepX = 0.8;
   static const sweepAiming = 0.15;
+
+  // Under the sky of Tengri and in Midgard whole rows of islands go round, at
+  // [turnSpeed] u/s, one row to the right and the next to the left.
+  static const turnSpeed = 0.7;
 
   // Svartalfheim: islands go [liftY] u up and as far down, once in
   // [liftTime] s, and hold nearly still at the same [sweepAiming].

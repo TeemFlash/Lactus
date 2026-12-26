@@ -107,6 +107,7 @@ PixelImage moonGround({
   required List<int> tops,
   required int seed,
   bool far = false,
+  int trackFrom = 54,
 }) {
   final width = tops.length;
   final image = PixelImage(width, height);
@@ -165,7 +166,7 @@ PixelImage moonGround({
     paintBoulder(image, x, y, wide, seed: seed + i);
   }
   if (!far) {
-    _bootprints(image, tops, width);
+    _bootprints(image, tops, width, trackFrom);
     _wheelTracks(image, tops, width);
   }
   if (far) {
@@ -225,9 +226,9 @@ void paintBoulder(
 }
 
 /// Bootprints, left and right, wandering down from the flag.
-void _bootprints(PixelImage image, List<int> tops, int width) {
+void _bootprints(PixelImage image, List<int> tops, int width, int from) {
   for (var i = 0; i < 17; i++) {
-    final x = (width * (0.2 + i * 0.021)).round();
+    final x = (from + i * 5.7).round();
     final row = 9 + (i * 1.7 + math.sin(i * 0.8) * 2).round();
     if (x >= width - 4) return;
     final y = tops[x] + row + (i.isEven ? 0 : 3);

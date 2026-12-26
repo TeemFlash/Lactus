@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoop_flick/config/game_config.dart';
 import 'package:hoop_flick/game_core/game_session.dart';
@@ -24,49 +26,50 @@ void main() {
     }
   });
 
-  test('islands stay on screen, keep rising and get harder', () {
+  test('rows of islands keep rising and get harder', () {
     for (var seed = 1; seed <= 30; seed++) {
       final core = GameSession(seed: seed)..resize(20);
-      // Climb until a hundred islands have been made.
-      while (core.islands.last.id < 100) {
+      while (core.islands.last.road < 50) {
         jumpToNext(core);
       }
-      final islands = core.islands;
-      for (var i = 0; i < islands.length; i++) {
-        final island = islands[i];
-        expect(
-          island.left,
-          greaterThanOrEqualTo(GameConfig.islandEdgeMargin - 1e-9),
-        );
-        expect(
-          island.right,
-          lessThanOrEqualTo(
-            GameConfig.worldWidth - GameConfig.islandEdgeMargin + 1e-9,
-          ),
-        );
-        if (i == 0) continue;
-        final below = islands[i - 1];
-        final gap = island.top - below.top;
+      final rows = <int, List<Island>>{};
+      for (final island in core.islands) {
+        rows.putIfAbsent(island.road, () => []).add(island);
+      }
+      for (final MapEntry(key: road, value: row) in rows.entries) {
+        final below = rows[road - 1];
+        if (below == null) continue;
+        final gap = row.first.top - below.first.top;
         expect(gap, greaterThanOrEqualTo(GameConfig.islandGapEasyMin - 1e-9));
         expect(gap, lessThanOrEqualTo(GameConfig.islandGapHardMax + 1e-9));
-        // Never straight above: the next island is always a sideways hop.
-        expect(
-          (island.x - below.x).abs(),
-          greaterThan(GameConfig.islandShiftMin * 0.5),
-        );
-      }
-      // Past the ramp islands are narrower and further apart.
-      final late = islands.where((island) => island.id > 50).toList();
-      for (final island in late) {
-        expect(
-          island.halfWidth,
-          lessThanOrEqualTo(GameConfig.islandHalfWidthMin * 1.12 + 1e-9),
-        );
+        for (final island in row) {
+          expect(
+            (island.top - row.first.top).abs(),
+            lessThanOrEqualTo(GameConfig.ringRise + 1e-9),
+          );
+          // Never over rock: the ball can rise from every island freely.
+          for (final under in below) {
+            final apart = (island.x - under.x) % GameConfig.ringWidth;
+            expect(
+              math.min(apart, GameConfig.ringWidth - apart),
+              greaterThan(island.halfWidth + under.halfWidth + 0.3),
+              reason: 'seed $seed, row $road',
+            );
+          }
+        }
+        // Past the ramp islands are narrower.
+        if (road <= GameConfig.difficultyIslands) continue;
+        for (final island in row) {
+          expect(
+            island.halfWidth,
+            lessThanOrEqualTo(GameConfig.islandHalfWidthMin * 1.12 + 1e-9),
+          );
+        }
       }
     }
   });
 
-  test('a portal hangs clear of the next island and inside the screen', () {
+  test('a portal hangs clear of the next island and on the screen', () {
     for (var seed = 1; seed <= 30; seed++) {
       for (var jumps = 0; jumps < 6; jumps++) {
         final where = 'seed $seed after $jumps jumps';
@@ -76,10 +79,9 @@ void main() {
         }
         final portal = core.openPortal();
         final next = core.nextIsland!;
-        expect(portal.x - portal.radius, greaterThan(0), reason: where);
         expect(
-          portal.x + portal.radius,
-          lessThan(GameConfig.worldWidth),
+          (portal.x - core.ball.position.x).abs() + portal.radius,
+          lessThan(GameConfig.worldWidth / 2),
           reason: where,
         );
         expect(

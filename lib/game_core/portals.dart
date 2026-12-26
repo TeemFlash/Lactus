@@ -16,7 +16,9 @@ class Portal {
 
   final int id;
   final WorldId destination;
-  final double x;
+
+  /// It follows the ball round the ring: see `GameSession.portals`.
+  double x;
   final double y;
   final double spawnTime;
 

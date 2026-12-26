@@ -23,14 +23,28 @@ export 'art/noise.dart' show hash01;
 /// An optional [ground] (`<name>_ground.webp`, transparent above the land)
 /// is drawn over it and moves with the islands, so the ball can stand on it.
 class WorldPicture {
-  WorldPicture(this.image, this.top, {this.tile, this.ground});
+  WorldPicture(
+    this.image,
+    this.top, {
+    this.tile,
+    this.ground,
+    this.ringSky,
+    this.ringLand,
+  });
 
   final Image image;
   final Color top;
   final Image? tile;
   final Image? ground;
 
+  /// The same place all the way round the ball, one pixel to an art pixel:
+  /// `<name>_sky.png` and `<name>_land.png` of tool/pixel_home.py.
+  final Image? ringSky;
+  final Image? ringLand;
+
   void dispose() {
+    ringSky?.dispose();
+    ringLand?.dispose();
     image.dispose();
     tile?.dispose();
     ground?.dispose();
@@ -59,6 +73,8 @@ Future<Image?> _optional(String asset) async {
 Future<WorldPicture> loadWorldPicture(String asset) async {
   final tile = await _optional(asset.replaceFirst('.jpg', '_tile.jpg'));
   final ground = await _optional(asset.replaceFirst('.jpg', '_ground.webp'));
+  final ringSky = await _optional(asset.replaceFirst('.jpg', '_sky.png'));
+  final ringLand = await _optional(asset.replaceFirst('.jpg', '_land.png'));
   final image = await _decode(asset);
   final pixels = await image.toByteData(format: ImageByteFormat.rawRgba);
   var r = 0, g = 0, b = 0;
@@ -76,6 +92,8 @@ Future<WorldPicture> loadWorldPicture(String asset) async {
     Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n),
     tile: tile,
     ground: ground,
+    ringSky: ringSky,
+    ringLand: ringLand,
   );
 }
 
@@ -107,6 +125,65 @@ void paintWorldPicture(
           ? null
           : ColorFilter.mode(groundTint, BlendMode.modulate),
   );
+}
+
+/// Draws [picture] all the way round for a view turned by [turn] art pixels,
+/// each [pixel] wide on the screen, that has climbed by [climb] of them. The
+/// land moves with the islands and the sky half as fast; above it the first
+/// row goes on. False if the picture is not painted all the way round.
+bool paintWorldRing(
+  Canvas canvas,
+  Size size,
+  WorldPicture picture, {
+  required double turn,
+  required double climb,
+  required double pixel,
+  bool sky = true,
+  Color? groundTint,
+}) {
+  final behind = picture.ringSky, land = picture.ringLand;
+  if (behind == null || land == null) return false;
+  void across(Image image, double top, Paint paint) {
+    if (top * pixel >= size.height) return;
+    final from = turn.round() % image.width;
+    for (final left in [-from, image.width - from]) {
+      if (left * pixel >= size.width) continue;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Rect.fromLTWH(
+          left * pixel,
+          top * pixel,
+          image.width * pixel,
+          image.height * pixel,
+        ),
+        paint,
+      );
+    }
+  }
+
+  final paint = Paint()..filterQuality = FilterQuality.none;
+  final foot = size.height / pixel;
+  if (sky) {
+    final top = foot - behind.height + (climb * 0.5).roundToDouble();
+    if (top > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.width, top * pixel + 1),
+        Paint()
+          ..color = Color.lerp(
+            picture.top,
+            const Color(0xFF0E1440),
+            (climb / 4050).clamp(0.0, 0.6),
+          )!,
+      );
+    }
+    across(behind, top, paint);
+  }
+  if (groundTint != null) {
+    paint.colorFilter = ColorFilter.mode(groundTint, BlendMode.modulate);
+  }
+  across(land, foot - land.height + climb.roundToDouble(), paint);
+  return true;
 }
 
 void _paintSky(

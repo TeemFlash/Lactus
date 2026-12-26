@@ -439,10 +439,10 @@ for k in range(26):
 
 # --- Feather grass and tulips close by.
 spots = []
-for _ in range(5200):
+for _ in range(420):
     spots.append(stand(dice.rand() * ROUND, 6 + dice.rand() ** 1.5 * 24, -0.1))
 tufts, tint = grass(
-    spots, 0.8, 7, [rgb(c) for c in ("6E8A2E", "A8B04E", "D8CE8A", "4E7024")], 0.05, 6
+    spots, 0.9, 7, [rgb(c) for c in ("6E8A2E", "A8B04E", "D8CE8A", "4E7024")], 0.09, 4
 )
 s.put("near", s.mesh(tufts, leaf, tint))
 bloom = [
@@ -452,7 +452,7 @@ bloom = [
 ]
 for k, color in enumerate(("E03A24", "F4C22C", "F06A30")):
     mesh = s.mesh(bloom[0], (s.look(f"petal{k}", color, glow=0.15), s.look("stem", "4E7A24")))
-    for _ in range(26):
+    for _ in range(12):
         column = (100 + dice.randn() * 50) if k == 0 else dice.rand() * ROUND
         s.put("near", mesh, stand(column, 7 + dice.rand() * 17), dice.rand() * 6, 1.5)
 
@@ -494,4 +494,8 @@ def after(name, image, mask):
     return over(image, mask, blue) if name == "sky" else (image, mask)
 
 
-s.render(("sky", "far", "land", "near"), after=after)
+s.render(
+    ("sky", "far", "land", "near"),
+    after=after,
+    thin=("land", "near"),
+)

@@ -5,7 +5,7 @@ the camera where the ball is. A cylindrical camera takes it all the way round
 in 1080 columns, a layer at a time, and `Scene.render` brings every layer onto
 the pixel grid of the game with tool/panorama.py.
 
-    uv venv -p 3.13 bl && uv pip install -p bl/bin/python bpy opencv-python-headless pillow
+    uv venv -p 3.13 bl && uv pip install -p bl/bin/python bpy opencv-python-headless pillow OpenEXR
     bl/bin/python tool/scenes/<scene>.py [--draft] [--only layer,...]
 
 A length of 1 is a metre or so. Places are given by the column of the panorama
@@ -20,7 +20,9 @@ import time
 
 import bpy
 import cv2
+import mathutils
 import numpy as np
+import OpenEXR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -30,6 +32,8 @@ ROUND, TALL, OVER = 1080, 480, 160  # columns, rows, rows of sky above them
 FOCUS = ROUND / math.tau
 DRAFT = "--draft" in sys.argv
 ONLY = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+# Paint anew from the last renders in SCENES_TMP, where there are any.
+AGAIN = "--again" in sys.argv
 OUT = os.environ.get("SCENES_OUT")
 if OUT:
     panorama.OUT = OUT + "/"
@@ -44,6 +48,13 @@ def rgb(code):
 def at(column, far, up=0.0):
     turn = column / ROUND * math.tau
     return np.array((math.sin(turn) * far, math.cos(turn) * far, up))
+
+
+def beside(column, far, x, y, z=0.0):
+    """A place x to the right and y nearer, seen from a thing in a column."""
+    turn = column / ROUND * math.tau
+    right, ahead = np.array((math.cos(turn), -math.sin(turn), 0)), at(column, 1)
+    return at(column, far, z) + right * x - ahead * y
 
 
 def facing(column, turn=0.0):
@@ -278,7 +289,7 @@ class Scene:
             scene.collection.objects.link(lamp)
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
-        scene.cycles.samples = 12 if DRAFT else 16
+        scene.cycles.samples = 12 if DRAFT else 8
         scene.cycles.use_denoising = True
         scene.cycles.max_bounces = 4
         scene.cycles.sample_clamp_indirect = 4
@@ -286,8 +297,20 @@ class Scene:
         scene.view_settings.view_transform = "Standard"
         scene.render.resolution_x = ROUND * (1 if DRAFT else 2)
         scene.render.resolution_y = (TALL + OVER) * (1 if DRAFT else 2)
-        scene.render.image_settings.file_format = "PNG"
-        scene.render.image_settings.color_mode = "RGBA"
+        scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+        scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+        scene.render.image_settings.color_depth = "16"
+        passes = scene.view_layers[0]
+        passes.use_pass_z = passes.use_pass_object_index = True
+        self.heaps, self.colors = [], {}
+
+    def fill(self, column, high, power):
+        """A second, weaker sun without shadows, for what the first leaves dark."""
+        lamp = self.scene.objects["sun"].copy()
+        lamp.data = lamp.data.copy()
+        lamp.data.energy, lamp.data.use_shadow = power, False
+        lamp.rotation_euler = (math.pi / 2 - high, 0, math.pi - column / ROUND * math.tau)
+        self.scene.collection.objects.link(lamp)
 
     def lamp(self, place, power, color, size=0.5):
         light = bpy.data.lights.new("lamp", "POINT")
@@ -318,6 +341,7 @@ class Scene:
         its geometry carries."""
         if name in self.looks:
             return self.looks[name]
+        self.colors[name] = color, other or color
         material = bpy.data.materials.new(name)
         material.use_nodes = True
         nodes, links = material.node_tree.nodes, material.node_tree.links
@@ -462,6 +486,7 @@ class Scene:
         thing = bpy.data.objects.new(mesh.name, mesh)
         thing.location, thing.rotation_euler = place, (0, tilt, turn)
         thing.scale = (size,) * 3 if np.isscalar(size) else size
+        thing.pass_index = sum(map(len, self.layers.values())) + 1
         self.scene.collection.objects.link(thing)
         self.layers.setdefault(layer, []).append(thing)
         return thing
@@ -488,7 +513,9 @@ class Scene:
         slope = 1 - np.abs(normal[..., 2])
         shape = Shape().sheet(grid)
         colors = np.broadcast_to(tint(x, y, z, slope), (*z.shape, 3)).reshape(-1, 3)
-        return self.put(layer, self.mesh(shape, look, colors))
+        ground = self.put(layer, self.mesh(shape, look, colors))
+        ground.pass_index = 0
+        return ground
 
     def shoot(self, layer, path):
         for name, things in self.layers.items():
@@ -500,29 +527,90 @@ class Scene:
         self.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
 
-    def render(self, order, count=64, sharp=0.7, color=1.1, after=None, keep=()):
-        """Every layer onto the grid. after(name, image, mask) may paint more."""
+    def thin_out(self, layers, room=8, big=3500):
+        """Leaves out the smaller of two things that would stand before one
+        another, so that everything that stays can be made out, with some
+        columns of room between small ones. Things that touch are one thing."""
+        bpy.context.view_layer.update()
+        for layer in layers:
+            things = [thing for thing in self.layers.get(layer, []) if thing.pass_index]
+            boxes = []
+            for thing in things:
+                box = np.array([thing.matrix_world @ mathutils.Vector(c) for c in thing.bound_box])
+                boxes.append((box.min(0), box.max(0)))
+            group = list(range(len(things)))
+
+            def root(i):
+                while group[i] != i:
+                    i = group[i]
+                return i
+
+            views = []
+            for low, high in boxes:
+                middle = (low + high) / 2
+                far = np.hypot(*middle[:2])
+                wide = np.hypot(*(high - low)[:2]) / math.sqrt(2) / max(far, 1) * FOCUS
+                column = math.atan2(middle[0], middle[1]) / math.tau * ROUND % ROUND
+                rows = self.horizon - np.array((high[2], low[2])) / max(far, 1) * FOCUS
+                views.append((column, wide / 2, *rows, far, wide * (rows[1] - rows[0])))
+            free = [i for i, view in enumerate(views) if view[1] * 2 < 240 and view[4] > 3]
+            for n, i in enumerate(free):
+                for j in free[n + 1 :]:
+                    if (boxes[i][0] < boxes[j][1]).all() and (boxes[j][0] < boxes[i][1]).all():
+                        group[root(j)] = root(i)
+            whole = {}
+            for i in free:
+                whole.setdefault(root(i), []).append(i)
+            kept, gone = [], 0
+            if layer == "near":  # Close by, a thing now and then is enough.
+                for n, part in enumerate(sorted(whole)):
+                    if n % 2:
+                        for i in whole.pop(part):
+                            self.layers[layer].remove(things[i])
+                            bpy.data.objects.remove(things[i])
+            for parts in sorted(whole.values(), key=lambda some: -max(views[i][5] for i in some)):
+                clash = False
+                for i in parts:
+                    column, half, top, foot, far, area = views[i]
+                    more = room if area < 900 else 0
+                    for other in kept:
+                        across = abs((other[0] - column + ROUND / 2) % ROUND - ROUND / 2)
+                        shared = min(2 * half + more, 2 * other[1], half + more + other[1] - across)
+                        high = min(foot, other[3]) - max(top, other[2])
+                        near = max(far, other[4]) < 3 * min(far, other[4])
+                        if near and shared > 0 and high > 0:
+                            clash |= shared * high > 0.22 * max(area, 1)
+                # What is large is there on purpose.
+                if clash and max(views[i][5] for i in parts) < big:
+                    gone += len(parts)
+                    for i in parts:
+                        self.layers[layer].remove(things[i])
+                        bpy.data.objects.remove(things[i])
+                else:
+                    kept += [views[i] for i in parts]
+            print(self.name, layer, "left out", gone, "of", len(things), flush=True)
+
+    def render(self, order, count=64, sharp=0.7, color=1.1, after=None, thin=()):
+        """Every layer onto the grid. after(name, image, mask) may paint more;
+        the layers in thin are cleared of what stands before something else."""
         done = {}
+        self.thin_out(thin)
         for layer in order:
             if ONLY and layer not in ONLY:
                 continue
-            path = f"{os.environ.get('SCENES_TMP', '/tmp')}/scene-{'draft-' if DRAFT else ''}{self.name}-{layer}.png"
-            self.shoot(layer, path)
-            image = cv2.imread(path, cv2.IMREAD_UNCHANGED).astype(np.float32)
-            cover = image[..., 3:] / 255
-            if not DRAFT:
-                size = ROUND, TALL + OVER
-                image = cv2.resize(image[..., :3] * cover, size, interpolation=cv2.INTER_AREA)
-                cover = cv2.resize(cover, size, interpolation=cv2.INTER_AREA)[..., None]
-                image /= np.maximum(cover, 0.02)
-            image, mask = np.float32(image[..., :3]), cover[..., 0] > 0.5
-            # What is sharpened at the rim must not take in the void beyond.
-            mean = cv2.blur(image * mask[..., None], (5, 5)), cv2.blur(np.float32(mask), (5, 5))
-            image = np.where(mask[..., None], image, mean[0] / np.maximum(mean[1], 0.01)[..., None])
-            wrapped = np.concatenate([image[:, -8:], image, image[:, :8]], 1)
-            image = panorama.crisp(np.float32(wrapped), sharp, color)[:, 8:-8]
+            if layer in self.layers:
+                path = f"{os.environ.get('SCENES_TMP', '/tmp')}/scene-{self.name}-{layer}.exr"
+                if not (AGAIN and os.path.exists(path)):
+                    self.shoot(layer, path)
+                image, mask, own = finish(path, 1 if DRAFT else 2, sharp, color)
+            else:
+                image = np.zeros((TALL + OVER, ROUND, 3), np.float32)
+                mask = own = np.zeros((TALL + OVER, ROUND), bool)
             if after:
                 image, mask = after(layer, np.float32(image), mask)
+            for heap in self.heaps:
+                if heap[0] == layer:
+                    image, mask = billows(image, mask, own, self.horizon, *heap[1:])
             palette = panorama.tones(image[mask][::3], count)
             painted = panorama.paint(image, palette)
             done[layer] = painted, mask
@@ -539,37 +627,111 @@ class Scene:
         return done
 
 
+# --- From the picture to pixel art.
+def finish(path, scale, sharp, color):
+    """A rendered layer on the grid: every pixel belongs to one thing, takes
+    its colour from that alone, and the rim of a thing is dark, so that what
+    stands in front of something else stays clear of it. Gives the image as
+    blue, green, red, where there is something, and the same again."""
+    part = {}
+    for piece in OpenEXR.File(path).parts:
+        part |= {name.split(".")[1]: channel.pixels for name, channel in piece.channels.items()}
+    light = np.float32(part["Combined"])
+    cover = light[..., 3]
+    light = np.clip(light[..., 2::-1] / np.maximum(cover, 0.02)[..., None], 0, 1)
+    image = np.where(light < 0.0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - 0.055) * 255
+    which = np.round(part["Object Index"]).astype(np.int64).squeeze()
+    far = np.float32(part["Depth"]).squeeze()
+    high, wide = which.shape[0] // scale, which.shape[1] // scale
+
+    def cells(values):
+        shape = (high, scale, wide, scale, *values.shape[2:])
+        return np.moveaxis(values.reshape(shape), 2, 1).reshape(
+            high, wide, scale * scale, *values.shape[2:]
+        )
+
+    # Fine grain goes, edges stay.
+    image = cv2.bilateralFilter(np.float32(image), 5, 26, 2.0)
+    solid, which, far, image = map(cells, (cover > 0.5, which, far, image))
+    votes = (which[..., None] == which[..., None, :]).sum(-1) * solid - far * 1e-9
+    best = votes.argmax(-1)[..., None]
+    own = np.take_along_axis(which, best, -1)
+    share = ((which == own) & solid).astype(np.float32)
+    mask = solid.sum(-1) * 2 > scale * scale
+    image = (image * share[..., None]).sum(2) / np.maximum(share.sum(-1), 1)[..., None]
+    own = np.where(mask, own[..., 0], -1)
+    far = np.where(mask, np.take_along_axis(far, best, -1)[..., 0], 1e9)
+    # Single pixels are dust: they go to what is around them.
+    same = np.zeros(own.shape, int)
+    for down in (-1, 0, 1):
+        for along in (-1, 0, 1):
+            same += np.roll(own, (down, along), (0, 1)) == own
+    for step in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        fresh = (same <= 2) & (np.roll(same, step, (0, 1)) > 3)
+        for value in (image, own, far, mask, same):
+            value[fresh] = np.roll(value, step, (0, 1))[fresh]
+    wrapped = np.concatenate([image[:, -8:], image, image[:, :8]], 1)
+    image = panorama.crisp(np.float32(wrapped), sharp * 0.6, color)[:, 8:-8]
+
+    # Rims, but not of what is tiny or far off in the haze.
+    size = np.bincount(own[own > 0].ravel(), minlength=2)
+    big = (own > 0) & (size[np.maximum(own, 0)] >= 40) & (same >= 5)
+    rim = np.zeros_like(mask)
+    for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        other, behind = np.roll(own, step, axis), np.roll(far, step, axis)
+        rim |= big & (other != own) & (behind > far * 1.004)
+    dark = np.clip(1.25 - far / 190, 0, 1) * 0.62
+    image = np.where(rim[..., None], image * (1 - dark[..., None]), image)
+    return np.float32(image), mask, mask
+
+
 # --- Skies.
-def clouds(s, layer, look, spots, seed=1, puffs=60, detail=1.6):
-    """Heaps of cloud with a flat foot. spots: column, row of the picture,
-    width in columns, and how high they tower."""
-    billow, fine = (bpy.data.textures.new(name, "CLOUDS") for name in ("billow", "fine"))
-    billow.noise_scale, billow.noise_depth, fine.noise_scale, fine.noise_depth = 14, 4, 5, 3
+def clouds(s, layer, look, spots, seed=1, *_, **__):
+    """Heaps of cloud with a flat foot, painted on the grid. spots: column, row
+    of the picture, width in columns, and how high they tower."""
+    lit = next(s.colors[name][1] for name, made in s.looks.items() if made == look)
+    s.heaps.append((layer, [int(lit[i : i + 2], 16) for i in (4, 2, 0)], spots, seed))
+
+
+def billows(image, mask, own, horizon, lit, spots, seed):
+    """Clouds of round billows in five flat tones: the light comes from above,
+    the foot takes on the colour of the sky. Nothing of the layer's own is
+    painted over."""
+    image, mask = image.copy(), mask.copy()
+    lit = np.array(lit, np.float32)
     for k, (column, row, wide, flat) in enumerate(spots):
-        # On a cylinder one column round the eye the lens bends nothing.
-        dice, shape = np.random.RandomState(seed + k), Shape()
-
-        def puff(x, z, r, squash=1.0):
-            here = column + x * wide
-            size = np.array((1.15, 0.25, squash)) * r * wide
-            shape.ball(
-                size, at(here, FOCUS + k * 0.5, s.horizon - row + z * wide), 0, 14, facing(here)
-            )
-
-        for _ in range(puffs):
-            x = float(np.clip(dice.randn() * 0.2, -0.45, 0.45))
-            high = max(0.0, 1 - (abs(x) / 0.5) ** 1.5)
-            r = 0.035 + 0.075 * high * dice.rand()
-            puff(x, dice.rand() * high * flat * 0.72 + r * 0.35, r)
-        for x in np.linspace(-0.48, 0.48, 15):
-            r = 0.05 * (1.15 - abs(x) * 1.3)
-            puff(x, r * 0.3, r * 1.4, 0.45)
-        thing = s.put(layer, s.mesh(shape, look))
-        s.melt(thing, max(0.6, wide / 110) / detail * 1.4, 0)
-        for texture, strength in ((billow, 0.1), (fine, 0.05)):
-            push = thing.modifiers.new("push", "DISPLACE")
-            push.texture_coords = "GLOBAL"
-            push.texture, push.strength, push.mid_level = texture, strength * wide, 0.45
+        dice = np.random.RandomState(seed * 31 + k)
+        high = wide * min(flat, 0.62) * 0.62
+        balls = []
+        for t in np.linspace(-0.5, 0.5, max(4, int(wide / 11))):
+            crown = max(0.0, 1 - abs(t * 2 + dice.randn() * 0.12) ** 1.7)
+            r = wide * 0.05 + high * 0.34 * crown * (0.7 + dice.rand() * 0.6)
+            balls.append((t * wide, r * 0.55 + crown * high * 0.55, r))
+            if crown > 0.4:
+                balls.append((t * wide + dice.randn() * 4, r * 0.4 + crown * high * 0.2, r * 1.05))
+        reach = int(wide / 2 + high)
+        y, x = np.mgrid[-int(high * 1.7) - 6 : 5, -reach : reach + 1].astype(np.float32)
+        height = np.full(x.shape, 0.0, np.float32)
+        for bx, up, r in balls:
+            u, v = (x - bx) / r, (y + up) / r
+            height = np.maximum(height, np.sqrt(np.maximum(0, 1 - u * u - v * v)) * r)
+        whole = (height > 0) & (y <= 0)
+        soft = cv2.GaussianBlur(height, (0, 0), 1.3 + wide / 120)
+        down, across = np.gradient(soft)
+        light = (down * 0.8 + across * 0.35) / np.sqrt(1 + down**2 + across**2)
+        light = 0.42 + light * 0.75 + (-y / max(high, 1) - 0.4) * 0.35
+        tone = np.where(whole, np.clip(light, 0, 1), -1)
+        rows, columns = np.where(tone >= 0)
+        to = rows + row + OVER + int(y[0, 0]), (columns + column - reach) % ROUND
+        kept = (to[0] >= 0) & (to[0] < len(image))
+        to = to[0][kept], to[1][kept]
+        free = ~own[to]
+        to = to[0][free], to[1][free]
+        step = np.floor(tone[rows, columns][kept][free] * 4.99) / 4
+        share = (0.34 + 0.62 * step)[:, None]
+        below = np.where(mask[to][:, None], image[to], lit)
+        image[to], mask[to] = below * (1 - share) + lit * share, True
+    return np.float32(image), mask
 
 
 def heaven(stops, glows=(), rows=TALL + OVER):
@@ -589,3 +751,47 @@ def heaven(stops, glows=(), rows=TALL + OVER):
 def over(image, mask, below):
     """The picture where it is, else what lies behind."""
     return np.where(mask[..., None], image, below), np.ones_like(mask)
+
+
+def cloud_bank(image, mask, tones, first, size, ranks=3, seed=1, gap=0.9, last=None):
+    """Banks of round billows all the way round, one before the other: the
+    first has its crest about this row of the picture, and every next one is
+    larger and lower. tones run from the light to the shade. All that lies
+    below the first bank is covered."""
+    image, mask = image.copy(), mask.copy()
+    dice = np.random.RandomState(seed)
+    colors = np.array([[int(c[i : i + 2], 16) for i in (4, 2, 0)] for c in tones], np.float32)
+    rows = np.arange(len(image))[:, None].astype(np.float32)
+    across = np.arange(ROUND).astype(np.float32)
+    row = first + OVER
+    for rank in range(ranks):
+        r = size * (1 + 0.55 * rank)
+        heaps = noise(np.cos(across / ROUND * math.tau) * 5 + 9, np.sin(across / FOCUS) * 5, seed)
+        heaps = row - heaps * r * 0.9
+        crest = np.full(ROUND, 1e9, np.float32)
+        middle, x = np.zeros((2, ROUND), np.float32), 0.0
+        while x < ROUND:
+            # Heaps of a few billows, the largest in the middle, and gaps.
+            count, whole = dice.randint(2, 6), r * (0.7 + dice.rand() ** 2 * 1.1)
+            for k in range(count):
+                lift = math.sin((k + 0.5) / count * math.pi)
+                wide = whole * (0.4 + 0.6 * lift) * (0.85 + dice.rand() * 0.3)
+                off = (across - x + ROUND / 2) % ROUND - ROUND / 2
+                inside = np.abs(off) < wide
+                top = heaps[int(x) % ROUND] + wide * 0.4 - whole * lift * 0.35
+                top = top - np.sqrt(np.maximum(0, wide**2 - off**2)) * 0.85
+                shown = inside & (top < crest)
+                crest[shown], middle[0][shown], middle[1][shown] = top[shown], off[shown], wide
+                x += wide * (0.7 + dice.rand() * 0.5)
+            x += r * dice.rand() * 0.8
+        crest = np.minimum(crest, heaps + r * 0.3)
+        crest = np.round(crest)
+        # The light comes from above and from the left of every billow.
+        deep = (rows - crest) / (r * gap * 1.5) + middle[0] / np.maximum(middle[1], 1) * 0.08
+        deep += noise(across / 9, rows / 6, seed + rank) * 0.07
+        tone = np.clip(np.floor(deep * (len(colors) - 1) + 0.55), 0, len(colors) - 1)
+        inside = rows >= crest
+        inside &= True if last is None else rows <= last + OVER
+        image[inside], mask[inside] = colors[tone.astype(int)][inside], True
+        row += r * 1.15
+    return np.float32(image), mask

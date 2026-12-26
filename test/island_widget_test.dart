@@ -67,7 +67,8 @@ void main() {
   ) async {
     final game = await bootGame(tester, debugInput: false);
     final core = await fixedRound(tester, game);
-    expect(game.islandSpriteCount, core.islands.length);
+    // Only those that may be seen are painted.
+    expect(game.islandSpriteCount, inInclusiveRange(1, core.islands.length));
     final firstIsland = core.islands.first;
     for (var hop = 0; hop < 12; hop++) {
       jumpToNext(core);
@@ -78,7 +79,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(core.islands, isNot(contains(firstIsland)));
-    expect(game.islandSpriteCount, core.islands.length);
+    expect(
+      game.islandSpriteCount,
+      inInclusiveRange(1, core.islands.length + 1),
+    );
 
     // A portal ride redraws every island in the new world's style; the
     // sprites of the old style are freed.
@@ -92,7 +96,10 @@ void main() {
     }
     expect(core.world, WorldId.moon);
     expect(core.state, GameState.idle);
-    expect(game.islandSpriteCount, core.islands.length);
+    expect(
+      game.islandSpriteCount,
+      inInclusiveRange(1, core.islands.length + 1),
+    );
     expect(tester.takeException(), isNull);
   });
 

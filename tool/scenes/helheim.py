@@ -496,4 +496,8 @@ s.put(
     "near",
     s.mesh(blades, s.look("blade", "D0D0D0", "FFFFFF", 0.6, tinted=True, bump=0, glow=0.15), tint),
 )
-s.render(("sky", "land", "near"), color=1.2)
+s.render(
+    ("sky", "land", "near"),
+    color=1.2,
+    thin=("land", "near"),
+)

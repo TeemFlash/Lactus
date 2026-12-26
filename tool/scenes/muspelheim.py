@@ -490,11 +490,13 @@ shards = [
     s.mesh(crystals(k, 9), s.look("glass", "120C12", "5A3A44", 0.8, rough=0.08, bump=0.1))
     for k in range(4)
 ]
-for k in range(90):
+for k in range(22):
     column, far = dice.rand() * ROUND, 10 * (8 ** dice.rand())
     spot = stand(column, far, -0.2)
     if spot[2] > -EYE - 0.4:
-        s.put("land", shards[k % 4], spot, dice.rand() * 6, (0.8 + dice.rand()) * (1 + far / 30))
+        s.put(
+            "land", shards[k % 4], spot, dice.rand() * 6, (0.6 + dice.rand() * 0.6) * (1 + far / 45)
+        )
 
 # --- Close by.
 for k in range(34):
@@ -521,13 +523,22 @@ sky = heaven(
     ),
     ((46, 150, 90, "FFB040", 0.6), (610, 300, 130, "FFD060", 0.6)),
 )
-y, x = np.mgrid[-OVER:TALL, 0:ROUND].astype(np.float32)
-smoke = ringed(x, y, 150, 60, 81)
-under = ringed(x, y + 9, 150, 60, 81)
-share = (smooth(smoke, -0.1, 0.6) * smooth(y, 290, 130) * 0.85)[..., None]
-sky = sky * (1 - share) + np.array((20, 14, 34)) * share
-rim_ = (np.clip((smoke - under) * 2.6, 0, 1) * smooth(y, 290, 200) * 0.6)[..., None]
-sky = sky * (1 - rim_) + np.array((52, 120, 246)) * rim_
+smoke = s.look("smoke", "4A1814", "5A1E18")
+clouds(
+    s,
+    "sky",
+    smoke,
+    [
+        (70, 60, 150, 0.4),
+        (262, 130, 110, 0.3),
+        (400, 30, 170, 0.45),
+        (560, 110, 140, 0.35),
+        (700, 50, 120, 0.4),
+        (846, 140, 130, 0.28),
+        (960, 40, 160, 0.42),
+    ],
+    9,
+)
 bark = s.look("bark", "2A1814", "8A5A3E", 0.2, stretch=(1, 1, 0.22), bump=1.2)
 world_tree(s, "sky", bark, 200, 34, -30, 600, 7, 9, ((150, 220, 300), (290, 210, 370)))
 s.render(
@@ -536,4 +547,5 @@ s.render(
         over(image, mask, np.float32(sky)) if name == "sky" else (image, mask)
     ),
     color=1.15,
+    thin=("land", "near"),
 )

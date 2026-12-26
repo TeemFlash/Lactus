@@ -209,7 +209,7 @@ petals = [
     )
 ]
 blooms = [s.mesh(bloom(k % 2, k), (stem, blade, *petals[k % 4], gold)) for k in range(8)]
-for k in range(46):
+for k in range(5):
     middle, wide, low, more = (
         (190, 14, 17, 14),
         (330, 16, 18, 12),
@@ -457,7 +457,7 @@ grove = [
     s.mesh(conifer(9, 90 + k), (s.look("fir", "4E7A2E", "8EA83A", 0.6, bump=0), wood))
     for k in range(3)
 ]
-for k in range(500):
+for k in range(170):
     column, far = dice.rand() * ROUND, 70 * (6 ** dice.rand())
     x, y, _ = at(column, far)
     if (
@@ -551,4 +551,5 @@ s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: over(image, mask, eve) if name == "sky" else (image, mask),
     color=1.15,
+    thin=("land", "near"),
 )

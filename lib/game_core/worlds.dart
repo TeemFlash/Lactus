@@ -15,7 +15,7 @@ class WorldRules {
     this.springs = false,
     this.windy = false,
     this.swims = false,
-    this.wraps = false,
+    this.turns = false,
     this.mirrors = false,
     this.dark = false,
     this.sweeps = false,
@@ -62,9 +62,9 @@ class WorldRules {
   /// stroke may be made on the way.
   final bool swims;
 
-  /// Whether there are no side walls: what flies out on one side comes back
-  /// in on the other.
-  final bool wraps;
+  /// Whether the rows of islands go round, neighbours the opposite way, and
+  /// hold nearly still for as long as the player aims.
+  final bool turns;
 
   /// Whether left and right are swapped: the ball flies to the side it was
   /// pulled to.
@@ -96,7 +96,7 @@ class WorldRules {
   final bool wide;
 
   /// Whether the islands are ever anywhere but where they were made.
-  bool get moves => drifts || sweeps || lifts || sinks;
+  bool get moves => drifts || sweeps || lifts || sinks || turns;
 
   /// Launch speed of the same drag relative to home. The square root of
   /// gravity times reach keeps the shape of every arc and stretches it by
@@ -115,7 +115,7 @@ class WorldRules {
     springs: springs,
     windy: windy,
     swims: swims,
-    wraps: wraps,
+    turns: turns,
     mirrors: mirrors,
     dark: dark,
     sweeps: sweeps,
@@ -190,7 +190,7 @@ enum WorldId {
   ),
 
   /// The sky of Tengri over the endless steppe, which has no walls.
-  tengri(WorldRules(scoreMultiplier: 2, wraps: true)),
+  tengri(WorldRules(scoreMultiplier: 2, turns: true)),
 
   /// The Land of Spirits, seen in a mirror: left is right.
   spirits(WorldRules(scoreMultiplier: 2, mirrors: true)),
@@ -242,7 +242,7 @@ enum Realm {
 
   /// The world of people. The serpent that lies round it bites its own tail,
   /// so what flies out on one side comes back in on the other.
-  midgard(WorldRules(scoreMultiplier: 2, wraps: true)),
+  midgard(WorldRules(scoreMultiplier: 2, turns: true)),
 
   /// The gardens of the Vanir: the turf is so deep that it throws the ball up
   /// again.

@@ -119,8 +119,8 @@ RuleCard worldCard(WorldId world) => switch (world) {
   WorldId.tengri => const RuleCard(
     'Небо Тенгри',
     'Sky of Tengri',
-    'Стен нет, край ведёт на другой край',
-    'No walls: one side leads to the other',
+    'Ряды островов едут по кругу',
+    'Rows of islands go round and round',
   ),
   WorldId.spirits => const RuleCard(
     'Страна духов',

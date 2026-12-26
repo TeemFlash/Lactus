@@ -1,3 +1,5 @@
+import 'noise.dart';
+
 import 'dart:typed_data';
 
 /// A small ARGB raster measured in art pixels, not screen pixels. Pure Dart,
@@ -23,4 +25,19 @@ class PixelImage {
       pixels[y * width + x] = color;
     }
   }
+}
+
+/// Joins [image] up with itself, [ring] columns once round: it was painted
+/// wider than that, and its extra columns go over into the first ones, tuft
+/// by tuft.
+PixelImage joinRing(PixelImage image, int ring) {
+  final extra = image.width - ring;
+  final joined = PixelImage(ring, image.height);
+  for (var y = 0; y < image.height; y++) {
+    for (var x = 0; x < ring; x++) {
+      final late = x < extra && hash01(x ~/ 3, y ~/ 3, 61) >= (x + 1) / extra;
+      joined.put(x, y, image.at(late ? x + ring : x, y));
+    }
+  }
+  return joined;
 }

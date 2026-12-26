@@ -23,7 +23,7 @@ class MythArt {
     'ice': ['sky', 'far', 'land', 'near'],
     'moon': ['sky', 'far', 'land', 'near'],
     'fire': ['sky', 'far', 'land', 'near'],
-    'olympus': ['sky', 'land', 'near'],
+    'olympus': ['sky', 'far', 'land', 'near'],
     'asgard': ['sky', 'far', 'land', 'mist', 'near'],
     'helheim': ['sky', 'land', 'near'],
     'niflheim': ['sky', 'far', 'land', 'near'],
@@ -573,10 +573,12 @@ const _bird = [
 
 // ── Olympus ───────────────────────────────────────────────────────────────
 
-/// The mountain of the gods above the clouds: golden temples all the way
-/// round, the evening sun, a storm in the dark clouds and Pegasus.
+/// The peaks of the gods above the clouds: the temple of Zeus and Zeus on his
+/// throne, the round temple of Hestia with her fire, a waterfall, the hall of
+/// the feasts and the gate of clouds; eagles and Pegasus.
 class OlympusSky extends MythSky {
-  OlympusSky() : super(WorldId.olympus, const {'land': 0.05, 'near': 0.12});
+  OlympusSky()
+    : super(WorldId.olympus, const {'far': 0.03, 'land': 0.05, 'near': 0.12});
 
   @override
   int get ring => 1080;
@@ -586,34 +588,70 @@ class OlympusSky extends MythSky {
   double drift(String name, SkyFrame frame) =>
       name == 'near' ? frame.time * 1.5 : 0;
 
-  /// The dark clouds: their column and row in the picture.
-  static const _storms = [(205, 190), (966, 185), (648, 200), (864, 185)];
-
-  /// The fires and golden statues of the mountain and of the terraces.
+  /// Statues and finials of gold.
   static const _gold = [
-    (36, 266),
-    (52, 262),
-    (107, 390),
-    (110, 400),
-    (163, 391),
-    (188, 448),
-    (218, 390),
-    (241, 442),
-    (761, 390),
-    (866, 446),
-    (894, 470),
+    (125, 246),
+    (65, 265),
+    (178, 273),
+    (80, 347),
+    (155, 347),
+    (352, 300),
+    (545, 287),
+    (580, 305),
+    (962, 291),
+    (918, 352),
+    (1005, 352),
   ];
 
   @override
   void behind(Canvas canvas, SkyFrame frame) {
-    _lightning(canvas, frame);
     _eagles(canvas, frame);
     _pegasus(canvas, frame);
   }
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
-    if (name == 'land') _glints(canvas, frame);
+    if (name != 'land') return;
+    _hearth(canvas, frame);
+    _water(canvas, frame);
+    _glints(canvas, frame);
+  }
+
+  /// The fire of Hestia, which never goes out.
+  void _hearth(Canvas canvas, SkyFrame frame) {
+    final x = around(352, frame);
+    final foot = rowOf('land', 332, frame);
+    for (var k = 0; k < 9; k++) {
+      final life = (frame.time * 0.9 + k / 9) % 1;
+      block(
+        canvas,
+        (x + math.sin(frame.time * 5 + k * 2) * 1.6 * (1 - life)).round(),
+        foot - (life * 11).round(),
+        life < 0.5 ? 2 : 1,
+        2,
+        Color(life < 0.4 ? 0xFFFFF0B0 : 0xFFFFA83C),
+        1 - life * 0.7,
+        frame.pixel,
+      );
+    }
+  }
+
+  /// The waterfall off the green rock.
+  void _water(Canvas canvas, SkyFrame frame) {
+    final x = around(440, frame);
+    for (var k = 0; k < 16; k++) {
+      final fall = (hash01(k, 5) + frame.time * 0.6) % 1;
+      block(
+        canvas,
+        x + (hash01(k, 6) * 10).floor(),
+        rowOf('land', 368 + (fall * 44).round(), frame),
+        1,
+        3 + (hash01(k, 7) * 4).floor(),
+        Color(k.isEven ? 0xFFFFFFFF : 0xFFB4D4EC),
+        0.8 * math.sin(fall * math.pi),
+        frame.pixel,
+      );
+    }
   }
 
   /// The eagles of Zeus wheel by the sun and on the far side of the sky.
@@ -624,7 +662,7 @@ class OlympusSky extends MythSky {
         canvas,
         _bird[bird.isOdd ? 1 : (frame.time * 4 + bird).floor() % 4],
         const {'a': 0xFF6A4A2C, 'b': 0xFF3A281C},
-        around((bird < 2 ? 205 : 690) + math.cos(t) * (30 + bird * 9), frame),
+        around((bird < 2 ? 269 : 690) + math.cos(t) * (30 + bird * 9), frame),
         frame.height - 440 + (math.sin(t) * (10 + bird * 4)).round(),
         frame,
       );
@@ -648,54 +686,6 @@ class OlympusSky extends MythSky {
         column: beat % 4,
         row: beat ~/ 4,
       );
-    }
-  }
-
-  /// A bolt out of one of the dark clouds; it flashes twice.
-  void _lightning(Canvas canvas, SkyFrame frame) {
-    final bolt = MythSky.trip(frame.time, every: 5, time: 0.6, first: 2);
-    if (bolt == null) return;
-    final flash = bolt.along < 0.35 || bolt.along > 0.55 ? 1 - bolt.along : 0.0;
-    if (flash == 0) return;
-    // The storm that is in sight strikes, if there is one.
-    var (column, row) = _storms[bolt.trip % _storms.length];
-    for (final storm in _storms) {
-      final x = around(storm.$1, frame);
-      if (x > 20 && x < frame.width - 20) (column, row) = storm;
-    }
-    var x = around(column, frame).toDouble();
-    final top = frame.height - MythSky.pictureHeight + row;
-    for (var ring = 3; ring > 0; ring--) {
-      block(
-        canvas,
-        x.round() - ring * 13,
-        top - ring * 5,
-        ring * 26,
-        ring * 10,
-        const Color(0xFFFFF0C8),
-        0.09 * flash,
-        frame.pixel,
-      );
-    }
-    for (var down = 0; down < 96; down += 3) {
-      void spark(double at, int y, int wide, int color, double opacity) =>
-          block(
-            canvas,
-            at.round(),
-            y,
-            wide,
-            3,
-            Color(color),
-            opacity * flash,
-            frame.pixel,
-          );
-      spark(x - 1, top + down, 4, 0xFFFFC860, 0.5);
-      spark(x, top + down, 2, 0xFFFFFCEC, 1);
-      final fork = down - 24 - hash01(bolt.trip, 9) * 24;
-      if (fork > 0 && fork < 30) {
-        spark(x - fork * 0.9, top + down, 2, 0xFFFFE8B0, 0.8);
-      }
-      x += (hash01(bolt.trip, down, 73) - 0.5) * 8;
     }
   }
 
@@ -735,36 +725,20 @@ class AsgardSky extends MythSky {
       name == 'mist' ? frame.time * 2 : 0;
 
   /// The column of the world tree.
-  static const _tree = 675;
+  static const _tree = 688;
 
-  /// Waterfalls: a column, the first row and the last, and how wide.
-  static const _falls = [
-    (178, 394, 484, 4),
-    (189, 362, 412, 3),
-    (252, 424, 490, 2),
-    (248, 201, 230, 2),
-    (42, 298, 324, 2),
-    (922, 409, 480, 4),
-    (933, 378, 428, 3),
-    (538, 401, 470, 4),
-    (528, 370, 420, 3),
-  ];
-
-  /// Where the low sun catches on gold: spires, domes and the hall's roof.
+  /// Where the sun catches on gold: spires, watchtowers and ridges.
   static const _gold = [
-    (157, 74),
-    (163, 142),
-    (216, 137),
-    (18, 224),
-    (248, 256),
-    (111, 294),
-    (158, 380),
-    (170, 398),
-    (92, 199),
-    (114, 280),
-    (420, 280),
-    (455, 292),
-    (860, 268),
+    (132, 232),
+    (113, 272),
+    (150, 272),
+    (28, 310),
+    (238, 313),
+    (348, 318),
+    (444, 319),
+    (540, 293),
+    (549, 330),
+    (958, 280),
   ];
 
   static const _squirrel = [
@@ -792,43 +766,27 @@ class AsgardSky extends MythSky {
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     if (name != 'land') return;
-    _water(canvas, frame);
+    _bridge(canvas, frame);
     _glints(canvas, frame);
     _worldTree(canvas, frame);
     _ravens(canvas, frame);
   }
 
-  void _water(Canvas canvas, SkyFrame frame) {
-    for (final (i, (column, top, bottom, wide)) in _falls.indexed) {
-      final x = around(column, frame);
-      if (x + wide < 0 || x >= frame.width) continue;
-      for (var k = 0; k < (bottom - top) ~/ 6; k++) {
-        final fall = (hash01(i, k, 5) + frame.time * 0.55) % 1;
-        block(
-          canvas,
-          x + (hash01(i, k, 6) * wide).floor(),
-          rowOf('land', top + (fall * (bottom - top - 6)).round(), frame),
-          1,
-          3 + (hash01(i, k, 7) * 4).floor(),
-          Color(k.isEven ? 0xFFFFFFFF : 0xFFD4E4F0),
-          0.7 * math.sin(fall * math.pi),
-          frame.pixel,
-        );
-      }
-      // Spray where it goes into the mist.
-      for (var k = 0; k < 5; k++) {
-        final life = (frame.time * 0.4 + k / 5) % 1;
-        block(
-          canvas,
-          x + ((hash01(i, k, 8) - 0.3) * wide * 2 + life * 3).round(),
-          rowOf('land', bottom - (life * 9).round(), frame),
-          2,
-          2,
-          const Color(0xFFF2F4F6),
-          0.4 * (1 - life),
-          frame.pixel,
-        );
-      }
+  /// Light runs down Bifrost, the bridge from the city gate.
+  void _bridge(Canvas canvas, SkyFrame frame) {
+    for (var k = 0; k < 14; k++) {
+      final way = (hash01(k, 5) + frame.time * 0.12) % 1;
+      final across = hash01(k, 6);
+      block(
+        canvas,
+        around(121 - way * 8 + across * (19 + way * 22), frame),
+        rowOf('land', 382 + (way * 44).round(), frame),
+        1,
+        2 + (way * 2).floor(),
+        const Color(0xFFFFFFFF),
+        0.75 * math.sin(way * math.pi),
+        frame.pixel,
+      );
     }
   }
 
@@ -858,7 +816,7 @@ class AsgardSky extends MythSky {
         'k': 0xFF1C100C,
       },
       around(_tree + 3 + (math.sin(run * 40) * 3).round(), frame),
-      rowOf('land', 460 - ((up ? run : 1 - run) * 300).round(), frame),
+      rowOf('land', 366 - ((up ? run : 1 - run) * 200).round(), frame),
       frame,
       flip: !up,
     );
@@ -868,13 +826,13 @@ class AsgardSky extends MythSky {
         canvas,
         around(
           _tree -
-              110 +
-              hash01(k, 62) * 200 +
-              life * 60 +
+              85 +
+              hash01(k, 62) * 150 +
+              life * 40 +
               math.sin(life * 14 + k) * 6,
           frame,
         ),
-        rowOf('land', 210 + (life * 240).round(), frame),
+        rowOf('land', 250 + (life * 130).round(), frame),
         k.isEven ? 2 : 1,
         1,
         Color(_leaves[k % 4]),
@@ -892,7 +850,7 @@ class AsgardSky extends MythSky {
         canvas,
         _bird[(frame.time * 6 + bird * 2).floor() % 4],
         const {'a': 0xFF3E4258, 'b': 0xFF14141E},
-        around((bird < 2 ? 190 : 560) + math.sin(t) * 62, frame),
+        around((bird < 2 ? 132 : 688) + math.sin(t) * 62, frame),
         frame.height - 420 + bird % 2 * 26 + (math.sin(t * 2.3) * 12).round(),
         frame,
       );
@@ -1809,22 +1767,22 @@ class SandsSky extends MythSky {
   @override
   int get ring => 1080;
 
-  /// The far bank of the river: a column and the row where water begins.
+  /// The near bank of the river: a column and the row where the sand begins.
   static const _bank = [
-    (0, 384),
-    (50, 372),
-    (107, 368),
-    (143, 354),
-    (178, 343),
-    (228, 327),
-    (270, 316),
+    (-150, 390),
+    (-80, 402),
+    (0, 406),
+    (110, 419),
+    (220, 412),
+    (300, 397),
+    (345, 389),
   ];
 
-  /// The road past the market stalls.
-  static const _road = [(184, 523), (217, 506), (240, 482), (263, 455)];
+  /// The path past the Sphinx and the temples.
+  static const _road = [(380, 424), (500, 419), (620, 415), (790, 419)];
 
-  /// The crest of the dune the caravan follows.
-  static const _dune = [(420, 319), (600, 315), (720, 331), (850, 326)];
+  /// The way of the caravan, behind it.
+  static const _dune = [(420, 407), (600, 403), (720, 404), (850, 407)];
 
   static const _camel = [
     [
@@ -1891,51 +1849,21 @@ class SandsSky extends MythSky {
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     if (name == 'land') {
-      _flags(canvas, frame);
       _smoke(canvas, frame);
       _glitter(canvas, frame);
-      _sail(canvas, frame, 'boat_1', from: 22, line: 393, deck: 38, speed: 3.4);
-      _sail(
-        canvas,
-        frame,
-        'boat_2',
-        from: 132,
-        line: 424,
-        deck: 44,
-        speed: 4.4,
-      );
-      _sail(canvas, frame, 'boat_3', from: 2, line: 430, deck: 51, speed: 4.4);
+      _sail(canvas, frame, 'boat_1', from: 0, line: 392, deck: 38);
+      _sail(canvas, frame, 'boat_2', from: 143, line: 396, deck: 44);
+      _sail(canvas, frame, 'boat_3', from: 286, line: 399, deck: 51);
     }
-    if (name == 'land') _caravan(canvas, frame);
-    if (name == 'near') _walkers(canvas, frame);
-  }
-
-  /// Red pennants on the masts before the temple gate.
-  void _flags(Canvas canvas, SkyFrame frame) {
-    final foot = rowOf('land', 270, frame);
-    for (final mast in const [53, 63, 86, 94]) {
-      final x = around(mast, frame);
-      block(canvas, x, foot - 9, 1, 9, const Color(0xFF4A2C1A), 1, frame.pixel);
-      for (var i = 0; i < 5; i++) {
-        block(
-          canvas,
-          x + 1 + i,
-          foot -
-              9 +
-              (math.sin(frame.time * 5 - i * 0.6 + mast) * i * 0.16).round(),
-          1,
-          i < 4 ? 3 : 2,
-          Color(i < 3 ? 0xFFE04A30 : 0xFFB8322A),
-          1,
-          frame.pixel,
-        );
-      }
+    if (name == 'land') {
+      _caravan(canvas, frame);
+      _walkers(canvas, frame);
     }
   }
 
   /// Smoke from the hearths of the town.
   void _smoke(Canvas canvas, SkyFrame frame) {
-    for (final (x, y) in const [(161, 276), (201, 272)]) {
+    for (final (x, y) in const [(12, 358), (289, 358)]) {
       for (var k = 0; k < 9; k++) {
         final life = (frame.time * 0.09 + k / 9) % 1;
         block(
@@ -1955,17 +1883,16 @@ class SandsSky extends MythSky {
   /// The evening light on the ripples.
   void _glitter(Canvas canvas, SkyFrame frame) {
     for (var k = 0; k < 104; k++) {
-      final x = hash01(k, 21) * 590 - 190;
-      // The river goes on in a mirror image on both sides.
-      final top = _along(_bank, x > 270 ? 540 - x : x.abs()) + 5;
-      final y = top + hash01(k, 22) * (486 - top);
+      final x = hash01(k, 21) * 460 - 135;
+      const top = 384;
+      final y = top + hash01(k, 22) * (_along(_bank, x) - top - 2);
       final shine = math.sin(frame.time * (1 + hash01(k, 23)) + k * 1.9);
       if (shine < 0.1) continue;
       block(
         canvas,
         around(x + math.sin(frame.time * 0.5 + k) * 3, frame),
         rowOf('land', y.round(), frame),
-        2 + ((y - 300) / 40 + hash01(k, 24) * 3).round(),
+        1 + ((y - top) / 14 + hash01(k, 24) * 3).round(),
         1,
         Color(k % 3 == 0 ? 0xFFF4D9A4 : 0xFFA9C6C8),
         shine * 0.55,
@@ -1974,9 +1901,8 @@ class SandsSky extends MythSky {
     }
   }
 
-  /// A boat that sails down the river and, once out of sight behind the reeds,
-  /// comes round again. It starts at column
-  /// [from], floats on row [line] and its picture reaches [deck] rows up.
+  /// A boat that sails down the river, fades away and comes round again. It
+  /// starts [from] so many columns on, floats on row [line] and its picture reaches [deck] rows up.
   void _sail(
     Canvas canvas,
     SkyFrame frame,
@@ -1984,20 +1910,23 @@ class SandsSky extends MythSky {
     required int from,
     required int line,
     required int deck,
-    required double speed,
   }) {
     final boat = art![name];
-    const first = -200, last = 262;
-    final way = (from - first + frame.time * speed) % (last - first);
+    const first = -125, last = 304;
+    // All of them go equally fast, so that none sails through another.
+    const speed = 3.6;
+    final way = (from + frame.time * speed) % (last - first);
     final shown = math.min(way, last - first - way) / 24;
     final opacity = shown.clamp(0.0, 1.0);
     final x = around(first + way, frame);
     final water = rowOf('land', line, frame);
+    // The sand is not wet.
+    final depth = _along(_bank, first + way + boat.width / 2) - line - 1;
     final bob = (math.sin(frame.time * 1.1 + from) * 0.8).round();
     // Its image in the water, broken up by the ripples.
     for (var row = 0; row < 22; row++) {
       final source = deck - 1 - row * 2;
-      if (source < 0) break;
+      if (source < 0 || row > depth) break;
       part(
         canvas,
         boat,
@@ -2064,13 +1993,13 @@ class SandsSky extends MythSky {
     }
   }
 
-  /// People on the road along the market.
+  /// People on the path past the monuments.
   void _walkers(Canvas canvas, SkyFrame frame) {
     final first = _road.first.$1, last = _road.last.$1;
     for (var k = 0; k < 4; k++) {
-      final way = (frame.time * (0.03 + 0.006 * k) + k * 0.27) % 1;
+      final way = (frame.time * (0.007 + 0.0015 * k) + k * 0.27) % 1;
       final x = first + (last - first) * (k.isEven ? way : 1 - way);
-      final foot = rowOf('near', (_along(_road, x) + k * 2).round(), frame);
+      final foot = rowOf('land', (_along(_road, x) + k * 2).round(), frame);
       for (var i = 1; i < 6; i++) {
         block(
           canvas,

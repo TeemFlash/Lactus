@@ -34,19 +34,28 @@ PixelImage mythGround({
 
   // Hollows: a few long ovals with ragged edges.
   final hollows = <(double, double, double, double)>[];
-  for (var i = 0; i < 9; i++) {
+  final many = 9 * math.max(1, width ~/ 270);
+  for (var i = 0; i < many; i++) {
     hollows.add((
       (i * 0.382 + 0.17) % 1 * width,
-      46.0 + i * 24 + random.nextInt(10),
+      46.0 + i % 9 * 24 + random.nextInt(10),
       20.0 + random.nextInt(22),
       8.0 + random.nextInt(6),
     ));
   }
+  // Only those near a column are looked at.
+  final near = [
+    for (var x = 0; x < width; x++)
+      [
+        for (final oval in hollows)
+          if ((x - oval.$1).abs() < oval.$3 * 1.3) oval,
+      ],
+  ];
   bool hollow(int x, int y) {
     if (x < 0 || x >= width || y - tops[x] < 26) return false;
     final down = y - tops[x];
     final ragged = field(x, y, 6, 5, 4) * 0.7 - 0.35;
-    for (final (cx, cy, rx, ry) in hollows) {
+    for (final (cx, cy, rx, ry) in near[x]) {
       final u = (x - cx) / rx;
       // A flat floor, a round ceiling.
       final v = (down - cy) / (down > cy ? ry * 0.6 : ry);
@@ -110,7 +119,7 @@ PixelImage mythGround({
   }
 
   // Ore in small clumps, each with a dark rim.
-  for (var i = 0; i < 26; i++) {
+  for (var i = 0; i < width ~/ 10; i++) {
     final cx = random.nextInt(width);
     final cy = tops[cx] + 18 + random.nextInt(height);
     final size = 2 + random.nextInt(3);

@@ -143,22 +143,21 @@ void main() {
 
   for (final left in [true, false]) {
     test(
-      '${left ? 'left' : 'right'} wall reflects overshoot and restitution',
+      'there is no wall at the ${left ? 'left' : 'right'} of the screen',
       () {
         session.islands.clear();
         launch();
-        final start = left ? 0.41 : 9.59;
         final speed = left ? -GameConfig.vMax : GameConfig.vMax;
-        final edge = left ? GameConfig.ballRadius : 10 - GameConfig.ballRadius;
+        final start = left ? 0.1 : 9.9;
         session.ball.position = Vec2(start, 12);
         session.ball.velocity = Vec2(speed, 0);
-        session.update(GameConfig.fixedDt);
+        session.update(GameConfig.fixedDt * 6);
         expect(
           session.ball.position.x,
-          closeTo(2 * edge - (start + speed * GameConfig.fixedDt), 1e-12),
+          closeTo(start + speed * GameConfig.fixedDt * 6, 1e-9),
         );
-        expect(session.ball.velocity.x, -speed * GameConfig.wallRestitution);
-        expect(session.wallBounces, 1);
+        expect(session.ball.velocity.x, speed);
+        expect(session.wallBounces, 0);
       },
     );
   }
@@ -183,35 +182,25 @@ void main() {
     },
   );
 
-  for (final left in [true, false]) {
-    test(
-      'preview matches flight through a ${left ? 'left' : 'right'} wall bounce',
-      () {
-        session.islands.clear();
-        final drag = Vec2(left ? 2.4 : -2.4, -1.8);
-        session.beginAim(const Vec2.zero());
-        session.moveAim(drag);
-        final preview = session.previewTrajectory();
-        expect(preview, hasLength(GameConfig.previewDots));
-        session.releaseAim(drag);
-
-        for (final point in preview) {
-          session.update(GameConfig.previewStep);
-          expect(
-            point.x,
-            inInclusiveRange(
-              GameConfig.ballRadius,
-              GameConfig.worldWidth - GameConfig.ballRadius,
-            ),
-          );
-          expect(session.ball.position.x, closeTo(point.x, 1e-10));
-          expect(session.ball.position.y, closeTo(point.y, 1e-10));
-        }
-        expect(session.wallBounces, 1);
-        expect(session.state, GameState.flying);
-      },
-    );
-  }
+  test('preview matches a flight out over the side of the screen', () {
+    for (final side in [-1, 1]) {
+      session
+        ..reset()
+        ..islands.clear();
+      final drag = Vec2(side * 2.4, -1.8);
+      session.beginAim(const Vec2.zero());
+      session.moveAim(drag);
+      final preview = session.previewTrajectory();
+      expect(preview, hasLength(GameConfig.previewDots));
+      session.releaseAim(drag);
+      for (final point in preview) {
+        session.update(GameConfig.previewStep);
+        expect(session.ball.position.x, closeTo(point.x, 1e-10));
+        expect(session.ball.position.y, closeTo(point.y, 1e-10));
+      }
+      expect(session.wallBounces, 0);
+    }
+  });
 
   test('resize cancels aiming and preserves an existing flight', () {
     session.beginAim(const Vec2.zero());

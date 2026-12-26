@@ -1,7 +1,7 @@
 """Ice Peak on a winter night: a village under the snow with its fir lit up,
 reindeer that wait for the sleigh, a stave church, a lake with skaters and a
 fisherman at his hole, a white bear and her cub, monkeys in a hot spring, an
-observatory, a cable car, a wolf on a crag, a family of snowmen and an igloo.
+observatory, a cable car, a wolf, a family of snowmen and an igloo.
 The northern lights and the sleigh itself are drawn by the game."""
 
 from norse import *
@@ -558,19 +558,7 @@ for k, (which, t, look) in enumerate(
         facing(850, 0.6),
     )
 
-# --- A wolf on a crag howls at the moon.
-crag = s.look("crag", "34445E", "7084A4", 0.3, bump=1)
-for column, far, high, r in ((930, 26, 12, 4.5), (560, 90, 40, 16), (735, 120, 46, 20)):
-    s.put(
-        "land",
-        s.mesh(cliff(high, r, int(column), top=0.5, foot=1.6, jag=0.4), crag),
-        stand(column, far, -2),
-    )
-    s.put(
-        "land",
-        s.mesh(cliff(0.9, r * 0.56, int(column) + 1, foot=1.05), cap),
-        stand(column, far, high - 2.4),
-    )
+# --- A wolf howls at the moon.
 wolf = (
     Shape()
     .ball((1.0, 0.42, 0.5), (0, 0, 1.55))
@@ -589,11 +577,10 @@ for y in (-0.16, 0.16):
 s.put(
     "land",
     s.mesh(wolf, s.look("pelt", "4A5068", "A4AEC4", 1.2)),
-    stand(930, 26, 10.3),
+    stand(930, 24, -0.1),
     facing(930, 0.1),
     1.25,
 )
-s.lamp(stand(930, 21, 15), 500, (0.8, 0.9, 1), 1)
 
 # --- Snowmen, an igloo and a fox.
 for column, far, size, coat in ((968, 15, 1.1, 0), (985, 14, 0.8, 2), (997, 13.4, 0.55, 1)):
@@ -742,4 +729,5 @@ s.render(
         over(image, mask, np.float32(night)) if name == "sky" else (image, mask)
     ),
     color=1.15,
+    thin=("land", "near"),
 )

@@ -613,7 +613,7 @@ for k in range(22):
     way = np.array((math.cos(a) * math.cos(up), math.sin(a) * math.cos(up), math.sin(up)))
     agave.tube([(0, 0, 0), way * 0.75, way * 1.6 + (0, 0, 0.1)], (0.17, 0.2, 0.01), 0, 5)
 agave = s.mesh(agave, s.look("agave", "4E8A7A", "96C4A0", 1.5))
-for k in range(60):
+for k in range(22):
     column_, far = ((880, 60), (1010, 40), (690, 16), (330, 20))[k % 4]
     s.put(
         "land",
@@ -732,4 +732,5 @@ s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: over(image, mask, dawn) if name == "sky" else (image, mask),
     color=1.15,
+    thin=("land", "near"),
 )

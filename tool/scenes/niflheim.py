@@ -478,8 +478,8 @@ for k, (column, far, high) in enumerate(
         facing(column),
     )
 groups = [s.mesh(crystals(k, 11), (blue, clear)[k % 2]) for k in range(6)]
-for k in range(120):
-    column, far = dice.rand() * ROUND, 14 * (7 ** dice.rand())
+for k in range(44):
+    column, far = dice.rand() * ROUND, 18 * (7 ** dice.rand())
     spot = stand(column, far, -0.2)
     if (
         spot[2] < -EYE - 0.6
@@ -548,11 +548,14 @@ pale = heaven(
     ((-160, "4E7EA8"), (0, "7CAACC"), (160, "AECFE2"), (260, "D6E8F2"), (480, "DCECF4")),
     ((300, 120, 60, "FFFFFF", 0.95), (300, 120, 190, "F4FAFF", 0.5)),
 )
-y, x = np.mgrid[-OVER:TALL, 0:ROUND].astype(np.float32)
-turn = x / ROUND * math.tau
-band = ringed(x, y, 190, 48, 31, 5) + 0.35 * np.sin(y / 26 + 3 * np.sin(turn * 2))
-share = (smooth(band, 0.05, 0.8) * 0.42)[..., None]
-pale = pale * (1 - share) + np.array((255, 251, 244)) * share
+clouds(
+    s,
+    "sky",
+    s.look("fleece", "FFFFFF", "FFFFFF"),
+    [(70, 70, 120, 0.3), (420, 40, 150, 0.35), (600, 120, 110, 0.25), (780, 60, 130, 0.3)]
+    + [(930, 130, 120, 0.25)],
+    7,
+)
 world_tree(
     s, "sky", s.look("deep", ""), 150, 24, -30, 460, 7, 9, ((150, 170, 210), (290, 160, 260))
 )
@@ -562,4 +565,5 @@ s.render(
         over(image, mask, np.float32(pale)) if name == "sky" else (image, mask)
     ),
     color=1.15,
+    thin=("land", "near"),
 )

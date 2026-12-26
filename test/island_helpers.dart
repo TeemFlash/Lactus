@@ -58,9 +58,9 @@ Vec2 dragOnto(
         final rules = core.rules;
         if (rules.moves ||
             rules.springs ||
+            target.realm != core.realm ||
             rules.windy ||
             rules.swims ||
-            rules.wraps ||
             core.world == WorldId.moon) {
           if (core.predictRest(drag)?.island == target) return drag;
           continue;
@@ -115,7 +115,7 @@ int settle(GameSession core, {int limit = 2400}) {
 /// returns the island it was aimed at. With [roll] false it lands on the
 /// aimed point rather than coming to rest there.
 Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
-  final target = core.nextIsland!;
+  var target = core.nextIsland!;
   var drag = const Vec2.zero();
   // Where the wind turns or the islands glide, a player waits for the moment.
   for (var wait = 0; ; wait++) {
@@ -123,8 +123,10 @@ Island jumpToNext(GameSession core, {double offset = 0, bool roll = true}) {
       drag = dragOnto(core, target, offset: offset, roll: roll);
       break;
     } on StateError {
-      if (wait == 8 || !(core.rules.windy || core.rules.moves)) rethrow;
-      core.update(0.5);
+      if (wait == 40 || !(core.rules.windy || core.rules.moves)) rethrow;
+      core.update(0.25);
+      // In a row that turns, another island may have come nearer.
+      target = core.nextIsland!;
     }
   }
   core.beginAim(const Vec2.zero());

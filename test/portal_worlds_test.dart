@@ -25,14 +25,13 @@ void main() {
     game.update(GameConfig.cameraTime + 0.05);
   }
 
-  /// Throws the ball sideways through the middle of the open portal.
+  /// Throws the ball upwards through the middle of the open portal.
   void flyIntoPortal() {
     final portal = game.portal!;
-    final side = portal.x > GameConfig.worldWidth / 2 ? -1.0 : 1.0;
     game.beginAim(const Vec2.zero());
     game.releaseAim(const Vec2(0, -3));
-    game.ball.position = Vec2(portal.x - side * 1.5, portal.y);
-    game.ball.velocity = Vec2(side * 20, 0);
+    game.ball.position = Vec2(portal.x, portal.y - 0.3);
+    game.ball.velocity = const Vec2(0, 12);
     for (var i = 0; i < 20 && game.state == GameState.flying; i++) {
       game.update(GameConfig.fixedDt);
     }
@@ -116,14 +115,25 @@ void main() {
     climbToEnd(game);
     final end = game.standing!;
     expect(end.end, isTrue);
-    // No more islands: the only way on is the portal.
-    expect(game.islands.where((island) => island.top > end.top), isEmpty);
+    // No more islands: the only way on is through a portal. One hangs over
+    // each island at the end, and they lead to different worlds.
+    expect(game.islands.where((island) => island.road > end.road), isEmpty);
     expect(game.islandsLeft, 0);
-    final portal = game.portal!;
-    expect(portal.destination, isNot(WorldId.home));
-    expect(portal.closesAt, isNull);
-    expect(portal.x, end.x);
-    expect(portal.y, closeTo(end.top + GameConfig.endPortalRise, 1e-9));
+    final ends = game.islands.where((island) => island.end);
+    expect(ends, hasLength(GameConfig.ringSides));
+    expect(game.portals, hasLength(GameConfig.ringSides));
+    expect({
+      for (final portal in game.portals) portal.destination,
+    }, hasLength(GameConfig.ringSides));
+    for (final portal in game.portals) {
+      expect(portal.destination, isNot(WorldId.home));
+      expect(portal.closesAt, isNull);
+      final under = ends.firstWhere(
+        (island) => (island.x - portal.x).abs() < 1e-6,
+      );
+      expect(portal.y, closeTo(under.top + GameConfig.endPortalRise, 1e-9));
+    }
+    expect((game.portal!.x - end.x).abs(), lessThan(1e-6));
     expect(end.cracked, isFalse, reason: 'the end of a road never crumbles');
   });
 
@@ -473,6 +483,7 @@ void main() {
     final portal = game.openPortal();
     game.beginAim(const Vec2.zero());
     game.releaseAim(const Vec2(0, -3));
+    game.islands.clear();
     game.ball.position = Vec2(portal.x, portal.y - 2.5);
     game.ball.velocity = const Vec2(0, 500);
     game.update(GameConfig.fixedDt);
@@ -517,7 +528,6 @@ void main() {
         checked++;
         final at = Vec2(stray.x, stray.y);
         expect((at - core.ball.position).length, inInclusiveRange(2.0, 2.8));
-        expect(stray.x, inInclusiveRange(1, GameConfig.worldWidth - 1));
         // Straight at it, with the drop on the way made up for.
         final off = at - core.ball.position;
         final speed = core.launchSpeed * 0.9;

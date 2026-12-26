@@ -474,4 +474,8 @@ for k in range(30):
             facing(column_, dice.randn() * 0.4),
             0.8,
         )
-s.render(("sky", "land", "near"), color=1.2)
+s.render(
+    ("sky", "land", "near"),
+    color=1.2,
+    thin=("land", "near"),
+)

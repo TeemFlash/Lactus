@@ -32,6 +32,8 @@ The floating islands are not pictures. `lib/game/art/island_pixels.dart` generat
 
 `home.jpg` and `home_ground.webp` come from the owner's Gemini picture: the islands at the top were painted out with the surrounding sky, the hill was cut onto its own transparent layer, and the sky behind the hill was filled in.
 
+`python3 tool/pixel_home.py` carries both on all the way round: `home_sky.png` and `home_land.png` are 1080 columns wide. The first 270 are the picture; the rest is new sky, clouds, meadow, trees and bushes in its colours, nothing of it mirrored. Its ground line is the one in `terrain.dart`.
+
 ## Ice Peak, the Moon, the Ember Lands and the Wizard Stadium
 
 These worlds keep the island shapes of each seed and paint them in their own style (`IslandStyle` in `island_pixels.dart`): on Ice Peak a snow cap over glacier ice crossed by a lattice of bright cracks that flare white where they meet, with icicles, snowy pines and crystals; in the Ember Lands an ash-grey crust with glowing seams over dark stone, lava veins and drips, small fires and charred trees. Over the Moon the islands are ten kinds of things (`moon_objects.dart`): a sofa, a watch, a suitcase, a toaster, a town under glass, a sleeper, a telephone, a bowler hat, a snail and a croissant. They, the flag and Baron Crater are drawn at two pixels to the art pixel. The things and the Baron are built from smooth shapes that `FormPainter` (`forms.dart`) rounds off, lights from the upper left and dithers. Each paints itself at any width and marks which of its pixels are solid; flames, aerials and feet are not. None has a level top: the top row of the solid pixels is the outline the ball lands on. The seed picks the object, and the game never puts the same one twice in a row. The Wizard Stadium has no islands. A cracked island in any world gets dark zigzag cracks with a lit lip and chips missing from its underside, and breaks into 3×3 pixel blocks that fall and fade.
@@ -39,9 +41,9 @@ These worlds keep the island shapes of each seed and paint them in their own sty
 The scenery of Ice Peak and the Ember Lands is a panorama from `tool/scenes` (see below); what moves in it is drawn in code on the same grid of 27 pixels a unit, by `ice_sky.dart` and `fire_sky.dart` in `lib/game/art/`:
 
 - **Ice Peak**: three curtains of northern lights, cut a strip a column from a soft curtain of rays, whose hem folds and sways; snow in two depths; smoke from the chimneys, lamps on the fir, steam over the hot spring; Santa's sleigh every 26 seconds. Frost creeps in from the edges on the way in.
-- **Ember Lands**: four craters, so that one is in sight wherever the player looks. Each breathes and smokes in a seamless loop and, in an eruption, throws up a fountain of lava, bombs and an ash column; geysers, embers and ash. In front rises the lava: a heat glow, a wavy bright surface, bubbles that pop and rafts of crust. Tongues of flame lick up on the way in.
+- **Ember Lands**: four craters. Two are awake: a column of smoke stands over each in a seamless loop and, in an eruption, it throws up a fountain of lava, bombs and an ash column; geysers, embers and ash. In front rises the lava: a heat glow, a wavy bright surface, bubbles that pop and rafts of crust. Tongues of flame lick up on the way in.
 
-The Moon is drawn in code while the ball is in play (`MoonSky` in `world_skies.dart`): the real sky (`star_data.dart`, made by `tool/moon_stars.py`; 766 stars down to magnitude 5.6 round the Earth in Aries, sized by brightness, coloured by B-V and steady, nine faint constellations, the Milky Way in two dithered tones), the turning Earth and a second one that runs into it after 26 seconds, the grey ground (`moon_ground.dart`), Baron Crater beside his teapot rocket (`castaway.dart`) and the flag of Kazakhstan. LOOK AROUND shows `MoonAround` instead: the panorama of `tool/scenes/moon.py` under the whole real sky (`stars.py`), with the same Earths, flag and Baron in it. A star iris closes on the way in.
+The sky and ground of the Moon are drawn in code (`MoonSky` in `world_skies.dart`): the real sky (`star_data.dart`, made by `tool/moon_stars.py`; 766 stars down to magnitude 5.6 round the Earth in Aries, sized by brightness, coloured by B-V and steady, nine faint constellations, the Milky Way in two dithered tones), the turning Earth and a second one that runs into it after 26 seconds, the grey ground (`moon_ground.dart`), Baron Crater beside his teapot rocket (`castaway.dart`) and the flag of Kazakhstan. `MoonAround` shows them with the panorama of `tool/scenes/moon.py` under the whole real sky (`stars.py`), with the same Earths, flag and Baron in it. A star iris closes on the way in.
 
 The Earth (`assets/images/earth.png`) is drawn by `tool/pixel_earth.py`: 120 frames of 84-pixel planet in 88×88 cells, 12 columns. The coastlines are a 512×256 mask from Natural Earth's public domain 1:110m land polygons (`tool/data/earth_land.png`, rebuilt with `--mask-from`). Land is coloured by latitude (forest, desert, tundra, ice), the clouds come from layered noise with dithered edges, the day side is lit from the upper left like the rest of the game, and the night side shows city lights. It stays put in the upper right while the ball climbs, as a far away planet would. The same script draws the other Earth (`other_earth.png`, 66 pixels across, mirrored coastlines, its own colours, turning the other way) and the impact between them (`impact.png`, 200×160: 20 frames of the crash, played once, then a 24-frame loop of the seam of lava and its cracks) and the pieces of crust (`shards.png`, 14 kinds in 16 steps of a turn).
 
@@ -53,7 +55,7 @@ The ball and the portals are drawn on the same grid: 27 art pixels per world uni
 
 ![The eight worlds of myth](screenshots/myth_worlds.png)
 
-Olympus, Asgard, Atlantis, the Underworld, the Sands of Ra, the Sky of Tengri, the Land of Spirits and the City of the Sun follow old myths, not any film or game. Their layers and the moving things are in `assets/worlds/myth/`, on the art grid of the home world: 270 pixels across the screen, 1080 once round, small palettes. Three are made from pictures of the owner (below); the others are scenes of our own.
+Olympus, Asgard, Atlantis, the Underworld, the Sands of Ra, the Sky of Tengri, the Land of Spirits and the City of the Sun follow old myths, not any film or game. Their layers and the moving things are in `assets/worlds/myth/`, on the art grid of the home world: 270 pixels across the screen, 1080 once round, small palettes. All are scenes of our own.
 
 ### Scenes
 
@@ -67,6 +69,10 @@ bl/bin/python tool/scenes/atlantis.py --draft --only land   # a quick look
 
 `SCENES_OUT=<folder>` puts the pictures elsewhere. `moon.py` also needs `SKY=<folder>` with the d3-celestial files named in `tool/moon_stars.py`. `kit.py` holds the camera, ground, clouds and materials, `parts.py` trees, columns, people and boulders, `norse.py` what the realms of Asgard share, above all the trunk of the world tree at column 206.
 
+`finish` in `kit.py` turns a render into pixel art. The render says which thing each pixel shows and how far it is; a pixel of the grid takes its colour from one thing alone, specks are dropped, and the nearer thing gets a dark rim wherever it stands before something far behind it, so that things stay apart. `thin_out` leaves out small things that would stand in front of others. Clouds are painted on the grid itself (`clouds`, `cloud_bank`). `--again` paints from the last renders without rendering anew.
+
+Rules the owner set: nothing mirrored or repeated round the ring, few things with room between them, nothing on top of something else.
+
 The first view shows columns 0 to 270, so the landmark belongs there; the rest of the ring holds the small things worth finding. What moves is drawn over it by the sky of that world: craters, lamps and chimneys are given by column and row, so move them when the scene changes.
 
 ![All the worlds, all the way round](screenshots/panoramas.png)
@@ -79,8 +85,9 @@ What each world follows:
 
 | World | What the drawing follows |
 | --- | --- |
-| Olympus | A temple with columns all round and a low gable, on a mountain above the clouds; the eagles and the bolts of Zeus; Pegasus |
-| Asgard | The Eddas: a city of gold; the rainbow as the bridge of the gods; a hall roofed with shields, with many doors and an eagle over it; two ravens; Ratatoskr on the trunk of the world tree. The runes on the islands are real ones |
+| Olympus | Homer and Pausanias: a Doric temple with columns all round and a low gable; Hestia's fire in a round temple; Zeus of Olympia on his throne with sceptre and Victory; the gate of clouds that the Hours keep; eagles, Pegasus |
+| Asgard | The Eddas: a city of gold; the rainbow as the bridge of the gods; Valhalla roofed with shields; Heimdall's tower and horn; the world tree with Ratatoskr; Idunn's apples; Thor's hall, after the stave churches; two ravens. The runes on the islands are real ones |
+| Sands of Ra | The three pyramids of Giza, a pylon with flag masts, the Nile, the Great Sphinx (nose lost, no beard), Djoser's step pyramid with six steps, Abu Simbel with its four seated kings, the Colossi of Memnon |
 | Atlantis | Plato's *Critias*: rings of wall in bronze, tin and orichalcum, of white, black and red stone; a silver temple with gold pinnacles; a golden Poseidon with his sea horses |
 | Underworld | Homer, Hesiod and Virgil: the palace of Hades, Cerberus with a snake for a tail, Charon's landing, the white cypress by Lethe, asphodel, Elysium, Tartarus with the burning Phlegethon, Sisyphus, Tantalus, Ixion |
 | Sky of Tengri | Baiterek with Samruk's golden egg on top and the serpent Aidahar about it; Khan Tengri; round-domed Kazakh yurts; the balbals, stone men holding a cup, before their mounds; rock drawings; a golden eagle |
@@ -88,23 +95,13 @@ What each world follows:
 | City of the Sun | The Mexica, not the Maya: Tenochtitlan on its lake, the Great Temple with two stairs and the shrines of Tlaloc (blue) and Huitzilopochtli (red), the round temple of the Wind, the ball court with stone rings, floating gardens, the eagle on its cactus, Popocatépetl and Iztaccíhuatl behind; the Sun Stone with its four past suns, 20 day signs and two fire serpents |
 | The realms of the world tree | Snorri and the Eddas; the head of each script in `tool/scenes` names what stands there |
 
-The Sands of Ra have a picture of their own, also from the owner. `python3 tool/pixel_egypt.py <picture>` brings it onto the grid with one palette of 64 colours and cuts it into sky, pyramids, town with the river, and near bank. It fills in what the layers and the boats hid, so that the layers can move apart and the boats can sail.
+The boats on the Nile (`boat_1.png` to `boat_3.png`) are cut from a picture of the owner by `tool/pixel_egypt.py`; the rest of what that tool makes is no longer used.
 
-![Egypt all the way round](screenshots/egypt_panorama.png)
-
-Olympus is made the same way from the owner's third picture: `python3 tool/pixel_olympus.py <picture>`. The picture is tall and narrow, so the tool draws on what it leaves out: the long side of the temple and the rock below it, the sun, a second temple far off, terraces that rise out of the clouds elsewhere, and clouds that meet on the far side. The bank of cloud nearest the player drifts by itself (`drift` in `OlympusSky`). What these tools share is in `tool/panorama.py`.
-
-![Olympus all the way round](screenshots/olympus_panorama.png)
-
-Asgard is the third one: `python3 tool/pixel_asgard.py <picture>`. At the edges of the picture the city goes on in a mirror image and sinks into mist, which the tool rolls out all the way round in the picture's colours. The hall of the slain and the world tree are kept from the first Asgard, in `tool/asgard_hall.png` and `tool/asgard_tree.png`. The mist in front is a layer of its own and drifts.
-
-![Asgard all the way round](screenshots/asgard_panorama.png)
-
-The climb to it goes through the eight other realms of the world tree, whose trunk stands in each of them. `Realm` in `worlds.dart` lists them from the roots up, with their rules; `RealmSky` in `myth_skies.dart` moves them. A realm is a `Realm`, its island style in `islandStyleOf`, its scene and pictures, a `RealmSky` and a name in `realmName`.
+The climb to Asgard goes through the eight other realms of the world tree, whose trunk stands in each of them. `Realm` in `worlds.dart` lists them from the roots up, with their rules; `RealmSky` in `myth_skies.dart` moves them. A realm is a `Realm`, its island style in `islandStyleOf`, its scene and pictures, a `RealmSky` and a name in `realmName`.
 
 ![The nine realms](screenshots/realms.png)
 
-The layers of a panorama are 1080 columns wide and join up with themselves: `MythSky.ring` says so, `SkyFrame.turn` turns them, and `MythSky.around` places what moves among them. Egypt's picture is the first quarter; the tool builds the rest from its pieces, with dunes, the Sphinx, and on the horizon the step pyramid of Saqqara and the Red and the Bent Pyramid of Dahshur. `ui/look_around.dart` is the view that a finger turns.
+The layers of a panorama are 1080 columns wide and join up with themselves: `MythSky.ring` says so, `SkyFrame.turn` turns them, and `MythSky.around` places what moves among them. `ui/look_around.dart` is the view that a finger turns.
 
 | File in `lib/game/art/` | What it draws |
 | --- | --- |

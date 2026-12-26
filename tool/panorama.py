@@ -1,6 +1,6 @@
-"""What tool/pixel_egypt.py and tool/pixel_olympus.py share: bringing a
-picture of the owner's onto the art grid, 270 pixels across, and into layers
-that go all the way round the viewer, 1080 columns."""
+"""Shared by the tools that paint scenery: bringing a picture onto the art grid,
+270 pixels across, and into layers that go all the way round the viewer, 1080
+columns."""
 
 import os
 

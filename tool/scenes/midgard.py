@@ -472,4 +472,5 @@ s.render(
         over(image, mask, np.float32(day)) if name == "sky" else (image, mask)
     ),
     color=1.12,
+    thin=("land", "near"),
 )

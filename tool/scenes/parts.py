@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from kit import Shape, noise, rough
+from kit import Shape, at, beside, noise, rough
 
 
 def pillar(high, r, fluted=20, base=True):
@@ -321,3 +321,32 @@ def grass(places, high, seed, colors, wide=0.05, blades=5):
         * np.tile((0.55, 0.55, 1.1), n)[:, None]
     )
     return Shape().add(points, np.arange(n * 3).reshape(-1, 3).tolist()), tint
+
+
+def crag_on(s, layer, rock, green, column, far, top, r, seed, down=95):
+    """A crag with a flat green head this high above the eye, and lower
+    shoulders of rock about it; returns its place."""
+    dice = np.random.RandomState(seed)
+
+    def column_of_rock(x, y, top, r, seed, wide=1.5):
+        shape = cliff(top + down, r, seed, jag=0.3, foot=wide, top=0.84)
+        s.put(layer, s.mesh(shape, rock), beside(column, far, x, y, -down))
+        cap = Shape().lathe(
+            [(r * 0.86, -3.4), (r * 0.96, -1.6), (r * 0.92, 0.3), (r * 0.6, 0.8)], 40
+        )
+        s.put(layer, s.mesh(cap, green), beside(column, far, x, y, top - 0.6))
+
+    column_of_rock(0, 0, top, r, seed)
+    side = 1 if seed % 2 else -1
+    for k, (out, low, size) in enumerate(
+        ((0.95, 0.42, 0.5), (1.45, 0.95, 0.34), (-0.98, 0.75, 0.42))
+    ):
+        column_of_rock(
+            side * out * r * (0.9 + dice.rand() * 0.2),
+            r * (0.25 + 0.35 * dice.rand()),
+            top - r * low * (0.8 + dice.rand() * 0.5) - 6,
+            r * size,
+            seed + k + 40,
+            1.9,
+        )
+    return at(column, far, top)

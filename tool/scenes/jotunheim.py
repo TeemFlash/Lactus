@@ -261,7 +261,7 @@ for k in range(40):
     )
 s.put("land", s.mesh(white_beard, cap), stand(248, 18, -0.2), facing(248, -0.7), 0.95)
 
-# --- A mammoth and her calf; an eagle on a crag; a bridge of ice; stone men.
+# --- A mammoth and her calf; an eagle; a bridge of ice; stone men.
 wool = s.look("wool", "3A2A20", "74543C", 1.2, stretch=(1, 1, 0.4), bump=1.2)
 beast = (
     Shape()
@@ -285,23 +285,6 @@ for y in (-0.6, 0.6):
 beast = s.mesh(beast, (wool, s.look("tusk", "E8E0C8", "FFFFFF", 1)))
 s.put("land", beast, stand(748, 27, -0.1), facing(748, 0.25), 1.15)
 s.put("land", beast, stand(778, 25, -0.1), facing(778, 0.1), 0.55)
-crag = s.look("crag", "3A4858", "72849A", 0.3, bump=1)
-for column, far, high, r in (
-    (880, 30, 17, 6),
-    (330, 120, 62, 24),
-    (1010, 110, 70, 26),
-    (560, 150, 60, 24),
-):
-    s.put(
-        "land",
-        s.mesh(cliff(high, r, int(column), top=0.42, foot=1.7, jag=0.42), crag),
-        stand(column, far, -2),
-    )
-    s.put(
-        "land",
-        s.mesh(cliff(1.2, r * 0.5, int(column) + 1, foot=1.05), cap),
-        stand(column, far, high - 2.4),
-    )
 bird = (
     Shape()
     .ball((1.0, 1.1, 1.9), (0, 0, 2.1))
@@ -325,7 +308,7 @@ for side in (-1, 1):
 s.put(
     "land",
     s.mesh(bird, (s.look("plume", "2A2A30", "6A6258", 0.8), cap, s.look("beak", "D8A030"))),
-    stand(880, 30, 14.6),
+    stand(880, 30, -0.1),
     facing(880, 0.2),
     0.9,
 )
@@ -337,7 +320,7 @@ troll = (
     .box((0.8, 0.9, 2.8), (-1.6, 0, 0.6))
     .box((0.8, 0.9, 2.8), (1.6, 0, 0.6))
 )
-troll = s.mesh(troll, crag)
+troll = s.mesh(troll, s.look("crag", "3A4858", "72849A", 0.3, bump=1))
 for column, far, size in (
     (920, 22, 1.2),
     (946, 25, 1.5),
@@ -489,4 +472,5 @@ s.render(
         over(image, mask, np.float32(night)) if name == "sky" else (image, mask)
     ),
     color=1.12,
+    thin=("land", "near"),
 )

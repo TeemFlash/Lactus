@@ -1107,7 +1107,8 @@ class _IslandBuilder {
     }
     for (var i = 0; i < 2 + w ~/ 12; i++) {
       final at = _range(3, w - 4);
-      if (bodyBottom[at] < 0) continue;
+      // Near its ends an island may be all turf.
+      if (bodyBottom[at] < capBottom[at]) continue;
       final y = y0 + _range(capBottom[at], bodyBottom[at]);
       for (var k = 0; k < 9; k++) {
         final x = x0 + at + random.nextInt(4) - 1;

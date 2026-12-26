@@ -157,6 +157,7 @@ class GameSession {
 
   /// The walkable line of the starting hill of this world. Tests may lay
   /// another one.
+  /// Round the ring it runs from [groundSeam] to there again.
   List<Vec2> get ground =>
       _ground ?? (_world.isHome ? pixelLandsGround : farGround);
   set ground(List<Vec2> line) => _ground = line;
@@ -171,6 +172,38 @@ class GameSession {
   /// The hill of Pixel Lands is hollow; elsewhere it is solid.
   bool get _hasCave => _world.isHome && identical(ground, pixelLandsGround);
 
+  /// Whether the world goes all the way round: past the side of the screen
+  /// there is more of it, and at last the place the ball set out from.
+  bool get ringed => !_world.wide;
+
+  /// Where [x] is on the ground, however often the ball has gone round.
+  double groundX(double x) =>
+      ringed ? (x - groundSeam) % GameConfig.ringWidth + groundSeam : x;
+
+  /// Height of the ground at [x].
+  double groundAt(double x) => groundHeight(ground, groundX(x));
+
+  /// Brings the islands and portals that are nearer the other way round to
+  /// that side of the ball, so that everything can be measured straight.
+  void _gather() {
+    if (!ringed) return;
+    double turns(double x) =>
+        ((ball.position.x - x) / GameConfig.ringWidth).roundToDouble() *
+        GameConfig.ringWidth;
+    for (final island in islands) {
+      if (island == standing) continue;
+      final by = turns(island.x);
+      if (by == 0) continue;
+      island
+        ..baseX += by
+        ..x += by
+        ..lastX += by;
+    }
+    for (final portal in [..._portals, ?_strayPortal]) {
+      portal.x += turns(portal.x);
+    }
+  }
+
   /// The ground under a ball at [at]: the pitch, the hill, or the floor of
   /// the cave in it.
   List<Vec2> _floorAt(Vec2 at) {
@@ -184,7 +217,7 @@ class GameSession {
       _hasCave &&
       standing == null &&
       _launchOrigin.y < pixelLandsLedge &&
-      _launchOrigin.x < pixelLandsRoof.last.x;
+      groundX(_launchOrigin.x) < pixelLandsRoof.last.x;
 
   /// Where a round starts, and the climb after the arena.
   Vec2 get _startSpot {
@@ -208,7 +241,7 @@ class GameSession {
   /// Classic rounds travel from world to world: each road ends at a portal.
   /// Challenges stay at home on an endless road.
   bool portalsEnabled = false;
-  Portal? _portal;
+  final _portals = <Portal>[];
   Portal? _strayPortal;
 
   /// Share of the landings on new islands that open a stray portal beside
@@ -310,11 +343,27 @@ class GameSession {
     return Realm.values[math.min(passed, Realm.values.length - 1)];
   }
 
+  /// The realm the ball gets to on [island], if that is further up the tree.
+  Realm? _nextRealm(Island? island) => switch (island?.realm) {
+    final realm? when realm.index > _realm!.index => realm,
+    _ => null,
+  };
+
   void _setRealm(Realm realm) {
+    _settle();
     _realm = realm;
     _realmSince = _simulationTime;
     _rules = realm.rules;
     if (mode == GameMode.flood) _rules = _rules.withLava();
+  }
+
+  /// Islands that move stop where they are, and set out from there.
+  void _settle() {
+    for (final island in islands) {
+      island.baseX = island.x;
+      island.baseTop = island.top;
+      island.motionStart = _simulationTime - _heldBack;
+    }
   }
 
   /// The tree grows where Asgard is played by its own rules.
@@ -425,7 +474,23 @@ class GameSession {
   double awardTime = double.negativeInfinity;
 
   GameState get state => _state;
-  Portal? get portal => _portal;
+
+  /// The portals that stay open: at the end of a road there is one on every
+  /// side, each to another world.
+  List<Portal> get portals => List.unmodifiable(_portals);
+
+  /// The one nearest to the ball.
+  Portal? get portal {
+    Portal? best;
+    for (final portal in _portals) {
+      if (best == null ||
+          (portal.x - ball.position.x).abs() <
+              (best.x - ball.position.x).abs()) {
+        best = portal;
+      }
+    }
+    return best;
+  }
 
   /// The rare portal that opened beside the ball, until it closes.
   Portal? get strayPortal => _strayPortal;
@@ -540,7 +605,11 @@ class GameSession {
   /// Height of the surface the ball rests on.
   double get standingTop =>
       standing?.top ??
-      groundRest(_floorAt(_launchOrigin), _launchOrigin.x, ballRadius) -
+      groundRest(
+            _floorAt(_launchOrigin),
+            groundX(_launchOrigin.x),
+            ballRadius,
+          ) -
           ballRadius;
 
   void resize(double worldHeight) {
@@ -710,6 +779,7 @@ class GameSession {
     if (_state != GameState.idle && _state != GameState.aiming) return null;
     final saved = (standing, _state, _rollSpeed, _launchOrigin, _restSince);
     final hop = (_hopping, _airThrows);
+    final rules = _rules;
     final aim = (_aimStart, _drag, _dragLength, wallBounces);
     final at = ball.position;
     final speed = ball.velocity;
@@ -723,6 +793,10 @@ class GameSession {
           advance(tick);
           if (_state == GameState.flying) {
             if (_flightTick(ball) case final touch?) {
+              // In the next realm it comes to rest by the rules of that one.
+              if (_nextRealm(touch.island) case final realm?) {
+                _rules = realm.rules;
+              }
               _state = _putDown(touch) ? GameState.flying : GameState.idle;
             }
             if (ball.position.y < cameraBottom - 2 && ball.velocity.y < 0) {
@@ -744,6 +818,7 @@ class GameSession {
       _rollSpeed = saved.$3;
       _launchOrigin = saved.$4;
       _restSince = saved.$5;
+      _rules = rules;
       _hopping = hop.$1;
       _airThrows = hop.$2;
       _aimStart = aim.$1;
@@ -785,6 +860,7 @@ class GameSession {
         _roll();
       }
       if (_match != null) _playMatch();
+      _gather();
     }
   }
 
@@ -808,6 +884,8 @@ class GameSession {
     final touch = _flightTick(
       ball,
       onWall: () {
+        // Scraping along a rock is one bounce.
+        if (_simulationTime - wallTime < 0.15) return;
         wallBounces += 1;
         wallTime = _simulationTime;
       },
@@ -827,21 +905,14 @@ class GameSession {
   /// One tick of flight: gravity, the side walls, a landing, and the rock
   /// of the islands. The path of the tick is checked in short pieces, so a
   /// fast ball cannot skip through a thin island. Returns where it lands,
-  /// if it does. [onStep] then checks the portal, which may end the flight.
+  /// if it does; [onWall] hears of a bounce off a wall or a rock. [onStep] then checks the portal, which may end the flight.
   Touchdown? _flightTick(
     Ball target, {
     void Function()? onWall,
     void Function(Vec2 previous)? onStep,
   }) {
-    var previous = target.position;
+    final previous = target.position;
     if (_advance(target, GameConfig.fixedDt)) onWall?.call();
-    if (_rules.wraps) {
-      // Round the edge of the world: it came from beyond the other side.
-      final leap = target.position.x - previous.x;
-      if (leap.abs() > worldWidth / 2) {
-        previous += Vec2(worldWidth * leap.sign, 0);
-      }
-    }
     if (_touchdown(previous, target) case final touch?) return touch;
     final end = target.position;
     final travel = end - previous;
@@ -850,6 +921,7 @@ class GameSession {
       target.position = previous + travel * (i / pieces);
       final (hit, touch) = _hitIslands(target);
       if (touch != null) return touch;
+      if (hit) onWall?.call();
       if (hit || _hitHill(target)) break;
     }
     onStep?.call(previous);
@@ -866,9 +938,10 @@ class GameSession {
     const unit = IslandBody.unit;
     var hit = false;
     for (final island in islands) {
+      final p = target.position;
+      if ((p.x - island.x).abs() > island.halfWidth * 1.7 + 1) continue;
       final body = _bodyOf(island);
       if (body.first < 0) continue;
-      final p = target.position;
       if (p.x + r < island.x + body.left(body.first) ||
           p.x - r > island.x + body.left(body.last) + unit ||
           p.y - r > island.top ||
@@ -970,7 +1043,9 @@ class GameSession {
   /// the cave.
   bool _hitHill(Ball target) {
     if (_world.wide || ground.length < 2) return false;
-    final p = target.position;
+    final along = groundX(target.position.x);
+    final round = target.position.x - along;
+    final p = Vec2(along, target.position.y);
     final r = ballRadius;
     if (p.y > _hillTop + r) return false;
     var near = nearestOnLine(_floorAt(p), p);
@@ -982,7 +1057,7 @@ class GameSession {
     final distance = away.length;
     if (distance >= r - 1e-6 || distance < 1e-9) return false;
     final normal = away * (1 / distance);
-    target.position = near + normal * r;
+    target.position = near + normal * r + Vec2(round, 0);
     final into = target.velocity.dot(normal);
     if (into < 0) {
       final along = target.velocity - normal * into;
@@ -1019,13 +1094,7 @@ class GameSession {
       target.position = Vec2(target.position.x, lid);
       target.velocity = Vec2(target.velocity.x, -target.velocity.y * 0.3);
     }
-    if (_rules.wraps && target.position.y > _hillTop + 2 * ballRadius) {
-      // No walls, but down among the hills, where the sides do not meet.
-      final x = target.position.x;
-      final round = x < 0 ? worldWidth : (x > worldWidth ? -worldWidth : 0.0);
-      target.position = Vec2(x + round, target.position.y);
-      return false;
-    }
+    if (ringed) return false;
     if (target.position.x >= left && target.position.x <= right) return false;
     final edge = target.position.x < left ? left : right;
     target.position = Vec2(2 * edge - target.position.x, target.position.y);
@@ -1050,7 +1119,10 @@ class GameSession {
     Touchdown? best;
     for (final island in islands) {
       // It lands on the outline of these instead: see [_hitIslands].
-      if (_bodyOf(island).uneven) continue;
+      if ((target.position.x - island.x).abs() > island.halfWidth + 1.5 ||
+          _bodyOf(island).uneven) {
+        continue;
+      }
       final top = island.top;
       // A floating island may have risen to meet the ball this tick.
       final was = math.min(island.lastTop, top);
@@ -1070,10 +1142,11 @@ class GameSession {
     // The hill: the ball's centre comes down onto where it would rest.
     final low = _hasCave && previous.y < pixelLandsLedge;
     // Never down inside the back wall of the cave.
-    final x = low
-        ? math.max(target.position.x, pixelLandsRoof.first.x + r)
-        : target.position.x;
-    final rest = groundRest(_floorAt(previous), x, r, ceiling: previous.y);
+    final on = groundX(target.position.x);
+    final round = target.position.x - on;
+    final spot = low && on > 0 ? math.max(on, pixelLandsRoof.first.x + r) : on;
+    final x = spot + round;
+    final rest = groundRest(_floorAt(previous), spot, r, ceiling: previous.y);
     if (previous.y >= rest &&
         target.position.y < rest &&
         (best == null || rest - r > best.top)) {
@@ -1089,7 +1162,7 @@ class GameSession {
     final island = touch.island;
     final incoming = ball.velocity;
     final r = ballRadius;
-    final x = touch.x.clamp(r, worldWidth - r);
+    final x = ringed ? touch.x : touch.x.clamp(r, worldWidth - r);
     standing = island;
     // On the hill the touchdown already knows the height it came down on.
     final rest = island == null
@@ -1122,10 +1195,7 @@ class GameSession {
     final island = touch.island;
     final fromTop = standingTop;
     final again = _hopping && island == standing;
-    // The first island of the next realm.
-    if (island?.realm case final realm? when realm.index > _realm!.index) {
-      _setRealm(realm);
-    }
+    if (_nextRealm(island) case final realm?) _setRealm(realm);
     final springs = _putDown(touch);
     touchdowns += 1;
     landTime = _simulationTime;
@@ -1154,16 +1224,14 @@ class GameSession {
     final scored =
         island != null &&
         !island.visited &&
-        island.top > fromTop + GameConfig.collisionEpsilon;
+        (ringed || island.top > fromTop + GameConfig.collisionEpsilon);
     if (!scored) {
       misses += 1;
       scoring.perfectStreak = 0;
       return;
     }
-    // Islands it flew past no longer count either.
-    for (final other in islands) {
-      if (other.top <= island.top) other.visited = true;
-    }
+    // Those beside and below it still count: the ball may go round.
+    island.visited = true;
     landings += 1;
     final perfect =
         (ball.position.x - island.x).abs() <=
@@ -1199,7 +1267,12 @@ class GameSession {
     final r = ballRadius;
     final island = standing;
     if (island == null) {
-      return groundRest(_floorAt(ball.position), x, r, ceiling: ceiling);
+      return groundRest(
+        _floorAt(ball.position),
+        groundX(x),
+        r,
+        ceiling: ceiling,
+      );
     }
     if (_bodyOf(island).uneven) return _restOn(island, x, ceiling: ceiling);
     final out = (x - island.x).abs() - island.halfWidth;
@@ -1288,7 +1361,7 @@ class GameSession {
     var x = x0 + vx * dt;
     final left = r;
     final right = worldWidth - r;
-    if (x < left || x > right) {
+    if (!ringed && (x < left || x > right)) {
       final edge = x < left ? left : right;
       x = 2 * edge - x;
       speed = -speed * GameConfig.wallRestitution;
@@ -1363,7 +1436,7 @@ class GameSession {
       island.lastTop = island.top;
     }
     if (!_rules.moves) return;
-    if ((_rules.sweeps || _rules.lifts) &&
+    if ((_rules.sweeps || _rules.lifts || _rules.turns) &&
         _state == GameState.aiming &&
         !_midAir) {
       _heldBack += GameConfig.fixedDt * (1 - GameConfig.sweepAiming);
@@ -1405,15 +1478,23 @@ class GameSession {
   /// a road stays put under its portal.
   /// In the City of the Sun they glide from side to side, neighbours the
   /// opposite way, and rest a moment at each end; in Svartalfheim they go
-  /// up and down.
+  /// up and down, and under the sky of Tengri round and round.
   void _poseIslands(double time) {
     for (final island in islands) {
       if (_rules.sinks) island.top = island.baseTop - island.sunk;
       if (island.end) continue;
-      if (!(_rules.drifts || _rules.sweeps || _rules.lifts)) continue;
+      // Those of the next realm wait for the ball.
+      if (island.realm != _realm) continue;
+      if (!(_rules.drifts || _rules.sweeps || _rules.lifts || _rules.turns)) {
+        continue;
+      }
       final t = time - island.motionStart;
+      final side = island.road.isEven ? 1 : -1;
+      if (_rules.turns) {
+        island.x = island.baseX + side * GameConfig.turnSpeed * t;
+        continue;
+      }
       if (_rules.sweeps) {
-        final side = island.id.isEven ? 1 : -1;
         final pace = 0.8 + (hash(island.seed) & 255) / 255 * 0.5;
         final swing = (math.sin(pace * t) * 1.25).clamp(-1.0, 1.0);
         island.x = island.baseX + side * GameConfig.sweepX * swing;
@@ -1421,16 +1502,15 @@ class GameSession {
       }
       if (_rules.lifts) {
         // From where it was made, so that it never jumps as the ball comes.
-        final side = island.id.isEven ? 1 : -1;
         final swing = math.sin(t * 2 * math.pi / GameConfig.liftTime);
         island.top = island.baseTop + side * GameConfig.liftY * swing;
         continue;
       }
       final h = hash(island.seed);
-      final side = (h >> 16).isEven ? 1 : -1;
+      final way = (h >> 16).isEven ? 1 : -1;
       final wx = 0.5 + (h & 255) / 255 * 0.3;
       final wy = 0.65 + (h >> 8 & 255) / 255 * 0.35;
-      island.x = island.baseX + side * GameConfig.driftX * math.sin(wx * t);
+      island.x = island.baseX + way * GameConfig.driftX * math.sin(wx * t);
       island.top = island.baseTop + GameConfig.driftY * math.sin(wy * t);
     }
   }
@@ -1485,7 +1565,11 @@ class GameSession {
     for (final island in broken) {
       islands.remove(island);
       debris.add((island: island, time: _simulationTime));
-      if (island == _portalIsland) _portalIsland = null;
+      if (island.end && !islands.any((other) => other.end)) {
+        // Another end to the road, higher up.
+        _roadEnds = false;
+        _portals.clear();
+      }
       if (standing != island) continue;
       standing = null;
       if (_state == GameState.idle || _state == GameState.aiming) {
@@ -1594,7 +1678,7 @@ class GameSession {
     _worldIslands = 0;
     _worldSince = _simulationTime;
     _restSince = _simulationTime;
-    _portalIsland = null;
+    _roadEnds = false;
     standing = null;
     _launchOrigin = _startSpot;
     ball.position = _launchOrigin;
@@ -1607,32 +1691,47 @@ class GameSession {
   void _spawnIslands() {
     if (_worldHeight <= 0 || _world.wide) return;
     final limit = math.max(cameraBottom, _cameraTo) + _worldHeight * 2;
-    while (_portalIsland == null) {
+    while (!_roadEnds) {
       final last = _lastMade;
       final lastTop = last?.baseTop ?? groundHeight(ground, GameConfig.startX);
       if (lastTop > limit) break;
-      final island = _nextIsland(last);
-      islands.add(island);
-      _lastMade = island;
-      if (island.end) _openEndPortal(island);
+      final row = _nextRow(last);
+      islands.addAll(row);
+      _lastMade = row.first;
+      if (row.first.end) _openEndPortals(row);
     }
+    _gather();
   }
 
-  /// The island made last, which the next one is placed from.
+  /// The first island of the row made last, which the next one is placed
+  /// from.
   Island? _lastMade;
 
-  /// The last island of this world's road, under its portal.
-  Island? _portalIsland;
+  /// Whether the last row of this world's road is made, under its portals.
+  bool _roadEnds = false;
 
-  Island _nextIsland(Island? previous) {
+  /// Rows of islands made in this round.
+  int _rows = 0;
+
+  /// The next row of the road: an island on every side of the ring. The
+  /// first one hangs right over the last; the others have their own heights
+  /// and stand a little out of line.
+  List<Island> _nextRow(Island? previous) {
     _worldIslands += 1;
     // A chase has no end to its road: its portal opens when it is won.
     final end = _hasRoads && !_world.plays && _worldIslands >= roadLength;
-    final hard = (_islandCount / GameConfig.difficultyIslands).clamp(0.0, 1.0);
+    final hard = (_rows / GameConfig.difficultyIslands).clamp(0.0, 1.0);
+    _rows += 1;
     double lerp(double a, double b) => a + (b - a) * hard;
-    final halfWidth =
-        lerp(GameConfig.islandHalfWidthMax, GameConfig.islandHalfWidthMin) *
-        (0.88 + _random.nextDouble() * 0.24);
+    final widths = [
+      for (var side = 0; side < GameConfig.ringSides; side++)
+        math.max(
+          lerp(GameConfig.islandHalfWidthMax, GameConfig.islandHalfWidthMin) *
+              (0.88 + _random.nextDouble() * 0.24),
+          // The last island of a road is a wide, safe place to jump from.
+          end ? 1.2 : 0.0,
+        ),
+    ];
     final gapMin = lerp(
       GameConfig.islandGapEasyMin,
       GameConfig.islandGapHardMin,
@@ -1641,10 +1740,13 @@ class GameSession {
       GameConfig.islandGapEasyMax,
       GameConfig.islandGapHardMax,
     );
+    // The throw that has to reach this row is made from the one below, and by
+    // the rules of the realm that one is in.
+    final from = _realmAt(_worldIslands - 1)?.rules ?? _rules;
     final gap =
         (gapMin + _random.nextDouble() * (gapMax - gapMin)) *
-        _rules.reachScale *
-        _rules.gapScale;
+        from.reachScale *
+        from.gapScale;
     final fromX = previous?.baseX ?? GameConfig.startX;
     final fromTop =
         previous?.baseTop ?? groundHeight(ground, GameConfig.startX);
@@ -1654,32 +1756,41 @@ class GameSession {
         : _rules.sweeps
         ? GameConfig.sweepX
         : 0.0;
-    final minX = halfWidth + GameConfig.islandEdgeMargin + drift;
-    final maxX = GameConfig.worldWidth - minX;
-    // Wherever the ball stops on this island, it must be able to rise past
-    // the side of the next one, not straight into its rock: the two never
-    // overlap.
-    final shiftMin = math.max(
-      GameConfig.islandShiftMin,
-      halfWidth + (previous?.halfWidth ?? 0) + ballRadius + 0.3 + 2 * drift,
+    // Wherever the ball stops on an island, it must be able to rise past the
+    // side of the next one, not straight into its rock: no island overlaps
+    // one of the row below, neither the one it follows nor the neighbour.
+    const apart = GameConfig.ringWidth / GameConfig.ringSides;
+    final below = previous == null
+        ? 0.0
+        : islands
+              .where((island) => island.road == previous.road)
+              .fold(previous.halfWidth, (w, i) => math.max(w, i.halfWidth));
+    // The neighbours may stand out of line themselves.
+    final askew = previous == null
+        ? 0.0
+        : islands
+              .where((island) => island.road == previous.road)
+              .map((i) => (i.baseX - previous.baseX + apart / 2) % apart)
+              .fold(0.0, (most, x) => math.max(most, (x - apart / 2).abs()));
+    final clear = math.min(
+      apart / 2,
+      math.max(
+        GameConfig.islandShiftMin,
+        widths.reduce(math.max) + below + ballRadius + 0.3 + 2 * drift + askew,
+      ),
     );
-    final shift =
-        shiftMin +
-        _random.nextDouble() *
-            math.max(0.0, GameConfig.islandShiftMax - shiftMin);
-    var side = _random.nextBool() ? 1 : -1;
+    final most = math.max(
+      clear,
+      math.min(apart - clear, GameConfig.islandShiftMax),
+    );
+    final shift = clear + _random.nextDouble() * (most - clear);
+    // How far an island may stand out of line, for the same reason.
+    final play =
+        math.min(shift - clear, apart - clear - shift).clamp(0.0, 1.4) / 2;
     // The first island floats over the low ground right of the start, clear
     // of the tall trees on the hill.
-    if (previous == null) side = 1;
-    var x = (fromX + side * shift).clamp(minX, maxX);
-    if ((x - fromX).abs() < shiftMin) {
-      side = -side;
-      x = (fromX + side * shift).clamp(minX, maxX);
-    }
-    if ((x - fromX).abs() < shiftMin) {
-      // No room on either side at this distance: as far as it goes.
-      x = fromX < GameConfig.worldWidth / 2 ? maxX : minX;
-    }
+    final way = previous == null || _random.nextBool() ? 1 : -1;
+    var x = fromX + way * shift;
     var top = fromTop + gap;
     if (previous == null && _hasCave && caveStart) {
       // Out of the cave the ball stands on the low ground at the right: the
@@ -1688,25 +1799,30 @@ class GameSession {
       x = 4.3 + _random.nextDouble() * 0.8;
       top = fromTop + 2.3 + _random.nextDouble() * 0.3;
     }
-    _islandCount += 1;
     final crackedShare =
         GameConfig.crackedShareMin +
         (GameConfig.crackedShareMax - GameConfig.crackedShareMin) * hard;
-    final crackRoll = _random.nextDouble();
-    final island = Island(
-      id: _islandCount,
-      x: x,
-      top: top,
-      // The last island of a road is a wide, safe place to jump from.
-      halfWidth: end ? math.max(halfWidth, 1.2) : halfWidth,
-      seed: _freshSeed(),
-      cracked: !end && _worldIslands > 2 && crackRoll < crackedShare,
-      end: end,
-    );
-    island.motionStart = _simulationTime - _heldBack;
-    island.road = _worldIslands;
-    island.realm = _realmAt(_worldIslands);
-    return island;
+    double either(double most) => (_random.nextDouble() * 2 - 1) * most;
+    return [
+      for (final (side, halfWidth) in widths.indexed)
+        Island(
+            id: _islandCount += 1,
+            x: x + side * apart + (side == 0 ? 0 : either(play)),
+            top: top + (side == 0 ? 0 : either(GameConfig.ringRise)),
+            halfWidth: halfWidth,
+            seed: _freshSeed(),
+            cracked:
+                _random.nextDouble() < crackedShare &&
+                !end &&
+                // Where rows turn, one waits for an island to come by.
+                !(_realmAt(_worldIslands)?.rules ?? _rules).turns &&
+                _worldIslands > 2,
+            end: end,
+          )
+          ..motionStart = _simulationTime - _heldBack
+          ..road = _worldIslands
+          ..realm = _realmAt(_worldIslands),
+    ];
   }
 
   /// A seed whose object over the Moon none of the last few islands is.
@@ -1722,27 +1838,46 @@ class GameSession {
     return seed;
   }
 
-  /// The portal on to the next world, above the end of the road.
-  void _openEndPortal(Island island) {
-    _portalIsland = island;
-    _portalCount += 1;
-    _portal = Portal(
-      id: _portalCount,
-      destination: _randomWorld(),
-      x: island.x,
-      y: island.top + GameConfig.endPortalRise,
-      spawnTime: _simulationTime,
-    );
+  /// The portals on to other worlds, one above each island at the end of the
+  /// road: which way the ball goes round says where it goes on.
+  void _openEndPortals(List<Island> row) {
+    _roadEnds = true;
+    _portals.clear();
+    final leads = _randomWorlds(row.length);
+    for (final (side, island) in row.indexed) {
+      _portalCount += 1;
+      _portals.add(
+        Portal(
+          id: _portalCount,
+          destination: leads[side],
+          x: island.x,
+          y: island.top + GameConfig.endPortalRise,
+          spawnTime: _simulationTime,
+        ),
+      );
+    }
   }
 
-  /// The lowest island above the surface the ball rests on.
+  /// The nearest island of the next row up.
   Island? get nextIsland {
     if (_world.wide) return null;
+    final road = standing?.road ?? 0;
     final top = standingTop;
+    Island? best;
     for (final island in islands) {
-      if (island.top > top + GameConfig.collisionEpsilon) return island;
+      if (island.top <= top + GameConfig.collisionEpsilon ||
+          island.road <= road) {
+        continue;
+      }
+      if (best == null ||
+          island.road < best.road ||
+          island.road == best.road &&
+              (island.x - _launchOrigin.x).abs() <
+                  (best.x - _launchOrigin.x).abs()) {
+        best = island;
+      }
     }
-    return null;
+    return best;
   }
 
   // ── round control ───────────────────────────────────────────────────────
@@ -1769,7 +1904,7 @@ class GameSession {
     scoring.reset();
     lastAward = null;
     awardTime = double.negativeInfinity;
-    _portal = null;
+    _portals.clear();
     _strayPortal = null;
     _warpPortal = null;
     _warpSwitched = false;
@@ -1799,6 +1934,7 @@ class GameSession {
     _lavaSince = _simulationTime;
     _match = null;
     _lastMade = null;
+    _rows = 0;
     _startRound();
     if (world.wide) {
       _enterArena();
@@ -1813,7 +1949,8 @@ class GameSession {
   /// next island: beyond that island or behind the ball. Empty when the hop
   /// crosses the whole screen.
   List<(double, double)> _clearPortalSpans() {
-    final nextX = nextIsland?.x ?? GameConfig.worldWidth / 2;
+    final nextX = nextIsland?.x ?? _launchOrigin.x;
+    final (edge, end) = _portalReach;
     final fromX = _launchOrigin.x;
     final clear = GameConfig.portalRadius + ballRadius;
     return [
@@ -1822,10 +1959,10 @@ class GameSession {
           nextX + GameConfig.portalSideGap,
           math.max(fromX, nextX) + clear,
         ),
-        GameConfig.worldWidth - _portalEdge,
+        end,
       ),
       (
-        _portalEdge,
+        edge,
         math.min(
           nextX - GameConfig.portalSideGap,
           math.min(fromX, nextX) - clear,
@@ -1836,6 +1973,12 @@ class GameSession {
 
   static const _portalEdge = GameConfig.portalRadius + 0.3;
 
+  /// From where to where a portal may open and be on the screen.
+  (double, double) get _portalReach {
+    const half = GameConfig.worldWidth / 2 - _portalEdge;
+    return (_launchOrigin.x - half, _launchOrigin.x + half);
+  }
+
   /// Opens a portal now, wherever the road is: in the air beside the next
   /// island, off the path of a plain hop so that it takes a deliberate jump.
   /// It leads to [destination], or to a random world. For tests and
@@ -1844,25 +1987,26 @@ class GameSession {
     final target = destination ?? _randomWorld();
     _portalCount += 1;
     if (_world.wide) {
-      return _portal = Portal(
-        id: _portalCount,
-        destination: target,
-        x: GameConfig.arenaWidth / 2,
-        y: GameConfig.arenaPortalY,
-        spawnTime: _simulationTime,
+      return _onlyPortal(
+        Portal(
+          id: _portalCount,
+          destination: target,
+          x: GameConfig.arenaWidth / 2,
+          y: GameConfig.arenaPortalY,
+          spawnTime: _simulationTime,
+        ),
       );
     }
     final random = math.Random(_portalCount * 977 + roundSeed);
     final next = nextIsland;
-    final nextX = next?.x ?? GameConfig.worldWidth / 2;
+    final nextX = next?.x ?? _launchOrigin.x;
     final rise = (next?.top ?? standingTop + 3) - standingTop;
     var spans = _clearPortalSpans();
     if (spans.isEmpty) {
       // No room off the path: the roomier side of the next island.
-      const edge = _portalEdge;
-      const right = GameConfig.worldWidth - edge;
+      final (edge, right) = _portalReach;
       spans = [
-        nextX < GameConfig.worldWidth / 2
+        nextX < _launchOrigin.x
             ? (math.min(nextX + GameConfig.portalSideGap, right - 0.5), right)
             : (edge, math.max(nextX - GameConfig.portalSideGap, edge + 0.5)),
       ];
@@ -1873,13 +2017,33 @@ class GameSession {
         ballRadius +
         rise * (0.6 + random.nextDouble() * 0.45) +
         0.6;
-    return _portal = Portal(
-      id: _portalCount,
-      destination: target,
-      x: minX + random.nextDouble() * (maxX - minX),
-      y: y,
-      spawnTime: _simulationTime,
+    return _onlyPortal(
+      Portal(
+        id: _portalCount,
+        destination: target,
+        x: minX + random.nextDouble() * (maxX - minX),
+        y: y,
+        spawnTime: _simulationTime,
+      ),
     );
+  }
+
+  Portal _onlyPortal(Portal portal) {
+    _portals
+      ..clear()
+      ..add(portal);
+    return portal;
+  }
+
+  /// Where [count] portals lead, all to different worlds as far as there are
+  /// enough; the first where [_randomWorld] says.
+  List<WorldId> _randomWorlds(int count) {
+    final leads = [_randomWorld()];
+    for (var salt = 1; leads.length < count; salt++) {
+      final world = _randomWorld(salt * 101);
+      if (salt > 60 || !leads.contains(world)) leads.add(world);
+    }
+    return leads;
   }
 
   /// Where the next portal leads: any world but this one and the one the
@@ -1929,7 +2093,6 @@ class GameSession {
           random.nextDouble() *
               (GameConfig.strayPortalFar - GameConfig.strayPortalNear);
       final at = from + Vec2(math.cos(a), math.sin(a)) * far;
-      if (at.x < _portalEdge || at.x > worldWidth - _portalEdge) continue;
       if (islands.any(
         (island) =>
             (at.x - island.x).abs() < island.halfWidth + radius &&
@@ -1938,7 +2101,7 @@ class GameSession {
       )) {
         continue;
       }
-      if (at.y < groundHeight(ground, at.x) + radius) continue;
+      if (at.y < groundAt(at.x) + radius) continue;
       if (_behindRim(from, at)) continue;
       final room = hop.fold(
         double.infinity,
@@ -1998,7 +2161,9 @@ class GameSession {
   }
 
   void _checkPortal(Vec2 previous) {
-    if (_portal case final portal?) _tryPortal(portal, previous);
+    for (final portal in [..._portals]) {
+      _tryPortal(portal, previous);
+    }
     if (_strayPortal case final portal?) _tryPortal(portal, previous);
   }
 
@@ -2018,7 +2183,7 @@ class GameSession {
     _warpStart = _simulationTime;
     _warpBallStart = closest;
     _warpSwitched = false;
-    _portal = null;
+    _portals.clear();
     _strayPortal = null;
     ball.position = closest;
     ball.velocity = const Vec2.zero();
@@ -2072,7 +2237,7 @@ class GameSession {
       for (final side in const [1, -1]) {
         final x = from + side * step * 0.02;
         final rest = _rest(x);
-        if (!rest.isFinite || x < ballRadius || x > worldWidth - ballRadius) {
+        if (!rest.isFinite) {
           continue;
         }
         ball.position = Vec2(x, rest);
@@ -2087,11 +2252,9 @@ class GameSession {
   /// The round moves on to [world]: floating islands settle where they are,
   /// and a new road starts above the island the ball stands on.
   void _enterWorld(WorldId world) {
+    _settle();
     for (final island in islands) {
-      island.baseX = island.x;
-      island.baseTop = island.top;
       island.sunk = 0;
-      island.motionStart = _simulationTime - _heldBack;
     }
     worldVisits += 1;
     _setWorld(world);
@@ -2111,8 +2274,8 @@ class GameSession {
     _lavaTop = _rules.risingLava ? cameraBottom - GameConfig.lavaLag : null;
     _lavaSince = _simulationTime;
     _match = null;
-    _portalIsland = null;
-    _portal = null;
+    _roadEnds = false;
+    _portals.clear();
     if (_world.wide) {
       _enterArena();
       if (_world.plays && matchesEnabled) _startMatch();
@@ -2136,13 +2299,17 @@ class GameSession {
     if (from == null && !_hasCave) {
       // No cave here: a ball that was in it comes out on top of the hill.
       final x = _launchOrigin.x;
-      _launchOrigin = Vec2(x, groundRest(ground, x, ballRadius));
+      _launchOrigin = Vec2(x, groundRest(ground, groundX(x), ballRadius));
     }
-    from?.road = 0;
+    // So do its neighbours. From the ground they are all ahead.
     islands.removeWhere(
-      (island) => from != null && island.baseTop > from.baseTop,
+      (island) =>
+          from == null || island != from && island.baseTop > from.baseTop - 1.5,
     );
-    _lastMade = from ?? (islands.isEmpty ? null : islands.last);
+    for (final island in islands) {
+      island.road = 0;
+    }
+    _lastMade = from;
     _spawnIslands();
   }
 
@@ -2177,7 +2344,7 @@ class GameSession {
     if (_state == GameState.gameOver) return null;
     final rest = _launchOrigin;
     return {
-      'v': 1,
+      'v': 2,
       'seed': roundSeed,
       'world': _world.name,
       'mode': mode.name,
@@ -2209,8 +2376,11 @@ class GameSession {
         // Won already: only the portal is left.
         _ => null,
       },
-      'portalEnd': _portalIsland?.id,
-      'portalTo': _portal?.destination.name,
+      'rows': _rows,
+      'portals': [
+        for (final portal in _portals)
+          [portal.destination.name, portal.x, portal.y],
+      ],
       'last': _lastMade?.id,
       'islands': [
         for (final island in islands)
@@ -2233,7 +2403,7 @@ class GameSession {
   /// round, if the save cannot be read.
   bool restore(Map<String, Object?> save) {
     try {
-      if (save['v'] != 1) return false;
+      if (save['v'] != 2) return false;
       // Rounds saved before there were modes are journeys.
       mode = GameMode.values.byName(save['mode'] as String? ?? 'journey');
       singleWorld = WorldId.values.byName(save['single'] as String? ?? 'home');
@@ -2265,6 +2435,7 @@ class GameSession {
       worldVisits = save['worldVisits']! as int;
       _worldIslands = save['worldIslands']! as int;
       _islandCount = save['islandCount']! as int;
+      _rows = save['rows']! as int;
       // New islands ahead are drawn from a fresh stream for this point.
       _random = math.Random(roundSeed ^ (_islandCount * 7919));
       scoring.total = save['score']! as int;
@@ -2272,6 +2443,22 @@ class GameSession {
       landings = save['landings']! as int;
       touchdowns = save['touchdowns']! as int;
       misses = save['misses']! as int;
+      void readPortals() {
+        for (final row in save['portals']! as List) {
+          final [name as String, x as num, y as num] = row as List;
+          _portalCount += 1;
+          _portals.add(
+            Portal(
+              id: _portalCount,
+              destination: WorldId.values.byName(name),
+              x: x.toDouble(),
+              y: y.toDouble(),
+              spawnTime: _simulationTime,
+            ),
+          );
+        }
+      }
+
       if (_world.wide) {
         // The arena has no road to go back to: the ball starts from the
         // centre spot, with the match as it stood.
@@ -2289,12 +2476,7 @@ class GameSession {
             // Saved before there were matches.
             _startMatch();
           } else if (portalsEnabled) {
-            openPortal(
-              destination: switch (save['portalTo']) {
-                final String to => WorldId.values.byName(to),
-                _ => null,
-              },
-            );
+            readPortals();
           }
         }
         return true;
@@ -2322,26 +2504,15 @@ class GameSession {
           id == null ? null : islands.where((i) => i.id == id).firstOrNull;
       standing = byId(save['standing']);
       _lastMade = byId(save['last']) ?? (islands.isEmpty ? null : islands.last);
-      _portalIsland = byId(save['portalEnd']);
-      if (_portalIsland case final end?) {
-        _openEndPortal(end);
-        if (save['portalTo'] case final String to) {
-          _portal = Portal(
-            id: _portal!.id,
-            destination: WorldId.values.byName(to),
-            x: _portal!.x,
-            y: _portal!.y,
-            spawnTime: _simulationTime,
-          );
-        }
-      }
+      _roadEnds = islands.any((island) => island.end);
+      readPortals();
       final x = (save['ballX']! as num).toDouble();
       final y = (save['ballY']! as num).toDouble();
       _launchOrigin = Vec2(x, standing == null ? y : standing!.top + 0.4);
       if (standing == null) {
         _launchOrigin = Vec2(
           x,
-          groundRest(_floorAt(Vec2(x, y)), x, ballRadius),
+          groundRest(_floorAt(Vec2(x, y)), groundX(x), ballRadius),
         );
       } else {
         final rest = _rest(x);

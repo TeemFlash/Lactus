@@ -501,13 +501,8 @@ newt = s.mesh(
 )
 for column, far, turn in (
     (108, 12.5, 0.4),
-    (206, 14, 2.6),
-    (240, 12.6, 0.2),
-    (420, 14, 0.5),
-    (690, 14, 2.9),
-    (888, 13.5, 0.3),
-    (1060, 14, 2.8),
     (350, 13, 0.4),
+    (888, 13.5, 0.3),
 ):
     s.put("land", newt, stand(column, far, 0.02), facing(column, turn), 0.85)
 fires = Shape()
@@ -542,13 +537,13 @@ clear = (
     (920, 40, 34),
     (1000, 46, 24),
 )
-for k in range(150):
-    column, far = dice.rand() * ROUND, 25 * (5.5 ** dice.rand())
+for k in range(70):
+    column, far = dice.rand() * ROUND, 28 * (5.5 ** dice.rand())
     if any(off(column, c) < wide and far < reach for c, wide, reach in clear):
         continue
     s.put("land", snags[k % 4], stand(column, far, -0.3), dice.rand() * 6, 0.8 + dice.rand() * 0.6)
 shards = [s.mesh(crystals(k, 9), glass) for k in range(4)]
-for k in range(80):
+for k in range(30):
     column, far = dice.rand() * ROUND, 11 * (7 ** dice.rand())
     if any(off(column, c) < wide and far < reach for c, wide, reach in clear):
         continue
@@ -561,7 +556,7 @@ for k in range(80):
     )
 for k in range(26):
     column, far = dice.rand() * ROUND, 11 * (6 ** dice.rand())
-    if off(column, 610) > 70:
+    if k % 3 == 0 and off(column, 610) > 70:
         s.put("land", fires, stand(column, far, -0.1), k, 0.4 + far / 70)
 
 # --- Close by.
@@ -589,13 +584,22 @@ sky = heaven(
     ),
     tuple((c, 250, 60, "FF8A3A", 0.45) for c, _, _ in VOLCANOES),
 )
-y, x = np.mgrid[-OVER:TALL, 0:ROUND].astype(np.float32)
-smoke = ringed(x, y, 170, 56, 181)
-under = ringed(x, y + 7, 170, 56, 181)
-share = (smooth(smoke, 0.0, 0.5) * smooth(y, 290, 150) * 0.8)[..., None]
-sky = sky * (1 - share) + np.array((14, 10, 26)) * share
-rim_ = (np.clip((smoke - under) * 3, 0, 1) * smooth(y, 290, 200) * 0.55)[..., None]
-sky = sky * (1 - rim_) + np.array((36, 96, 236)) * rim_
+smoke = s.look("smoke", "4A1814", "5A1E18")
+clouds(
+    s,
+    "sky",
+    smoke,
+    [
+        (70, 60, 150, 0.4),
+        (262, 130, 110, 0.3),
+        (400, 30, 170, 0.45),
+        (560, 110, 140, 0.35),
+        (700, 50, 120, 0.4),
+        (846, 140, 130, 0.28),
+        (960, 40, 160, 0.42),
+    ],
+    5,
+)
 s.put("sky", s.mesh(Shape().ball(0.01, (0, 50000, -50000)), basalt))
 s.render(
     ("sky", "far", "land", "near"),
@@ -603,4 +607,5 @@ s.render(
         over(image, mask, np.float32(sky)) if name == "sky" else (image, mask)
     ),
     color=1.15,
+    thin=("land", "near"),
 )

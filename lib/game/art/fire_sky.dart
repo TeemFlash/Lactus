@@ -49,26 +49,44 @@ class FireSky extends MythSky {
     ];
   }
 
-  /// Draws at each crater that is in sight.
-  void _each(SkyFrame frame, void Function(int x, int y) paint) {
-    for (final (column, row) in craters) {
+  /// Draws at each crater that is in sight. Every other volcano is awake: a
+  /// great column stands over it, and it erupts. The rest only glow and give
+  /// off a wisp.
+  void _each(SkyFrame frame, void Function(int x, int y, bool awake) paint) {
+    for (final (i, (column, row)) in craters.indexed) {
       final x = around(column, frame, wide: 160);
-      if (x < frame.width + 160) paint(x, rowOf('far', row, frame));
+      if (x < frame.width + 160) paint(x, rowOf('far', row, frame), i.isEven);
     }
   }
 
   @override
-  void behind(Canvas canvas, SkyFrame frame) =>
-      _each(frame, (x, y) => _smoke(canvas, frame, x, y, frame.eruption));
+  void behind(Canvas canvas, SkyFrame frame) => _each(frame, (x, y, awake) {
+    if (awake) _smoke(canvas, frame, x, y, frame.eruption);
+  });
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     final eruption = frame.eruption;
     switch (name) {
       case 'far':
-        _each(frame, (x, y) {
+        for (final (i, (column, row)) in craters.indexed) {
+          if (i.isEven) continue;
+          smoke(
+            canvas,
+            frame,
+            name,
+            column,
+            row,
+            high: 60 + i * 12,
+            lean: 24,
+            size: 7,
+            color: 0xFF4A2A2C,
+            opacity: 0.6,
+          );
+        }
+        _each(frame, (x, y, awake) {
           _craterGlow(canvas, frame, x, y);
-          if (eruption != null) _erupt(canvas, frame, x, y, eruption);
+          if (eruption != null && awake) _erupt(canvas, frame, x, y, eruption);
         });
       case 'land':
         ripples(

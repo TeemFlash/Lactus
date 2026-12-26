@@ -6,9 +6,11 @@ Flutter passes coordinates already converted to world units: a width of 10 u, an
 
 ## Flight and landings
 
-Physics runs at `fixedDt` (1/120 s) with gravity and side walls; a wall bounce is counted for the BOUNCE bonus. Islands are solid from above only: on each step the ball's lowest point is tested against every island top it crossed on the way down, plus the hill, and the highest one wins. A touchdown on a new, higher island scores; landing on the same island, a lower one or the hill scores nothing and resets the streak. Islands the ball flew past are marked visited, so they no longer count. A ball that drops below the camera by `deathMargin` ends the round.
+Physics runs at `fixedDt` (1/120 s) with gravity and no side walls; a bounce off the rock of an island is counted for the BOUNCE bonus. Islands are solid from above only: on each step the ball's lowest point is tested against every island top it crossed on the way down, plus the hill, and the highest one wins. A touchdown on a new, higher island scores; landing on the same island, a lower one or the hill scores nothing and resets the streak. Islands the ball flew past are marked visited, so they no longer count. A ball that drops below the camera by `deathMargin` ends the round.
 
-The jump preview runs the same integrator, gravity and walls as the real flight and stops where the ball would land.
+The world is a ring `ringWidth` (40 u, four screens) round. `x` is never wrapped: a ball that goes round keeps counting on, and `_gather` moves every island and portal by whole turns to the side nearest the ball, so nothing else has to know about the seam. The road is made of rows: `_nextRow` puts one island on each of the `ringSides` sides, a little out of line and up to `ringRise` apart in height, and never one over the rock of the row below. `Island.road` is the row, and `nextIsland` the nearest island of the next one. Above the last row hang four portals to four worlds.
+
+The jump preview runs the same integrator, gravity and islands as the real flight and stops where the ball would land.
 
 ## Islands and camera
 
@@ -49,11 +51,11 @@ The worlds of myth, `isMyth`, each have one rule of their own in `WorldRules`:
 | `atlantis` | 2 | `swims`, gravity 0.5, reach 1.05, gaps 0.9: `waterDrag`, and one more throw in mid-flight |
 | `underworld` | 3 | `dark`: only drawing differs |
 | `sands` | 3 | `sinks`, gravity 1.5, reach 0.85: an island goes down under a resting ball and breaks at `sinkDepth` |
-| `tengri` | 2 | `wraps`: no walls, one side leads to the other |
+| `tengri` | 2 | `turns`: the rows of islands go round, each the other way, at `turnSpeed` |
 | `spirits` | 2 | `mirrors`: `throwOf(drag)` swaps left and right |
 | `sun` | 2 | `sweeps`: islands glide `sweepX` to each side, at `sweepAiming` of their pace while aiming |
 
-In Asgard the road goes up the world tree through every `Realm`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it), `svartalfheim` `lifts` (islands go up and down by `liftY` in `liftTime`), `jotunheim` has reach 1.35, `midgard` `wraps`, `vanaheim` `springs`, `alfheim` has gravity 0.35 and `asgard` is `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
+In Asgard the road goes up the world tree through every `Realm`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it), `svartalfheim` `lifts` (islands go up and down by `liftY` in `liftTime`), `jotunheim` has reach 1.35, `midgard` `turns`, `vanaheim` `springs`, `alfheim` has gravity 0.35 and `asgard` is `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
 
 `GameSession.rules` are the rules in force: the world's own, unless the mode changes them. `GameMode` (`game_mode.dart`) is set in `mode` and takes effect with the next `reset()`: `journey`; `sprint` with `timeLeft`; `flood`, `rules.withLava()` everywhere; `chaos`, where each portal takes the rules of another world, `rulesOf`; `tour`, which counts `toured` and ends `finished`; `single`, in `singleWorld` with no portals. A snapshot keeps them.
 

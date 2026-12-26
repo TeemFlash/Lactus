@@ -2,12 +2,16 @@ import 'dart:math' as math;
 
 import 'game_session.dart' show Vec2;
 
+/// Where the ground of a world meets itself after going all the way round.
+const groundSeam = -2.0;
+
 /// The walkable top of the hill in `assets/worlds/home_ground.webp`: the
 /// bright top edge of its grass, traced from the owner's Gemini picture (x
 /// across the 10 u court, y up from the picture's bottom). A mound on the
 /// left, a flat, a slope down to the cliff over the cave, and low ground on
 /// the right.
 const pixelLandsGround = <Vec2>[
+  Vec2(groundSeam, 6.05),
   Vec2(0, 6.05),
   Vec2(1.22, 6.05),
   Vec2(1.32, 6.18),
@@ -38,12 +42,39 @@ const pixelLandsGround = <Vec2>[
   Vec2(7.28, 3.09),
   Vec2(7.38, 3.20),
   Vec2(10, 3.20),
+  ..._pixelLandsMeadow,
+];
+
+/// The rest of the way round Pixel Lands, beyond the owner's picture: a
+/// meadow with a mound, a dip, and the long back of the hill.
+const _pixelLandsMeadow = <Vec2>[
+  Vec2(12.0, 3.20),
+  Vec2(12.8, 3.42),
+  Vec2(13.8, 3.62),
+  Vec2(15.4, 3.62),
+  Vec2(16.4, 3.40),
+  Vec2(17.4, 3.10),
+  Vec2(18.6, 2.96),
+  Vec2(20.6, 2.96),
+  Vec2(21.8, 3.10),
+  Vec2(23.0, 3.40),
+  Vec2(24.2, 3.80),
+  Vec2(25.6, 4.05),
+  Vec2(27.6, 4.05),
+  Vec2(29.0, 4.30),
+  Vec2(30.6, 4.75),
+  Vec2(32.2, 5.20),
+  Vec2(33.8, 5.60),
+  Vec2(35.4, 5.90),
+  Vec2(36.6, 6.05),
+  Vec2(38, 6.05),
 ];
 
 /// Where a round starts in the other worlds: a low mound on the left, a flat
 /// under the ball, and from there an easy slope down to the right that a
 /// ball can lie on. No cave, so no cliff either.
 const farGround = <Vec2>[
+  Vec2(groundSeam, 6.05),
   Vec2(0, 6.05),
   Vec2(0.80, 6.08),
   Vec2(1.20, 6.17),
@@ -62,11 +93,29 @@ const farGround = <Vec2>[
   Vec2(8.80, 5.51),
   Vec2(9.40, 5.60),
   Vec2(10, 5.66),
+  Vec2(11.2, 5.86),
+  Vec2(12.6, 5.95),
+  Vec2(14.2, 5.84),
+  Vec2(16.0, 5.55),
+  Vec2(17.8, 5.38),
+  Vec2(19.6, 5.45),
+  Vec2(21.4, 5.70),
+  Vec2(23.0, 5.98),
+  Vec2(24.6, 6.10),
+  Vec2(26.2, 6.02),
+  Vec2(28.0, 5.76),
+  Vec2(29.8, 5.52),
+  Vec2(31.6, 5.46),
+  Vec2(33.4, 5.60),
+  Vec2(35.0, 5.82),
+  Vec2(36.6, 5.98),
+  Vec2(38, 6.05),
 ];
 
 /// The floor of the cave under the hill, from its back wall out to the low
 /// ground on the right, traced from the same picture.
 const pixelLandsCave = <Vec2>[
+  Vec2(groundSeam, 3.5),
   Vec2(0, 3.5),
   Vec2(0.54, 3.5),
   Vec2(0.55, 2.64),
@@ -85,6 +134,7 @@ const pixelLandsCave = <Vec2>[
   Vec2(7.28, 3.09),
   Vec2(7.38, 3.20),
   Vec2(10, 3.20),
+  ..._pixelLandsMeadow,
 ];
 
 /// The roof of the cave, from its back wall to the tip of the overhang. The

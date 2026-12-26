@@ -556,4 +556,5 @@ s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: over(image, mask, night) if name == "sky" else (image, mask),
     color=1.05,
+    thin=("land", "near"),
 )

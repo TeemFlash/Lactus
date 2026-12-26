@@ -73,7 +73,7 @@ void main() {
     expect(core.islands, contains(island));
     core.update(0.8);
     expect(core.islands, isNot(contains(island)));
-    expect(core.state, isNot(GameState.idle));
+    expect(core.standing, isNull, reason: 'it falls');
   });
 
   test('each realm has a rule of its own', () {
@@ -85,7 +85,7 @@ void main() {
           realm.rules.burns,
           realm.rules.lifts,
           realm.rules.reachScale,
-          realm.rules.wraps,
+          realm.rules.turns,
           realm.rules.springs,
           realm.rules.gravityScale,
           realm.rules.windy,
