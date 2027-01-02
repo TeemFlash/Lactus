@@ -46,20 +46,29 @@ void main() {
     final game = await boot(tester);
     final core = game.core;
     var crowded = 0;
-    for (var round = 0; round < 6; round++) {
+    // In three of these every portal leads to a world of many pictures.
+    for (final round in const [5, 9, 10, 17, 18]) {
       game.restart(world: WorldId.asgard, realm: Realm.alfheim);
+      // Where the portals lead hangs on this: the same on every run.
+      core.roundSeed = round;
       for (final realm in [Realm.alfheim, Realm.asgard]) {
         while (core.portals.isEmpty || core.realm != realm) {
           jumpToNext(core);
         }
-        for (var i = 0; i < 30; i++) {
-          frame(game);
-          await wait(tester);
-        }
         if (core.portals.every((portal) => portal.destination.isMyth)) {
           crowded++;
         }
-        final loads = game.mythArt!.loads;
+        // Until all is there and nothing more is read, however slow the
+        // machine is.
+        var loads = -1;
+        for (var i = 0, still = 0; i < 300 && still < 15; i++) {
+          frame(game);
+          await wait(tester);
+          still = game.mythArt!.has(realm.name) && game.mythArt!.loads == loads
+              ? still + 1
+              : 0;
+          loads = game.mythArt!.loads;
+        }
         for (var i = 0; i < 20; i++) {
           frame(game);
           expect(game.mythArt!.has(realm.name), isTrue);
@@ -68,7 +77,11 @@ void main() {
         expect(game.mythArt!.loads, loads, reason: 'nothing is read again');
       }
     }
-    expect(crowded, greaterThan(0), reason: 'the hard case came up');
+    expect(
+      crowded,
+      greaterThan(0),
+      reason: 'with new worlds other rounds may have to be picked above',
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
