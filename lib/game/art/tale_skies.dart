@@ -876,7 +876,7 @@ class WinterSky extends MythSky {
         block(
           canvas,
           around(134, frame) - half,
-          rowOf(name, 336, frame) + dy,
+          rowOf(name, 319, frame) + dy,
           half * 2 + 1,
           1,
           const Color(0xFFFFD880),
@@ -887,11 +887,11 @@ class WinterSky extends MythSky {
     }
     smoke(canvas, frame, name, 624, 366, high: 50);
     gleam(canvas, frame, name, const [
-      (419, 266),
-      (398, 282),
-      (440, 280),
-      (376, 310),
-      (464, 310),
+      (419, 243),
+      (398, 271),
+      (446, 280),
+      (366, 297),
+      (474, 297),
       (419, 350),
     ]);
     birds(canvas, frame, name, 900, 260, light: 0xFFFFFFFF, dark: 0xFFB0B8C8);

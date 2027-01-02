@@ -1102,8 +1102,8 @@ class NiflheimSky extends RealmSky {
         final far = breath * (0.5 + k * 0.09);
         block(
           canvas,
-          around(210 + far * 40, frame),
-          rowOf(name, 311 + (far * 12 + math.sin(k * 2) * 4).round(), frame),
+          around(213 + far * 40, frame),
+          rowOf(name, 305 + (far * 12 + math.sin(k * 2) * 4).round(), frame),
           3 + (far * 8).round(),
           2 + (far * 5).round(),
           const Color(0xFFE4FAFF),
@@ -2167,13 +2167,11 @@ class TengriSky extends MythSky {
       return;
     }
     for (final (x, y) in const [
-      (34, 384),
-      (60, 368),
-      (104, 386),
-      (330, 368),
-      (356, 364),
-      (958, 378),
-      (988, 367),
+      (32, 367),
+      (104, 373),
+      (356, 361),
+      (929, 361),
+      (958, 367),
     ]) {
       smoke(canvas, frame, name, x, y);
     }
