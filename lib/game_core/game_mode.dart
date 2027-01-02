@@ -19,7 +19,11 @@ enum GameMode {
   tour(roadLength: 5),
 
   /// One dimension of the player's choice, without an end.
-  single(portals: false);
+  single(portals: false),
+
+  /// The match in the Wizard Stadium, seven a side: one wide screen, played
+  /// with the phone on its side, until the winged ball is caught.
+  match(portals: false);
 
   const GameMode({this.roadLength = 12, this.portals = true});
 
@@ -29,8 +33,7 @@ enum GameMode {
   /// Whether roads end at portals.
   final bool portals;
 
-  /// The dimensions its portals may lead to. The match of the Wizard
-  /// Stadium has rules and a length of its own, so only a journey has it.
-  Iterable<WorldId> get worlds =>
-      WorldId.values.where((world) => this == journey || !world.plays);
+  /// The dimensions it may be played in.
+  List<WorldId> get worlds =>
+      this == match ? const [WorldId.stadium] : WorldId.values;
 }

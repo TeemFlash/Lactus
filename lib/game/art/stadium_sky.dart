@@ -30,6 +30,10 @@ class StadiumSky extends WorldSky {
     (3, 900.0, -23.0, 330.0, 18.0),
   ];
 
+  /// Art pixels to a pixel of theirs: they are far off over the stands, and
+  /// much smaller than the ones who hunt the ball.
+  static const _far = 0.34;
+
   @override
   void build(int width, int height) {}
 
@@ -62,8 +66,7 @@ class StadiumSky extends WorldSky {
           at.roundToDouble() * frame.pixel,
           (bottom - up).roundToDouble() * frame.pixel,
         )
-        ..scale(facing * frame.pixel * ring / picture.ringWidth, 1)
-        ..scale(1, frame.pixel * ring / picture.ringWidth);
+        ..scale(facing * _far * frame.pixel, _far * frame.pixel);
       paint();
       canvas.restore();
     }

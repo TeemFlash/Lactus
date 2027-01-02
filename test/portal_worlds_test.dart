@@ -91,14 +91,8 @@ void main() {
     expect(game.world, WorldId.home);
   });
 
-  /// Climbs to the end of the current world's road; in the Wizard Stadium, wins
-  /// the match.
+  /// Climbs to the end of the current world's road.
   void climbToEnd(GameSession core) {
-    if (core.world.plays) {
-      winMatch(core);
-      settle(core);
-      return;
-    }
     var hops = 0;
     while (core.nextIsland != null) {
       expect(hops++, lessThan(core.roadLength + 4));
@@ -154,16 +148,9 @@ void main() {
       game.update(GameConfig.warpTime + 0.1);
       expect(game.state, GameState.idle);
       order.add(game.world);
-      // A new road starts above the island the ball came out on; in the
-      // arena a match begins instead of a count of islands.
-      if (game.world.plays) {
-        expect(game.nextIsland, isNull);
-        expect(game.islandsLeft, isNull);
-        expect(game.matchOn, isTrue);
-      } else {
-        expect(game.nextIsland, isNotNull);
-        expect(game.islandsLeft, lessThan(game.roadLength + 1));
-      }
+      // A new road starts above the island the ball came out on.
+      expect(game.nextIsland, isNotNull);
+      expect(game.islandsLeft, lessThan(game.roadLength + 1));
     }
     // Never the world it is in, nor straight back to the last one.
     for (var i = 1; i < order.length; i++) {
@@ -517,7 +504,7 @@ void main() {
 
   test('a stray portal hangs near the ball, in reach and clear of rock', () {
     var checked = 0;
-    for (final world in WorldId.values.where((world) => !world.wide)) {
+    for (final world in WorldId.values) {
       for (var seed = 1; seed <= 12; seed++) {
         final core = GameSession(seed: seed)
           ..resize(20)
@@ -569,16 +556,11 @@ void main() {
       expect(game.state, GameState.idle);
       expect(game.score, 0);
       expect(game.lavaTop, world.risingLava ? isNotNull : isNull);
-      if (world.wide) {
-        expect(game.match!.flyers, hasLength(14));
-        expect(game.ball.position.x, GameConfig.arenaWidth / 2);
-      } else {
-        expect(game.match, isNull);
-        for (var hop = 0; hop < 3; hop++) {
-          land();
-        }
-        expect(game.score, greaterThanOrEqualTo(3 * world.scoreMultiplier));
+      expect(game.match, isNull);
+      for (var hop = 0; hop < 3; hop++) {
+        land();
       }
+      expect(game.score, greaterThanOrEqualTo(3 * world.scoreMultiplier));
     }
   });
 

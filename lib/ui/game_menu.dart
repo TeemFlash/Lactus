@@ -915,6 +915,7 @@ class GameMenu extends StatelessWidget {
 
   static const _modeLooks = {
     GameMode.journey: (Icons.explore_rounded, Color(0xFF2E8C4A)),
+    GameMode.match: (Icons.stadium_rounded, Color(0xFF1F7C8C)),
     GameMode.sprint: (Icons.timer_rounded, Color(0xFF2468B4)),
     GameMode.flood: (Icons.local_fire_department_rounded, Color(0xFFB8401E)),
     GameMode.chaos: (Icons.shuffle_rounded, Color(0xFF7C3CB0)),

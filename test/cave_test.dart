@@ -109,7 +109,7 @@ void main() {
   });
 
   test('in the other worlds the hill is solid', () {
-    for (final world in WorldId.values.where((w) => !w.isHome && !w.wide)) {
+    for (final world in WorldId.values.where((w) => !w.isHome)) {
       final core = inCave()..reset(world: world);
       expect(core.inCave, isFalse);
       expect(core.ball.position.x, GameConfig.startX);
@@ -128,7 +128,7 @@ void main() {
   });
 
   test('in the other worlds the hill rolls gently, without a cliff', () {
-    for (final world in WorldId.values.where((w) => !w.isHome && !w.wide)) {
+    for (final world in WorldId.values.where((w) => !w.isHome)) {
       final core = GameSession()..reset(world: world);
       for (var x = 0.0; x < 10; x += 0.1) {
         final step =

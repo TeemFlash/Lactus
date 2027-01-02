@@ -47,6 +47,12 @@ RuleCard modeCard(GameMode mode) => switch (mode) {
     'Пройди через все измерения и вернись домой.',
     'Go through every dimension and come back home.',
   ),
+  GameMode.match => const RuleCard(
+    'Матч магов',
+    'Wizard Match',
+    'Семь на семь. Телефон кладётся набок.',
+    'Seven a side, with the phone on its side.',
+  ),
   GameMode.single => const RuleCard(
     'Одно измерение',
     'One Dimension',
@@ -83,8 +89,8 @@ RuleCard worldCard(WorldId world) => switch (world) {
   WorldId.stadium => const RuleCard(
     'Стадион магов',
     'Wizard Stadium',
-    'Матч семь на семь',
-    'A match, seven a side',
+    'Волшебники охотятся за мячом',
+    'Wizards hunt the ball',
   ),
   WorldId.olympus => const RuleCard(
     'Олимп',

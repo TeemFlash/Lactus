@@ -244,10 +244,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// Whether the screen was asked to lie on its side.
   bool _wide = false;
 
-  /// The Wizard Stadium is played with the phone on its side, everything
-  /// else upright.
+  /// The match is played with the phone on its side, everything else upright.
   void _turnScreen() {
-    final wide = _game.core.world.wide;
+    final wide = _game.core.wide;
     if (wide == _wide) return;
     _wide = wide;
     unawaited(
@@ -699,7 +698,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 children: [
                                   // One line across the top when the phone
                                   // lies on its side.
-                                  if (_game.core.world.wide)
+                                  if (_game.core.wide)
                                     Row(
                                       children: [
                                         const Spacer(),
@@ -802,7 +801,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         onPressed: () => _open(MenuPage.pause),
                         // A round, visible target that stays quiet.
                         style: IconButton.styleFrom(
-                          backgroundColor: _game.core.world.wide
+                          backgroundColor: _game.core.wide
                               ? const Color(0x99142850)
                               : night
                               ? const Color(0x66FFFFFF)
@@ -812,7 +811,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         ),
                         icon: Icon(
                           Icons.pause_rounded,
-                          color: _game.core.world.wide
+                          color: _game.core.wide
                               ? Colors.white
                               : const Color(0xFFA4A4A4),
                           size: 30,
@@ -894,7 +893,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           children: [
             Text(
               _game.core.finished
-                  ? _t('КРУГОСВЕТКА ПРОЙДЕНА!', 'TOUR COMPLETE!')
+                  ? _game.core.mode == GameMode.match
+                        ? _t('МАТЧ ВЫИГРАН!', 'MATCH WON!')
+                        : _t('КРУГОСВЕТКА ПРОЙДЕНА!', 'TOUR COMPLETE!')
                   : record
                   ? _t('НОВЫЙ РЕКОРД!', 'NEW RECORD!')
                   : _t('ИГРА ОКОНЧЕНА', 'GAME OVER'),
@@ -927,7 +928,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  '${_t('Матч проигран', 'The match is lost')}  '
+                  '${_t('Счёт', 'Points')}  '
                   '${match.homePoints} : ${match.awayPoints}',
                   key: const Key('game-over-match'),
                   textAlign: TextAlign.center,

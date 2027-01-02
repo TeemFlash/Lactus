@@ -311,6 +311,37 @@ const lampIslands = IslandPalette(
   flowers: [(0xFFFF7AB0, 0xFFFFE27A)],
 );
 
+/// Mown turf over dark earth and grey stone, as round the pitch.
+const stadiumIslands = IslandPalette(
+  grassOutline: 0xFF143A1E,
+  grass: [
+    0xFFA6E06A,
+    0xFF7FC850,
+    0xFF5CAC44,
+    0xFF438F3C,
+    0xFF2E7034,
+    0xFF1D4F2C,
+  ],
+  soil: [
+    0xFFC09068,
+    0xFFA67852,
+    0xFF8C6244,
+    0xFF765039,
+    0xFF614131,
+    0xFF4B3129,
+    0xFF352220,
+  ],
+  soilOutline: 0xFF20141A,
+  rock: [0xFFDAD8D0, 0xFFAEABA8, 0xFF837F84, 0xFF59555F],
+  rockOutline: 0xFF2C2A34,
+  root: [0xFF9A7452, 0xFF745238, 0xFF4A3226],
+  flowers: [
+    (0xFFFFB84A, 0xFFFFF4A8),
+    (0xFF7CC4F4, 0xFFFFFFFF),
+    (0xFFFFFFFF, 0xFFF6D743),
+  ],
+);
+
 const _inks = {
   'o': 0xFF1E1A1E,
   'w': 0xFFB98452,
@@ -888,6 +919,93 @@ const _silverDrop = Sprite(['.s.', 'sis', 'ihi', 'ihi', 'sis', '.s.'], _inks);
 
 const _iceDrop = Sprite(['iIi', 'iI.', 'iI.', '.I.', '.I.'], _inks);
 
+/// A tent of the orange team with a pennant on top.
+const _teamTent = Sprite([
+  '......Wnn....',
+  '......Wnnnn..',
+  '......Wnn....',
+  '.....nhY.....',
+  '....nnhhY....',
+  '...nnhhnYY...',
+  '..nnnhhnnYC..',
+  '.nnnhhhnnYYC.',
+  'nnnnhhhnnnYYC',
+  'YcYCYcYCYcYCY',
+  '.nnhhooohnY..',
+  '.nnhhooohnY..',
+  '.nnhooooohY..',
+], _inks);
+
+/// A ring on a pole, to train goals on.
+const _goalRing = Sprite([
+  '..yyyy..',
+  '.yfYYfY.',
+  'yf....fY',
+  'yY....YY',
+  'yY....YY',
+  'yf....fY',
+  '.yfYYfY.',
+  '..yYYY..',
+  '...wW...',
+  '...wW...',
+  '...wW...',
+  '...wW...',
+  '..wwWW..',
+], _inks);
+
+/// The cup they play for.
+const _cup = Sprite([
+  '.yyyyyyY.',
+  'yyhyyyYYY',
+  'y.hyyyY.Y',
+  'yyhyyyYYY',
+  '..yyyYY..',
+  '...yYY...',
+  '....Y....',
+  '...yYY...',
+  '..WWWWW..',
+  '..wwwWW..',
+], _inks);
+
+/// Brooms that lean on a rack.
+const _broomRack = Sprite([
+  '.w...w...w.',
+  '.w...w...w.',
+  'WWWWWWWWWWW',
+  '.w...w...w.',
+  '.w...w...w.',
+  '.r...b...r.',
+  'yyY.yyY.yyY',
+  'yfY.yfY.yfY',
+  'yYY.yYY.yYY',
+  'W.........W',
+], _inks);
+
+/// The chest the balls of a match are kept in, open.
+const _ballChest = Sprite([
+  '.WWWWWWWWW.',
+  '.WRRRRRRRW.',
+  '..rr...dd..',
+  '.rrrR.dsdd.',
+  'wwwwwwwwwwW',
+  'wWwwwyywwWW',
+  'wWwwwYYwwWW',
+  'WWWWWWWWWWW',
+], _inks);
+
+/// A pennant of the blue team.
+const _bluePennant = Sprite([
+  'Wbb....',
+  'Wbbbb..',
+  'Wbyybbb',
+  'WbbbbB.',
+  'WbBB...',
+  'W......',
+  'W......',
+  'W......',
+  'W......',
+], _inks);
+
 /// The things on the islands of a style; null for one that is of no tale.
 IslandProps? taleProps(IslandStyle style) => switch (style) {
   IslandStyle.hills => const IslandProps(
@@ -948,6 +1066,10 @@ IslandProps? taleProps(IslandStyle style) => switch (style) {
     hanging: _lantern,
     masonry: Masonry.brick,
     slab: true,
+  ),
+  IslandStyle.stadium => const IslandProps(
+    large: [_teamTent, _goalRing, _broomRack],
+    small: [_cup, _bluePennant, _ballChest, _goalRing],
   ),
   _ => null,
 };

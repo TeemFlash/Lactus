@@ -58,12 +58,11 @@ void main() {
     expect(game.paused, isFalse);
   });
 
-  testWidgets('a world with one view only has nothing to look round', (
-    tester,
-  ) async {
+  testWidgets('a match has nothing to look round', (tester) async {
     final game = await boot(tester, PlayerProfile());
     await tester.runAsync(game.loadBackdrops);
     await startClassic(tester);
+    game.core.mode = GameMode.match;
     game.restart(world: WorldId.stadium);
     await tester.pump();
     await tester.tap(find.byKey(const Key('pause-game')));

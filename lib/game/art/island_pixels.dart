@@ -211,6 +211,7 @@ enum IslandStyle {
   winter,
   jungle,
   lamp,
+  stadium,
 }
 
 /// One generated island: its pixels plus where the walkable top sits.
@@ -373,6 +374,7 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.winter => winterIslands,
   IslandStyle.jungle => jungleIslands,
   IslandStyle.lamp => lampIslands,
+  IslandStyle.stadium => stadiumIslands,
 };
 
 class _IslandBuilder {
@@ -1058,6 +1060,7 @@ class _IslandBuilder {
       IslandStyle.hills,
       IslandStyle.plains,
       IslandStyle.jungle,
+      IslandStyle.stadium,
     }.contains(style)) {
       _grass();
     }

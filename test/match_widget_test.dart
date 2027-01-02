@@ -33,11 +33,15 @@ void main() {
       }
     }
 
-    final portal = core.openPortal(destination: WorldId.stadium);
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -3));
-    core.ball.position = Vec2(portal.x, portal.y - 0.3);
-    core.ball.velocity = const Vec2(0, 12);
+    await tester.tap(find.byKey(const Key('pause-game')));
+    await frames(20);
+    await tester.tap(find.byKey(const Key('go-home')));
+    await frames(20);
+    await tester.tap(find.byKey(const Key('open-modes')));
+    await frames(20);
+    final card = find.byKey(const Key('mode-match'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
     // The game waits, covered, until the phone has turned.
     for (var i = 0; i < 200 && !game.turning; i++) {
       await tester.pump(const Duration(milliseconds: 16));

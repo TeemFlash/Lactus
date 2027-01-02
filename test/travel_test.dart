@@ -7,12 +7,11 @@ import 'island_helpers.dart';
 void main() {
   /// A classic round that rode the portal at the end of its first road, here
   /// one to [world].
-  GameSession roundIn(WorldId world, {int seed = 17, bool match = true}) {
+  GameSession roundIn(WorldId world, {int seed = 17}) {
     final core = GameSession(seed: seed)
       ..resize(20)
       ..portalsEnabled = true
-      ..strayPortalChance = 0
-      ..matchesEnabled = match;
+      ..strayPortalChance = 0;
     core.reset();
     while (core.world != world) {
       while (core.nextIsland != null) {

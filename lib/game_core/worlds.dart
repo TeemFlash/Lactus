@@ -27,8 +27,7 @@ class WorldRules {
     this.sticks = false,
     this.wishes = false,
     this.dice = false,
-    this.plays = false,
-    this.wide = false,
+    this.hunted = false,
   });
 
   /// Landings away from home are worth more.
@@ -110,13 +109,8 @@ class WorldRules {
   /// Whether dice bring a new rule every few islands: see [DiceRule].
   final bool dice;
 
-  /// Whether a match is played there: instead of a road that ends at a
-  /// portal, the match has to be won.
-  final bool plays;
-
-  /// Whether it is one wide screen, played with the phone on its side,
-  /// instead of a climb.
-  final bool wide;
+  /// Whether wizards on brooms hunt the ball: see `Hunt`.
+  final bool hunted;
 
   /// Whether the islands are ever anywhere but where they were made.
   bool get moves => drifts || sweeps || lifts || sinks || turns || heels;
@@ -150,8 +144,7 @@ class WorldRules {
     sticks: sticks,
     wishes: wishes,
     dice: dice,
-    plays: plays,
-    wide: wide,
+    hunted: hunted,
   );
 }
 
@@ -181,10 +174,10 @@ enum WorldId {
   /// too long, so the climb has to keep going.
   fire(WorldRules(scoreMultiplier: 3, risingLava: true)),
 
-  /// The Wizard Stadium: two teams of wizards on brooms play a match
-  /// over the pitch of the owner's picture, seven a side. It is one screen, lying on its
-  /// side; the portal opens when the match is won.
-  stadium(WorldRules(scoreMultiplier: 3, plays: true, wide: true)),
+  /// The Wizard Stadium: islands over the pitch and round the stands of the
+  /// owner's picture, where wizards on brooms hunt the ball. [GameMode.match]
+  /// is played there too, seven a side.
+  stadium(WorldRules(scoreMultiplier: 3, hunted: true)),
 
   /// Olympus: the islands rest on cloud, which throws the ball up again.
   olympus(WorldRules(scoreMultiplier: 2, springs: true)),
@@ -260,8 +253,6 @@ enum WorldId {
   bool get risingLava => rules.risingLava;
   bool get freezes => rules.freezes;
   bool get drifts => rules.drifts;
-  bool get plays => rules.plays;
-  bool get wide => rules.wide;
 
   bool get isHome => this == WorldId.home;
 

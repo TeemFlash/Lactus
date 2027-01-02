@@ -89,21 +89,42 @@ abstract final class GameConfig {
   static const driftX = 0.35;
   static const driftY = 0.22;
 
-  /// The Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
-  /// its picture, with the pitch at [arenaGround]. There is nothing to stand
-  /// on but the grass; the ball can be thrown again in mid-air
-  /// [arenaAirThrows] times before it comes down.
+  /// The match in the Wizard Stadium is one screen, [arenaWidth] by [arenaHeight] like
+  /// its picture, with the pitch at [arenaGround].
   static const arenaWidth = 160 / 9;
   static const arenaHeight = 10.0;
   static const arenaGround = 1.5;
 
   /// Nobody flies higher: the points of the match are shown there.
   static const arenaCeiling = 7.9;
-  static const arenaPortalY = 6.9;
-  static const arenaAirThrows = 3;
 
   /// The ball there is as big as the ones in the picture.
   static const arenaBallRadius = 14 / 75.6;
+
+  // The wizards who hunt the ball between the islands of the Wizard Stadium
+  // (`Hunt`): how many, how they circle the ball, how long the ball is let be
+  // at first, how long between two dives and how long the aim at first and
+  // after [huntDives] of them, and the dive itself.
+  static const hunters = 3;
+  static const huntOrbit = 3.3;
+  static const huntOrbitRate = 0.5;
+  static const huntSpeed = 3.4;
+  static const huntAccel = 10.0;
+  static const huntFirst = 4.0;
+  static const huntEveryStart = 5.0;
+  static const huntEveryEnd = 3.5;
+  static const huntAimStart = 1.7;
+  static const huntAimEnd = 1.2;
+  static const huntDives = 12;
+  static const huntDive = 8.0;
+  static const huntRunUp = 2.4;
+  static const huntReach = 4.2;
+  static const huntOvershoot = 1.8;
+  static const huntDiveTime = 1.3;
+  static const huntCatch = 0.65;
+
+  /// A ball this far from the spot they dive at has got away.
+  static const huntEscape = 1.2;
 
   /// The match in the Wizard Stadium (`SkyMatch`), seven a side. A goal
   /// is worth [goalPoints], the winged ball [wingedPoints]; catching it ends

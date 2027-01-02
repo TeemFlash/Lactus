@@ -71,6 +71,8 @@ class HoopFlickGame extends FlameGame {
 
   /// Whether the ball is in a world that is painted all the way round.
   bool get canLookAround => switch (_skyNow) {
+    _ when core.wide => false,
+    StadiumSky(:final picture) => picture != null,
     final MythSky sky => sky.ring != null && sky.art != null,
     null => core.world.isHome && _backdrop?.ringSky != null,
     _ => false,
@@ -244,6 +246,7 @@ class HoopFlickGame extends FlameGame {
   /// The world drawn last frame, and where the camera was when the ball
   /// arrived there: far layers sink away from that height.
   WorldId _shownWorld = WorldId.home;
+  bool _shownWide = false;
   double _arrivalCamera = 0;
   double _arrivalTime = 0;
   final _islandSprites = <String, IslandSprite>{};
@@ -402,8 +405,8 @@ class HoopFlickGame extends FlameGame {
     if (_menuPaused) pauseEngine();
   }
 
-  /// How long the round waits for the phone to turn on the way into the
-  /// Wizard Stadium and out of it; a screen that cannot turn plays on as it
+  /// How long the round waits for the phone to turn for the match in the
+  /// Wizard Stadium and after it; a screen that cannot turn plays on as it
   /// is after that.
   static const turnWait = 1.0;
   double _turnLeft = 0;
@@ -442,14 +445,15 @@ class HoopFlickGame extends FlameGame {
 
   /// Whether the screen is turning on its side or back: the round waits,
   /// covered up.
-  bool get turning => _turnLeft > 0 && core.world.wide != (size.x > size.y);
+  bool get turning => _turnLeft > 0 && core.wide != (size.x > size.y);
 
   /// Notices that the ball is in another world, whose size may differ.
   void _followWorld() {
     _followRealm();
-    if (core.world == _shownWorld) return;
+    if (core.world == _shownWorld && core.wide == _shownWide) return;
     _centreView();
-    if (core.world.wide != _shownWorld.wide) _turnLeft = turnWait;
+    if (core.wide != _shownWide) _turnLeft = turnWait;
+    _shownWide = core.wide;
     _shownWorld = core.world;
     core.resize(worldHeight);
     _arrivalCamera = core.cameraBottom;
@@ -673,7 +677,7 @@ class HoopFlickGame extends FlameGame {
   /// longer than its picture the height sets the scale.
   double get unit {
     final across = size.x / core.worldWidth;
-    return core.world.wide
+    return core.wide
         ? math.min(across, size.y / GameConfig.arenaHeight)
         : across;
   }
@@ -846,7 +850,7 @@ class HoopFlickGame extends FlameGame {
 
   void _paintBackdrop(Canvas canvas) {
     _loadAhead();
-    if (core.world.wide) {
+    if (core.wide) {
       _arena?.paint(
         canvas,
         Size(size.x, size.y),
@@ -1347,6 +1351,7 @@ class HoopFlickGame extends FlameGame {
     }
     _drawDust(canvas);
     _drawMatch(canvas);
+    _drawHunters(canvas);
     _drawBall(canvas);
     _drawPower(canvas);
     _drawControl(canvas);
@@ -1517,6 +1522,182 @@ class HoopFlickGame extends FlameGame {
     (Team.away, _) => 3,
   };
 
+  /// Screen pixels to a pixel of the picture of the stadium, which whoever
+  /// flies there is drawn in.
+  double get _fine => _unit / arenaPixels;
+
+  void _fleck(Canvas canvas, double x, double y, double size, Color color) {
+    _dot.color = color;
+    canvas.drawRect(Rect.fromLTWH(x, y, size, size), _dot);
+  }
+
+  void _mark(Canvas canvas, double x, double y, double size, Color color) {
+    _fleck(
+      canvas,
+      x - _fine,
+      y - _fine,
+      size + 2 * _fine,
+      const Color(0xCC2A0E12),
+    );
+    _fleck(canvas, x, y, size, color);
+  }
+
+  /// Sparkles left behind by what flies at [velocity].
+  void _trail(
+    Canvas canvas,
+    Vec2 from,
+    Vec2 velocity, {
+    required int seed,
+    required int count,
+    required double start,
+    required double step,
+    required double drop,
+    required Color color,
+  }) {
+    final speed = velocity.length;
+    if (speed < 0.8) return;
+    final age = (core.simulationTime * 14).floor();
+    for (var i = 1; i <= count; i++) {
+      final back = (start + i * step) * _fine / speed;
+      _fleck(
+        canvas,
+        _screenX(from.x) -
+            velocity.x * back +
+            (hash01(seed, i, age) * 8 - 4) * _fine,
+        _screenY(from.y) +
+            velocity.y * back +
+            (drop + hash01(seed, i, age + 7) * 10 - 5) * _fine,
+        _fine * (i.isEven ? 4 : 2),
+        (i.isEven ? color : const Color(0xFFFFFFFF)).withValues(
+          alpha: (1 - i / (count + 1)) * 0.9,
+        ),
+      );
+    }
+  }
+
+  void _flying(
+    Canvas canvas,
+    Vec2 place,
+    void Function() paint, {
+    double facing = 1,
+    double tilt = 0,
+    double scale = 1,
+  }) {
+    canvas
+      ..save()
+      ..translate(_screenX(place.x), _screenY(place.y))
+      ..scale(facing * _fine * scale, _fine * scale)
+      ..rotate(tilt);
+    paint();
+    canvas.restore();
+  }
+
+  /// A ring of light that closes in on [target], [into] of the way.
+  void _closingRing(Canvas canvas, Vec2 target, double into) {
+    final ring = (62 - 34 * into) * _fine;
+    for (var s = 0; s < 16; s++) {
+      final a = s / 16 * math.pi * 2 + core.simulationTime * 3;
+      _mark(
+        canvas,
+        _screenX(target.x) + math.cos(a) * ring,
+        _screenY(target.y) + math.sin(a) * ring,
+        3 * _fine,
+        Color.lerp(const Color(0xFFFFB04A), const Color(0xFFFF3A3A), into)!,
+      );
+    }
+  }
+
+  /// A square light of [size] art pixels with a dark edge, seen on anything.
+  void _light(Canvas canvas, Vec2 at, int size, Color color) {
+    final outer = _artSquare(at, size + 2);
+    _dot.color = const Color(0xE62A0E12);
+    canvas.drawRect(outer, _dot);
+    _dot.color = color;
+    canvas.drawRect(outer.deflate(_pixel), _dot);
+  }
+
+  /// The wizards on their brooms who hunt the ball. One that is about to dive
+  /// has a light at its wand and a line of sparks to where it will dive, while
+  /// a ring of light closes in on the spot.
+  void _drawHunters(Canvas canvas) {
+    final arena = _arena;
+    final hunt = core.hunt;
+    if (arena == null || hunt == null) return;
+    final t = core.simulationTime;
+    for (final hunter in hunt.hunters) {
+      final aiming = hunter.mode == HunterMode.aiming;
+      final diving = hunter.mode == HunterMode.diving;
+      final v = hunter.velocity;
+      final bob = hunter.dangerous
+          ? 0.0
+          : math.sin(t * 3.4 + hunter.index * 1.7) * 3;
+      final shake = aiming ? math.sin(t * 60) * 1.2 : 0.0;
+      final place =
+          hunter.position + Vec2(shake / arenaPixels, bob / arenaPixels);
+      _trail(
+        canvas,
+        place,
+        v,
+        seed: 60 + hunter.index,
+        count: diving ? 14 : 6,
+        start: 34,
+        step: diving ? 9 : 5,
+        drop: 12,
+        color: diving ? const Color(0xFFFF7A4A) : const Color(0xFFFFD84A),
+      );
+      if (aiming) {
+        final into = ((t - hunter.since) / hunt.aim).clamp(0.0, 1.0);
+        final way = hunter.target - place;
+        final dots = (way.length * 3).floor();
+        final color = Color.lerp(
+          const Color(0xFFFFE066),
+          const Color(0xFFFF3A3A),
+          into,
+        )!;
+        for (var i = 2; i < dots - 1; i++) {
+          // Sparks run down the line.
+          if ((i - (t * 16).floor()) % 4 == 0) continue;
+          _light(canvas, place + way * (i / dots), 2, color);
+        }
+        // The ring closes on the ball as the dive comes.
+        final ring = 1.5 - 0.85 * into;
+        for (var s = 0; s < 12; s++) {
+          final a = s / 12 * math.pi * 2 + t * 3;
+          _light(
+            canvas,
+            hunter.target + Vec2(math.cos(a), math.sin(a)) * ring,
+            3,
+            color,
+          );
+        }
+      }
+      _flying(
+        canvas,
+        place,
+        scale: 1.35,
+        () => arena.paintWizard(
+          canvas,
+          hunter.index * 2,
+          (t * (diving ? 18 : 9)).floor() + hunter.index,
+        ),
+        facing: hunter.facing.toDouble(),
+        // The broom points where it flies.
+        tilt: v.length < 0.5
+            ? 0.0
+            : (-math.atan2(v.y, v.x.abs()) * 0.45).clamp(-0.5, 0.5),
+      );
+      if (aiming) {
+        final wand = place + Vec2(hunter.facing * 0.55, 0.1);
+        _light(
+          canvas,
+          wand,
+          (t * 12).floor().isEven ? 5 : 3,
+          const Color(0xFFFFF6C8),
+        );
+      }
+    }
+  }
+
   /// The match: the winged ball with its tail, the spiked balls, and the riders
   /// on their brooms. A rider that winds up has a "!" over its hat while a
   /// ring of light closes in on whom it is after; a dazed one reels under
@@ -1525,64 +1706,8 @@ class HoopFlickGame extends FlameGame {
     final arena = _arena;
     final match = core.match;
     if (arena == null || match == null) return;
-    final fine = _unit / arenaPixels;
+    final fine = _fine;
     final t = core.simulationTime;
-    void dot(double x, double y, double size, Color color) {
-      _dot.color = color;
-      canvas.drawRect(Rect.fromLTWH(x, y, size, size), _dot);
-    }
-
-    void mark(double x, double y, double size, Color color) {
-      dot(x - fine, y - fine, size + 2 * fine, const Color(0xCC2A0E12));
-      dot(x, y, size, color);
-    }
-
-    /// Sparkles left behind by what flies at [velocity].
-    void trail(
-      Vec2 from,
-      Vec2 velocity, {
-      required int seed,
-      required int count,
-      required double start,
-      required double step,
-      required double drop,
-      required Color color,
-    }) {
-      final speed = velocity.length;
-      if (speed < 0.8) return;
-      final age = (t * 14).floor();
-      for (var i = 1; i <= count; i++) {
-        final back = (start + i * step) * fine / speed;
-        dot(
-          _screenX(from.x) -
-              velocity.x * back +
-              (hash01(seed, i, age) * 8 - 4) * fine,
-          _screenY(from.y) +
-              velocity.y * back +
-              (drop + hash01(seed, i, age + 7) * 10 - 5) * fine,
-          fine * (i.isEven ? 4 : 2),
-          (i.isEven ? color : const Color(0xFFFFFFFF)).withValues(
-            alpha: (1 - i / (count + 1)) * 0.9,
-          ),
-        );
-      }
-    }
-
-    void at(
-      Vec2 place,
-      void Function() paint, {
-      double facing = 1,
-      double tilt = 0,
-    }) {
-      canvas
-        ..save()
-        ..translate(_screenX(place.x), _screenY(place.y))
-        ..scale(facing * fine, fine)
-        ..rotate(tilt);
-      paint();
-      canvas.restore();
-    }
-
     for (final (i, flyer) in match.flyers.indexed) {
       final aiming = flyer.windUp != null;
       final dashing = flyer.dashing(match.time);
@@ -1593,7 +1718,8 @@ class HoopFlickGame extends FlameGame {
       final place =
           flyer.position + Vec2(shake / arenaPixels, bob / arenaPixels);
       final sun = flyer.team == Team.home;
-      trail(
+      _trail(
+        canvas,
         place,
         v,
         seed: i,
@@ -1603,7 +1729,8 @@ class HoopFlickGame extends FlameGame {
         drop: 12,
         color: sun ? const Color(0xFFFFD84A) : const Color(0xFF9AE6FF),
       );
-      at(
+      _flying(
+        canvas,
         place,
         () => arena.paintWizard(
           canvas,
@@ -1638,7 +1765,8 @@ class HoopFlickGame extends FlameGame {
       if (dazed) {
         for (var s = 0; s < 4; s++) {
           final a = t * 5 + s * math.pi / 2;
-          mark(
+          _mark(
+            canvas,
             x + math.cos(a) * 22 * fine,
             y - 46 * fine + math.sin(a) * 6 * fine,
             4 * fine,
@@ -1649,33 +1777,32 @@ class HoopFlickGame extends FlameGame {
       if (!aiming) continue;
       if ((t * 12).floor().isEven) {
         for (var j = 0; j < 4; j++) {
-          mark(
+          _mark(
+            canvas,
             x - 2 * fine,
             y - 74 * fine + j * 4 * fine,
             4 * fine,
             const Color(0xFFFF4A3A),
           );
         }
-        mark(x - 2 * fine, y - 54 * fine, 4 * fine, const Color(0xFFFF4A3A));
+        _mark(
+          canvas,
+          x - 2 * fine,
+          y - 54 * fine,
+          4 * fine,
+          const Color(0xFFFF4A3A),
+        );
       }
       final into = ((match.time - flyer.windUp!) / GameConfig.lungeAim).clamp(
         0.0,
         1.0,
       );
-      final ring = (62 - 34 * into) * fine;
-      for (var s = 0; s < 16; s++) {
-        final a = s / 16 * math.pi * 2 + t * 3;
-        mark(
-          _screenX(flyer.target.x) + math.cos(a) * ring,
-          _screenY(flyer.target.y) + math.sin(a) * ring,
-          3 * fine,
-          Color.lerp(const Color(0xFFFFB04A), const Color(0xFFFF3A3A), into)!,
-        );
-      }
+      _closingRing(canvas, flyer.target, into);
     }
     for (final (i, spiked) in match.spikedBalls.indexed) {
       final sent = spiked.sent(match.time);
-      trail(
+      _trail(
+        canvas,
         spiked.position,
         spiked.velocity,
         seed: 40 + i,
@@ -1685,14 +1812,16 @@ class HoopFlickGame extends FlameGame {
         drop: 0,
         color: const Color(0xFFB9B4C6),
       );
-      at(
+      _flying(
+        canvas,
         spiked.position,
         () => arena.paintIronBall(canvas),
         tilt: (spiked.position.x * 1.6).remainder(2 * math.pi),
       );
     }
     if (match.wingedShows) {
-      trail(
+      _trail(
+        canvas,
         match.winged,
         match.wingedVelocity,
         seed: 50,
@@ -1702,7 +1831,11 @@ class HoopFlickGame extends FlameGame {
         drop: 0,
         color: const Color(0xFFFFE066),
       );
-      at(match.winged, () => arena.paintGoldBall(canvas, (t * 22).floor()));
+      _flying(
+        canvas,
+        match.winged,
+        () => arena.paintGoldBall(canvas, (t * 22).floor()),
+      );
     }
     for (final spark in match.sparks) {
       final since = match.time - spark.time;
@@ -1712,7 +1845,8 @@ class HoopFlickGame extends FlameGame {
       for (var i = 0; i < count; i++) {
         final a = i / count * math.pi * 2;
         final r = (14 + since * (gold ? 240 : 130)) * fine;
-        dot(
+        _fleck(
+          canvas,
           _screenX(spark.at.x) + math.cos(a) * r,
           _screenY(spark.at.y) + math.sin(a) * r,
           fine * (gold && i.isEven ? 6 : 4),
@@ -1724,21 +1858,14 @@ class HoopFlickGame extends FlameGame {
   }
 
   /// What the next drag throws: an arrow over it and a ring of light round
-  /// it in a match. After the match an arrow over the ball on the grass, and
-  /// in the air a light for each throw it has left there.
+  /// it in a match.
   void _drawControl(Canvas canvas) {
-    if (!core.world.wide ||
-        core.state == GameState.gameOver ||
-        core.state == GameState.warping) {
-      return;
-    }
+    final control = core.matchOn ? core.match!.control : null;
+    if (control == null) return;
     final fine = _unit / arenaPixels;
     final t = core.simulationTime;
-    final inMatch = core.matchOn;
-    final control = inMatch ? core.match!.control : null;
-    if (inMatch && control == null) return;
-    final at = control?.at ?? core.ball.position;
-    final reach = switch (control?.control) {
+    final at = control.at;
+    final reach = switch (control.control) {
       Control.spiked => 26.0,
       Control.tracker => 46.0,
       _ => core.ballRadius * arenaPixels,
@@ -1755,39 +1882,26 @@ class HoopFlickGame extends FlameGame {
 
     const dark = Color(0xFF12301F);
     const gold = Color(0xFFFFD84A);
-    if (core.airborne) {
-      for (var i = 0; i < core.airThrows; i++) {
-        final dx = (i - core.airThrows / 2) * 10 + 1;
-        for (var row = 0; row < 4; row++) {
-          light(dx, -14.0 + row * 2, 8, dark);
-        }
-        for (var row = 1; row < 3; row++) {
-          light(dx + 2, -14.0 + row * 2, 4, gold);
-        }
-      }
-      return;
-    }
-    if (inMatch) {
-      final r = (reach + 5 + math.sin(t * 6) * 2) * fine;
-      for (var i = 0; i < 12; i++) {
-        final a = i / 12 * math.pi * 2 + t * 1.5;
-        for (final (size, color) in [(5.0, dark), (3.0, gold)]) {
-          _dot.color = color;
-          canvas.drawRect(
-            Rect.fromCenter(
-              center: Offset(
-                x + math.cos(a) * r,
-                _screenY(at.y) + math.sin(a) * r,
-              ),
-              width: size * fine,
-              height: size * fine,
+
+    final r = (reach + 5 + math.sin(t * 6) * 2) * fine;
+    for (var i = 0; i < 12; i++) {
+      final a = i / 12 * math.pi * 2 + t * 1.5;
+      for (final (size, color) in [(5.0, dark), (3.0, gold)]) {
+        _dot.color = color;
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(
+              x + math.cos(a) * r,
+              _screenY(at.y) + math.sin(a) * r,
             ),
-            _dot,
-          );
-        }
+            width: size * fine,
+            height: size * fine,
+          ),
+          _dot,
+        );
       }
     }
-    final bob = (math.sin(t * 6) * 2).roundToDouble() - (inMatch ? 6 : 0);
+    final bob = (math.sin(t * 6) * 2).roundToDouble() - 6;
     for (var row = 0; row < 12; row++) {
       light(-17.0 + row, -30 + bob + row * 2, 34.0 - row * 2, dark);
     }
@@ -1880,7 +1994,7 @@ class HoopFlickGame extends FlameGame {
 
   /// Square pixels, light on the sky and dark on the hill alike.
   void _drawAimDot(Canvas canvas, Vec2 at, double fade) {
-    final size = math.max(3, (2 + (core.world.wide ? 3 : 5) * fade).round());
+    final size = math.max(3, (2 + (core.wide ? 3 : 5) * fade).round());
     final alpha = math.min(1.0, GameConfig.previewOpacity * fade + 0.3);
     _dot.color = const Color(0xFF12301F).withValues(alpha: alpha);
     final outer = _artSquare(at, size);
@@ -2011,12 +2125,7 @@ class HoopFlickGame extends FlameGame {
           canvas,
           SkyFrame(size: tall, pixel: tall.width / 270, climb: 0, time: 0),
         );
-      case null when world.wide:
-        final arena = _arena;
-        if (arena == null) return null;
-        final picture = Size(arena.width.toDouble(), arena.height.toDouble());
-        frame(Offset(picture.width / 2, picture.height * 0.62), 620);
-        arena.paint(canvas, picture, scale: 1);
+
       case null:
         final backdrop = _backdrop;
         if (backdrop == null) return null;
@@ -2208,7 +2317,7 @@ class HoopFlickGame extends FlameGame {
       (style) => style.id == selectedBallId,
       orElse: () => ballStyles.first,
     );
-    final arena = core.world.wide;
+    final arena = core.wide;
     final sheet = arena ? _arenaBall : _ballSheets[style.id];
     if (sheet == null) return;
     // In the arena it is drawn on the finer grid of the picture.

@@ -39,7 +39,7 @@ void main() {
 
   test('what is planned is what happens, with every ball in every world', () {
     for (final power in BallPower.values) {
-      for (final world in WorldId.values.where((world) => !world.wide)) {
+      for (final world in WorldId.values) {
         final core = roundOf(power, world: world);
         for (var hop = 0; hop < 2; hop++) {
           if (core.standing?.end ?? false) break;
@@ -296,7 +296,10 @@ void main() {
   });
 
   test('no power counts in the match or gives points of its own', () {
-    final arena = roundOf(BallPower.golden, world: WorldId.stadium);
+    final arena = GameSession(seed: 1)
+      ..mode = GameMode.match
+      ..power = BallPower.golden
+      ..reset(world: WorldId.stadium);
     expect(arena.powerReady, isFalse);
     for (final power in BallPower.values) {
       final core = roundOf(power);

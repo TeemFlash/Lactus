@@ -50,13 +50,12 @@ void main() {
     expect(core.timeLeft, GameConfig.sprintTime);
   });
 
-  test('a flood brings lava to every dimension but the stadium', () {
+  test('a flood brings lava to every dimension', () {
     final core = roundOf(GameMode.flood);
     expect(core.lavaTop, isNotNull);
     for (var i = 0; i < 6; i++) {
       ride(core);
       expect(core.lavaTop, isNotNull, reason: core.world.name);
-      expect(core.world.plays, isFalse);
     }
   });
 
@@ -129,6 +128,7 @@ void main() {
 
   test('a round of any mode carries on after the app is closed', () {
     for (final mode in GameMode.values) {
+      if (mode == GameMode.match) continue; // see match_test.dart
       final core = roundOf(mode, single: WorldId.sands);
       jumpToNext(core);
       if (mode.portals) ride(core);

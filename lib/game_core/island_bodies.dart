@@ -101,8 +101,8 @@ IslandStyle islandStyleOf(WorldId world, [Realm? realm]) => switch (world) {
     Realm.blackland => IslandStyle.blackland,
     Realm.doom => IslandStyle.fire,
   },
-  // The arena has no islands.
-  WorldId.home || WorldId.stadium => IslandStyle.pixelLands,
+  WorldId.home => IslandStyle.pixelLands,
+  WorldId.stadium => IslandStyle.stadium,
   WorldId.ice => IslandStyle.ice,
   WorldId.moon => IslandStyle.moon,
   WorldId.fire => IslandStyle.fire,

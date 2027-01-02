@@ -8,28 +8,12 @@ import 'match_bot.dart';
 void main() {
   const dt = GameConfig.fixedDt;
 
-  /// A classic round that has ridden a portal into the Wizard Stadium from the
-  /// first island at home.
-  GameSession inArena({int seed = 17, bool match = true}) {
-    final core = GameSession(seed: seed)
-      ..resize(20)
-      ..portalsEnabled = true
-      ..strayPortalChance = 0
-      ..matchesEnabled = match;
-    core.reset();
-    jumpToNext(core);
-    core.update(GameConfig.cameraTime + 0.05);
-    final portal = core.openPortal(destination: WorldId.stadium);
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -3));
-    core.ball.position = Vec2(portal.x, portal.y - 1);
-    core.ball.velocity = const Vec2(0, 8);
-    core.update(GameConfig.warpTime + 0.2);
-    core.resize(8.2); // the phone turned on its side
-    expect(core.world, WorldId.stadium);
-    expect(core.state, GameState.idle);
-    return core;
-  }
+  /// A round of the match.
+  GameSession inArena({int seed = 17}) => GameSession(seed: seed)
+    ..resize(8.2)
+    ..portalsEnabled = true
+    ..mode = GameMode.match
+    ..reset(world: WorldId.stadium);
 
   /// A match whose balls have been let go, everybody out of the way but
   /// whom a test puts elsewhere.
@@ -397,48 +381,27 @@ void main() {
     expect(core.state == GameState.aiming, match.control != null);
   });
 
-  test('a match that is won opens the portal onwards', () {
+  test('a match that is won ends the round as well, as a victory', () {
     final core = inArena();
     winMatch(core);
-    final portal = core.portal!;
-    expect(core.matchOn, isFalse);
-    expect(portal.destination, isNot(WorldId.stadium));
-    expect(portal.x, closeTo(core.worldWidth / 2, 1e-6));
+    expect(core.state, GameState.gameOver);
+    expect(core.finished, isTrue);
+    expect(core.match!.won, isTrue);
+    expect(core.score, greaterThanOrEqualTo(45));
+    expect(core.portals, isEmpty);
+    expect(core.snapshot(), isNull);
     core.update(5);
-    expect(core.match, isNull, reason: 'they have flown off');
-    expect(core.state, GameState.idle);
-    // Saved now, the portal is open again when the round is restored.
-    final again = GameSession(seed: 17)
-      ..resize(8.2)
-      ..portalsEnabled = true
-      ..strayPortalChance = 0;
-    expect(again.restore(core.snapshot()!), isTrue);
-    expect(again.match, isNull);
-    expect(again.portal!.destination, portal.destination);
-    // Through the portal the climb starts from the hill with the score it
-    // had.
-    final score = core.score;
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -3));
-    core.ball.position = Vec2(portal.x, portal.y - 1);
-    core.ball.velocity = const Vec2(0, 8);
-    core.update(GameConfig.warpTime + 0.3);
-    core.resize(20);
-    expect(core.world, portal.destination);
-    expect(core.worldWidth, GameConfig.worldWidth);
-    expect(core.score, score);
-    for (var hop = 0; hop < 3; hop++) {
-      jumpToNext(core);
-      core.update(GameConfig.cameraTime + 0.05);
-    }
-    expect(core.score, greaterThan(score));
+    expect(core.state, GameState.gameOver);
+    core.reset(world: core.retryWorld);
+    expect(core.finished, isFalse);
+    expect(core.match!.homePoints, 0);
   });
 
   test('a match that is lost ends the round', () {
     final core = inArena();
     winMatch(core, team: Team.away);
     expect(core.state, GameState.gameOver);
-    expect(core.portal, isNull);
+    expect(core.finished, isFalse);
     expect(core.match!.won, isFalse);
     core.update(5);
     expect(core.state, GameState.gameOver);
@@ -450,106 +413,41 @@ void main() {
     core.match!
       ..homePoints = 30
       ..awayPoints = 20;
-    final played = core.match!.played;
-    GameSession restored(Map<String, Object?> save) {
-      final again = GameSession(seed: 17)
-        ..resize(8.2)
-        ..portalsEnabled = true
-        ..strayPortalChance = 0;
-      expect(again.restore(save), isTrue);
-      expect(again.world, WorldId.stadium);
-      expect(again.matchOn, isTrue);
-      return again;
-    }
-
-    final save = core.snapshot()!;
-    final match = restored(save).match!;
+    final again = GameSession(seed: 17)..resize(8.2);
+    expect(again.restore(core.snapshot()!), isTrue);
+    expect(again.mode, GameMode.match);
+    expect(again.world, WorldId.stadium);
+    expect(again.wide, isTrue);
+    final match = again.match!;
     expect((match.homePoints, match.awayPoints), (30, 20));
-    expect(match.played, closeTo(played, 1e-9));
-    // One saved before there were matches starts a new one.
-    save
-      ..remove('match')
-      ..['chase'] = 12.5;
-    expect(restored(save).match!.homePoints, 0);
+    expect(match.played, closeTo(core.match!.played, 1e-9));
   });
 
-  test('matches are only in the arena, and can be left out', () {
-    final calm = inArena(match: false);
-    expect(calm.match, isNull);
-    final core = GameSession(seed: 17)..resize(20);
-    core.reset();
+  test('a journey saved in a match, from before it was a mode, goes on among '
+      'the islands', () {
+    final save = inArena().snapshot()!..['mode'] = 'journey';
+    final core = GameSession()
+      ..portalsEnabled = true
+      ..resize(20);
+    expect(core.restore(save), isTrue);
+    expect(core.world, WorldId.stadium);
     expect(core.match, isNull);
-    for (final world in WorldId.values) {
-      expect(world.plays, world == WorldId.stadium, reason: world.name);
+    for (var hop = 0; hop < 3; hop++) {
+      jumpToNext(core);
     }
+    expect(core.score, greaterThan(0));
   });
 
-  test('in mid-air the ball can be thrown again, so many times', () {
-    final core = inArena(match: false);
-    void fling(Vec2 drag) {
-      expect(core.beginAim(const Vec2.zero()), isTrue);
-      expect(core.releaseAim(drag), isTrue);
-    }
-
-    expect(core.airThrows, 0);
-    fling(const Vec2(1, -2));
-    for (var left = GameConfig.arenaAirThrows; left > 0; left--) {
-      expect(core.airThrows, left);
-      core.update(0.3);
-      // It flies on while the next throw is aimed.
-      expect(core.beginAim(const Vec2.zero()), isTrue);
-      final before = core.ball.position;
-      core.moveAim(const Vec2(-1, -2));
-      expect(core.previewTrajectory(), isNotEmpty);
-      core.update(0.1);
-      final from = core.ball.position;
-      expect((from - before).length, greaterThan(0.1));
-      expect(core.releaseAim(const Vec2(-1, -2)), isTrue);
-      expect(core.ball.position, from, reason: 'thrown from where it is');
-      expect(core.ball.velocity.x, greaterThan(0));
-      expect(core.ball.velocity.y, greaterThan(0));
-    }
-    expect(core.airThrows, 0);
-    core.update(0.1);
-    expect(core.beginAim(const Vec2.zero()), isFalse);
-    settle(core);
-    expect(core.state, GameState.idle);
-    expect(core.ball.position.y, closeTo(GameConfig.arenaGround + 0.24, 0.3));
-    fling(const Vec2(0, -2));
-    expect(core.airThrows, GameConfig.arenaAirThrows, reason: 'all back');
-  });
-
-  test('an aim begun in mid-air goes on from the grass', () {
-    final core = inArena(match: false);
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -1));
-    core.update(0.1);
-    expect(core.beginAim(const Vec2.zero()), isTrue);
-    core.moveAim(const Vec2(0, -2));
-    while (core.airborne) {
-      core.update(GameConfig.fixedDt);
-    }
-    expect(core.state, GameState.aiming);
-    expect(core.releaseAim(const Vec2(0, -2)), isTrue);
-    expect(core.airThrows, GameConfig.arenaAirThrows);
-    // And one that is given up in mid-air lets it fly on.
-    core.update(0.1);
-    core.beginAim(const Vec2.zero());
-    core.cancelAim();
-    expect(core.state, GameState.flying);
-  });
-
-  test('the ball is small in the arena, and full size elsewhere', () {
-    final core = inArena(match: false);
+  test('matches are only in their own mode, and the ball is small there', () {
+    final core = inArena();
     expect(core.ballRadius * arenaPixels, closeTo(14, 0.01));
-    core.beginAim(const Vec2.zero());
-    core.releaseAim(const Vec2(0, -1));
-    settle(core);
-    expect(
-      core.ball.position.y,
-      closeTo(GameConfig.arenaGround + core.ballRadius, 1e-6),
-    );
-    core.reset();
+    expect(core.match!.flyers, hasLength(14));
+    expect(core.hunt, isNull);
+    expect(GameMode.match.worlds, [WorldId.stadium]);
+    core
+      ..mode = GameMode.journey
+      ..reset(world: WorldId.stadium);
+    expect(core.match, isNull);
     expect(core.ballRadius, GameConfig.ballRadius);
   });
 }
