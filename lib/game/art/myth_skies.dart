@@ -68,6 +68,8 @@ class MythArt {
     'horse',
     'eagle',
     'soul',
+    'soul_green',
+    'soul_violet',
     'lantern',
     'wheel',
     'ferry',
@@ -963,7 +965,7 @@ class HelheimSky extends RealmSky {
       final life = (frame.time * 0.03 + k / 9) % 1;
       still(
         canvas,
-        'soul',
+        'soul_green',
         around(
           700 + hash01(k, 42) * 300 + math.sin(frame.time * 0.7 + k) * 10,
           frame,
@@ -1198,7 +1200,15 @@ class MuspelheimSky extends RealmSky {
 class SvartalfheimSky extends RealmSky {
   SvartalfheimSky() : super(Realm.svartalfheim, RealmSky.deep);
 
-  static const _forges = [258, 305, 762, 812, 866, 915];
+  /// The column of each forge and the row its chimney ends at.
+  static const _forges = [
+    (258, 246),
+    (316, 276),
+    (764, 273),
+    (805, 247),
+    (880, 283),
+    (914, 254),
+  ];
   static const _bright = [
     (38, 428),
     (96, 426),
@@ -1239,9 +1249,9 @@ class SvartalfheimSky extends RealmSky {
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
     if (name != 'land') return;
-    for (final forge in _forges) {
-      smoke(canvas, frame, name, forge - 2, 246, color: 0xFF8A6A60, size: 6);
-      sparks(canvas, frame, name, forge + 6, 398, count: 9, spread: 16);
+    for (final (forge, top) in _forges) {
+      smoke(canvas, frame, name, forge, top, color: 0xFF8A6A60, size: 6);
+      sparks(canvas, frame, name, forge, 398, count: 9, spread: 16);
     }
     ripples(
       canvas,
@@ -1761,7 +1771,7 @@ class UnderworldSky extends MythSky {
       final life = (frame.time * 0.035 + k * 0.29) % 1;
       still(
         canvas,
-        'soul',
+        'soul_violet',
         around(
           (k + hash01(k, 42)) * ring / 18 + math.sin(frame.time * 0.8 + k) * 9,
           frame,

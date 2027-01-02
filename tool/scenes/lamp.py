@@ -4,7 +4,7 @@ of sand, the lamp itself with its smoke, a minaret, dunes, an oasis, a well."""
 
 from tales import *
 
-t = Tale("lamp", (420, 0.6, 2.8, (0.82, 0.84, 1.0), 0.05), (2200, "C8788C", "4A3A7C"), (0.4, 0.36, 0.62), 0.85, seed=83)
+t = Tale("lamp", (420, 0.6, 2.8, (0.82, 0.84, 1.0), 0.05), (2200, "C8788C", "4A3A7C"), (0.4, 0.36, 0.62), 0.85, seed=83, big=1.25, style=mosaic(5, "4A1E5A", 3, gold=0.03))
 s, dice = t.s, t.dice
 s.fill(690, 0.6, 1.2)
 CAVE = 650
@@ -183,14 +183,19 @@ for k in range(14):
 t.put(carpet, (t.gold, t.blue, t.red), 508, 21, 0.2, 1.2, 0.1)
 
 # --- The night: a thin moon, stars, the last red of the day.
-for k in range(9):
-    s.put("near", s.mesh(Shape().join(boulder((0.8, 0.5, 0.35), k, jag=0.2)), sand), (*at(k * 120 + dice.randn() * 12, 5.6)[:2], -6.2), k)
-blades, tint_ = grass([(*at(k % 6 * 180 + 60 + dice.randn() * 8, 5.4 + dice.rand())[:2], -6.2) for k in range(300)], 1.0, 5, [rgb(c) for c in ("4E7A4A", "8CA860", "B8C878")], 0.04, 4)
-s.put("near", s.mesh(blades, t.leaf, tint_))
+vase = Shape().lathe([(0.3, 0), (0.62, 0.5), (0.66, 0.85), (0.3, 1.25), (0.26, 1.5), (0.4, 1.65)], 18, look=0).lathe([(0.645, 0.62), (0.68, 0.72), (0.675, 0.86)], 18, look=1)
+chest = Shape().box((1.7, 1.0, 0.75), look=0).box((1.76, 0.2, 0.12), (0, -0.48, 0.66), 1).box((1.7, 0.18, 1.0), (0, 0.6, 0.7), 0, 0, -0.25)
+for x in (-0.7, 0, 0.7):
+    chest.box((0.14, 1.06, 0.8), (x, 0, 0), 1)
+for k in range(30):
+    chest.ball((0.13, 0.13, 0.07), ((dice.rand() - 0.5) * 1.4, (dice.rand() - 0.5) * 0.7, 0.8 + dice.rand() * 0.16), 1 + (k % 5 == 0), 6)
+cacti = [s.mesh(cactus(k, 2.1), (s.look("cactus", "2E7A6A", "5EB08A", 1.5), s.look("bloom", "FF5A9A", "FFA0C8", glow=0.4))) for k in range(2)]
+front(t, (cacti[0], s.mesh(vase, (t.blue, t.gold)), s.mesh(boulder((0.9, 0.6, 0.4), 3, jag=0.2), sand), s.mesh(chest, (t.wood, t.gold, t.red)), cacti[1], s.mesh(vase, (t.red, t.gold))), uneven(19, 8), 9)
+litter(t, (s.mesh(boulder((0.7, 0.5, 0.3), 4, jag=0.2), sand), tuft(t, ("6A7A4A", "A8A860"), 0.8, 2), s.mesh(cactus(5, 0.9), (s.looks["cactus"], s.looks["bloom"]))), 70, 10)
 sky = heaven(((-160, "120E38"), (0, "28205E"), (130, "5A3A8C"), (230, "B85A94"), (300, "FFAC7C"), (480, "FFAC7C")), ((640, 280, 130, "FFC884", 0.5),))
 sky = stars(sky, dice, 520, 150)
 full = moon(sky, 214, 56, 25, (196, 240, 255))
 y, x = grid()
 sky = np.where((np.hypot(x - 226, y - 48) < 24)[..., None], sky, full)
 t.clouds("8C6AB4", ((40, 170, 130, 0.3), (330, 140, 150, 0.35), (560, 90, 140, 0.35), (760, 150, 150, 0.3), (960, 100, 140, 0.35), (460, -70, 140, 0.35), (860, -70, 150, 0.35)), 45)
-t.finish(sky, color=1.14)
+t.finish(sky, color=1.14, shade=1.3)

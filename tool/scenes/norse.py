@@ -65,6 +65,37 @@ def world_tree(s, layer, look, far=120, r=30, foot=-20, high=340, roots=7, seed=
     return s.put(layer, s.mesh(shape, look))
 
 
+def whole_tree(s, layer, bark, colors, far=300, head=20, wide=116, r=15, seed=5, count=26000, leaf=None):
+    """Yggdrasil far off, all of it: the trunk behind the mountains and the
+    crown above them, its head at this row of the picture and this many
+    columns to either side."""
+    unit = far / FOCUS
+    high = (s.horizon - head) * unit
+    body, path = trunk(high * 0.74, r * unit, seed, 0.035, 7)
+    ends = boughs(body, path, wide * unit * 0.66, seed + 3, 15, thick=0.15, start=0.52, up=0.55, forks=5)
+    place = (*at(TRUNK, far)[:2], -8)
+    s.put(layer, s.mesh(body, bark), place).pass_index = 0
+    if colors:
+        ends = ends[ends[:, 2] < high * 0.93]
+        crown, tint = leaves(
+            ends, wide * unit * 0.24, count, 2.1 * unit, seed + 4, [rgb(c) for c in colors],
+            light=(-0.35, 0, 0.9),
+        )
+        leaf = leaf or s.look("foliage", "D0D0D0", "FFFFFF", 0.5, tinted=True, bump=0, glow=0.18)
+        s.put(layer, s.mesh(crown, leaf, tint), place).pass_index = 0
+
+
+def front_firs(s, colors, spots, seed=1, white=None):
+    """Firs close by, dark against what lies behind: (column, size)."""
+    dice = np.random.RandomState(seed)
+    needles = s.look("front needles", *colors, 2.0, bump=0.4)
+    bark = s.look("front bark", colors[0])
+    firs = [s.mesh(conifer(5.2, seed + k), (needles, bark)) for k in range(3)]
+    for k, (column, size) in enumerate(spots):
+        far = 7.4 + dice.rand() * 1.4
+        s.put("near", firs[k % 3], (*at(column, far)[:2], -8.4), dice.rand() * 6, size).pass_index = 0
+
+
 def cavern(s, layer, look, low, high, seed=12, radius=96, drips=330, drip_tint=None):
     """Walls of rock that close over the head, hung with stone."""
     h = np.linspace(0, 1, 90)[:, None]
@@ -301,3 +332,40 @@ def crystals(seed, count=9):
             lean,
         )
     return c
+
+
+def hanging_roots(s, layer, look, spots, seed=1, ceiling=150):
+    """The roots of Yggdrasil come down through the roof of the cave: thick
+    where they enter it, forked and thin where they end. Spots are (column,
+    distance, thickness, how deep they reach, how far they lean)."""
+    dice = np.random.RandomState(seed)
+    for column, far, thick, foot, lean in spots:
+        shape = Shape()
+
+        def grow(start, drop, side, r, left):
+            t = np.linspace(0, 1, 26)
+            twist = dice.rand(3) * 6
+            line = np.stack(
+                [
+                    start[0] + side[0] * t + np.sin(t * 7 + twist[0]) * r * 1.3 * t,
+                    start[1] + side[1] * t + np.sin(t * 5 + twist[1]) * r * 0.8 * t,
+                    start[2] - drop * (t**0.9),
+                ],
+                1,
+            )
+            shape.tube(line, r * (1 - 0.86 * t) + 0.12, 0, 12)
+            if left:
+                for k in range(3):
+                    i = 6 + int(dice.rand() * 4) + k * 5
+                    way = (-1 if k % 2 else 1) * (0.5 + dice.rand() * 0.6)
+                    grow(
+                        line[i],
+                        drop * (0.36 + 0.25 * dice.rand()),
+                        (drop * 0.42 * way, drop * 0.1 * dice.randn()),
+                        r * (1 - 0.86 * t[i]) * 0.66,
+                        left - 1,
+                    )
+
+        grow((0, 0, ceiling), ceiling - foot, (lean, 0), thick, 2)
+        x, y, _ = at(column, far)
+        s.put(layer, s.mesh(shape, look), (x, y, 0), facing(column))

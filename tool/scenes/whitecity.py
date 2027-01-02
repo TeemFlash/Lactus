@@ -3,7 +3,7 @@ mountain, its harbour, two kings of stone over the river, beacons, farms."""
 
 from tales import *
 
-t = Tale("whitecity", (330, 0.62, 3.9, (1, 0.93, 0.8), 0.03), (3800, "E4E6DC", "98C0DC"), (0.42, 0.55, 0.78), seed=77)
+t = Tale("whitecity", (330, 0.62, 3.9, (1, 0.93, 0.8), 0.03), (3800, "E4E6DC", "98C0DC"), (0.42, 0.55, 0.78), seed=77, big=1.25, style=fresco(5))
 s, dice = t.s, t.dice
 s.fill(690, 0.5, 1.6)
 CITY = 134
@@ -122,6 +122,10 @@ t.plant(trees, ((30, 50, 1.2), (236, 46, 1.2), (270, 62, 1.3), (456, 38, 1.0), (
 for column, far in ((780, 27), (804, 30)):
     t.put(horse(True, 0.4), (t.white, t.blue, t.dark, t.cream), column, far, math.pi, 1.25, 0)
 
-t.meadow(("4E8A2E", "86B03E", "C0D060", "3E6E2A"), ("FFFFFF", "7A9CF0", "FFE04A"))
+t.meadow(("4E8A2E", "86B03E", "3E6E2A"), (), 0.4, 800)
+bush, blooms = rose_bush(t, 5)
+rail = s.mesh(balusters(8), t.white)
+front(t, (rail, (bush, s.mesh(blooms, s.look("rose", "FFFFFF", glow=0.3))), (bush, s.mesh(blooms, s.look("rose2", "5A78E0", "A0B8FF", glow=0.2))), (bush, s.mesh(blooms, s.look("rose", "FFFFFF", glow=0.3)))), uneven(18, 9), 3, 1.1)
+litter(t, (tuft(t, ("4E8A2E", "B0C450"), 0.8, 2), s.mesh(boulder((0.6, 0.5, 0.35), 4), t.white), s.mesh(iris(2, 4, 0.9), (t.green, t.blue, t.gold))), 90, 10)
 t.clouds("FFFFFF", ((36, 40, 120, 0.45), (290, 90, 150, 0.5), (430, 150, 110, 0.4), (570, 60, 150, 0.5), (740, 120, 140, 0.45), (900, 40, 140, 0.5), (1020, 120, 110, 0.4), (170, -110, 140, 0.5), (660, -70, 150, 0.5)), 39)
 t.finish(heaven(((-160, "2A68B0"), (0, "4E98DC"), (180, "A8D4EC"), (290, "E8F0E0"), (480, "E8F0E0")), ((330, 130, 100, "FFF8D8", 0.45),)))

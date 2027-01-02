@@ -3,7 +3,7 @@ with bridges over the water, a ring of chairs, a forge and a white ship."""
 
 from tales import *
 
-t = Tale("falls", (300, 0.5, 3.8, (1, 0.82, 0.58), 0.03), (900, "F4DCB4", "C0CCD8"), (0.48, 0.52, 0.66), 0.8, seed=73)
+t = Tale("falls", (300, 0.5, 3.8, (1, 0.82, 0.58), 0.03), (900, "F4DCB4", "C0CCD8"), (0.48, 0.52, 0.66), 0.8, seed=73, big=1.25, style=wash(4, 0.16))
 s, dice = t.s, t.dice
 s.fill(690, 0.6, 1.0)
 FALLS = ((60, 1.0), (226, 1.4), (352, 0.9), (640, 1.5), (930, 1.0))
@@ -116,6 +116,10 @@ for column in (1000, 352):
     t.put(deer, (t.cream, t.cream, t.cream, t.wood), column, 19.5, 0.3 if column > 500 else math.pi, 1.0, 0)
 s.put("land", s.mesh(swan_boat(), t.white), (*at(660, 25)[:2], SEA), facing(660), 1.1)
 
-t.meadow(("4E8A3A", "8AB04A", "C0CC60", "3E6E3A"), ("FFFFFF", "A8C0FF", "FFD890"))
+t.meadow(("5E9A4A", "98BC5A", "4E8A5A"), (), 0.4, 700)
+irises = [s.mesh(iris(k, 5, 1.9), (s.look("blade", "3E7A4A", "78B05E", 1), s.look(f"iris{k}", a, b, 1, glow=0.25), t.gold)) for k, (a, b) in enumerate((("6A5AD0", "A8A0FF"), ("E8E0FF", "FFFFFF"), ("D05A9A", "FFA0C8")))]
+rail = s.mesh(balusters(7), silver)
+front(t, (irises[0], irises[1], rail, irises[0], irises[2]), uneven(22, 3), 4)
+litter(t, (tuft(t, ("4E8A3A", "A8BC50"), 0.8, 2), s.mesh(boulder((0.6, 0.5, 0.35), 4), t.stone), s.mesh(Shape().ball((0.22, 0.14, 0.04), (0, 0, 0.1), 0, 6).ball((0.2, 0.13, 0.04), (0.6, 0.2, 0.1), 0, 6, 1).ball((0.2, 0.13, 0.04), (-0.4, 0.5, 0.1), 0, 6, 2), s.look("fallen", "E07A2C", "FFC06A"))), 90, 8, 9, 19)
 t.clouds("FFF0DC", ((40, 40, 130, 0.45), (300, 70, 140, 0.5), (520, 130, 150, 0.5), (760, 30, 130, 0.5), (990, 60, 120, 0.4), (180, -80, 140, 0.5), (640, -80, 140, 0.5)), 35)
 t.finish(heaven(((-160, "4A78B8"), (0, "7CA8D4"), (180, "D8D4D0"), (290, "FFE0AC"), (480, "FFE0AC")), ((300, 160, 120, "FFF0C0", 0.5),)), ("sky", "land", "near"))

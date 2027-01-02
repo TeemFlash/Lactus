@@ -76,8 +76,8 @@ class HillsSky extends RealmSky {
       (584, 363),
       (604, 365),
       (624, 363),
-      (106, 330),
-      (158, 330),
+      (99, 327),
+      (165, 327),
     ]);
     birds(canvas, frame, name, 330, 270, wide: 80);
     birds(canvas, frame, name, 820, 250, wide: 70);
@@ -136,8 +136,8 @@ class OldwoodSky extends RealmSky {
       count: 14,
       color: 0xFFB8F0C0,
     );
-    gleam(canvas, frame, name, const [(127, 360), (142, 360)], every: 2);
-    gleam(canvas, frame, name, const [(815, 401), (825, 401)]);
+    gleam(canvas, frame, name, const [(133, 312), (148, 312)], every: 2);
+    gleam(canvas, frame, name, const [(824, 400), (832, 400)]);
   }
 }
 
@@ -293,16 +293,16 @@ class GoldwoodSky extends RealmSky {
     }
     if (name != 'land') return;
     gleam(canvas, frame, name, const [
-      (176, 365),
-      (468, 374),
-      (942, 367),
-      (128, 332),
-      (70, 323),
-      (198, 330),
-      (420, 330),
-      (900, 330),
-      (118, 332),
-      (138, 332),
+      (177, 358),
+      (470, 368),
+      (943, 362),
+      (125, 321),
+      (69, 314),
+      (198, 317),
+      (420, 313),
+      (897, 318),
+      (112, 321),
+      (142, 321),
     ]);
     ripples(
       canvas,
@@ -347,9 +347,9 @@ class PlainsSky extends RealmSky {
       return;
     }
     if (name != 'land') return;
-    smoke(canvas, frame, name, 48, 332, lean: 26);
-    smoke(canvas, frame, name, 95, 326, lean: 26);
-    smoke(canvas, frame, name, 215, 352, lean: 24);
+    smoke(canvas, frame, name, 69, 318, lean: 26);
+    smoke(canvas, frame, name, 99, 318, lean: 26);
+    smoke(canvas, frame, name, 219, 346, lean: 24);
     sparks(canvas, frame, name, 889, 336, count: 14, high: 30);
     smoke(
       canvas,
@@ -363,7 +363,7 @@ class PlainsSky extends RealmSky {
       color: 0xFF6A6460,
     );
     gleam(canvas, frame, name, const [(97, 280), (176, 280), (135, 296)]);
-    gleam(canvas, frame, name, const [(520, 343), (571, 342), (602, 341)]);
+    gleam(canvas, frame, name, const [(533, 344), (571, 344), (604, 333)]);
     birds(canvas, frame, name, 135, 190, count: 2, wide: 70);
     birds(canvas, frame, name, 700, 210, count: 2, wide: 90);
   }

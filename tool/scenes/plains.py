@@ -3,7 +3,7 @@ horses, mounds with white flowers, a wall across a gorge, fires on the peaks."""
 
 from tales import *
 
-t = Tale("plains", (300, 0.5, 3.9, (1, 0.88, 0.66), 0.03), (4200, "E8E0C4", "A8C4DC"), (0.44, 0.52, 0.7), seed=76)
+t = Tale("plains", (300, 0.5, 3.9, (1, 0.88, 0.66), 0.03), (4200, "E8E0C4", "A8C4DC"), (0.44, 0.52, 0.7), seed=76, big=1.3, style=weave(4, 0.2))
 s, dice = t.s, t.dice
 s.fill(690, 0.7, 1.5)
 HALL, GORGE = at(136, 82), 560
@@ -107,6 +107,13 @@ t.put(pyre, (t.stone, t.light), 890, 62, 0, 1.0)
 trees = [t.tree(("4E6E2A", "8AA03A", "D0CC60"), 6.5, 0.8, 4.4, 33)]
 t.plant(trees, ((250, 50, 1.2), (660, 54, 1.3), (740, 44, 1.1), (1062, 46, 1.2)))
 
-t.meadow(("9AA040", "D0B848", "F0DC78", "7E8A38"), ("FFFFFF", "F0A040"), 1.1, 1700)
+t.meadow(("9AA040", "D0B848", "7E8A38"), (), 0.5, 900)
+ears = [s.mesh(wheat(k, 18, 2.1), (s.look("stalk", "B89A34", "E0C860", 1), s.look("ear", "E0A82C", "FFE07A", 1, glow=0.15))) for k in range(3)]
+poppy = s.mesh(iris(4, 5, 1.3), (t.green, s.look("poppy", "D8301C", "FF6A3A", 1, glow=0.25), t.dark))
+spear = Shape().tube([(0, 0, -0.2), (0.25, 0, 2.5)], 0.045, 0, 6).lathe([(0.11, 0), (0.01, 0.5)], 5, (0.25, 0, 2.5), 1)
+disc(spear, 0.75, 0.14, (-0.5, -0.1, 0.65), 2, 18)
+disc(spear, 0.26, 0.24, (-0.5, -0.16, 0.65), 1, 10)
+front(t, (ears[0], ears[1], poppy, ears[2], s.mesh(spear, (t.wood, t.gold, t.green)), ears[0], poppy), uneven(30, 7), 8)
+litter(t, (tuft(t, ("9AA040", "E0C860"), 1.0, 2), tuft(t, ("7E8A38", "C8B048"), 0.8, 3), s.mesh(boulder((0.6, 0.5, 0.35), 4), t.stone), poppy), 100, 9)
 t.clouds("FFF6E4", ((30, 70, 170, 0.35), (260, 130, 150, 0.35), (420, 50, 180, 0.4), (690, 100, 170, 0.35), (880, 40, 160, 0.4), (1010, 150, 120, 0.3), (160, -70, 170, 0.4), (560, -60, 170, 0.4), (820, -80, 160, 0.4)), 37)
 t.finish(heaven(((-160, "3E7CB8"), (0, "68A8D8"), (180, "BCD8E0"), (290, "F8E8C0"), (480, "F8E8C0")), ((300, 170, 110, "FFF4C8", 0.5),)))

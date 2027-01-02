@@ -601,11 +601,15 @@ clouds(
     5,
 )
 s.put("sky", s.mesh(Shape().ball(0.01, (0, 50000, -50000)), basalt))
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: (
-        over(image, mask, np.float32(sky)) if name == "sky" else (image, mask)
+        over(image, mask, np.float32(sky))
+        if name == "sky"
+        else (lift(image, 0.82, 1.08), mask)
     ),
     color=1.15,
+    style=dabs(5, 4, 22, swirl=5.0),
     thin=("land", "near"),
 )

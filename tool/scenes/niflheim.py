@@ -9,7 +9,7 @@ from norse import *
 s = Scene(
     "niflheim",
     (300, 0.45, 1.9, (0.90, 0.96, 1.0), 0.2),
-    (430, "D6E8F2", "8FB4CE"),
+    (900, "CFE6F6", "7FB0DC"),
     300,
     (0.58, 0.74, 0.90),
     0.75,
@@ -21,18 +21,13 @@ SPRING = at(66, 25)
 
 def peaks(x, y):
     column, far = around(x, y)
-    z = (ridged(x / 330, y / 330, 63, 6, 0.46) * 1.5 - 0.35).clip(0) * 270 * smooth(far, 130, 330)
-    return z * (1 - smooth(off(column, TRUNK), 70, 30) * 0.6) - 16
+    z = massif(x, y, 430, 63) * 330 * smooth(far, 130, 420)
+    return z * (1 - smooth(off(column, TRUNK), 70, 30) * 0.5) - 16
 
 
 def ice(x, y, z, slope):
-    rock = fade(rgb("3A5268"), rgb("6E8AA0"), smooth(rough(x / 20, y / 20, 12), -0.4, 0.6))
-    blue = fade(rock, rgb("7CC0E0"), smooth(rough(x / 60, y / 60, 14), 0.0, 0.5) * 0.7)
-    return fade(
-        blue,
-        rgb("F2FAFF"),
-        smooth(z / 160 - slope * 2.2 + rough(x / 30, y / 30, 9) * 0.5, -0.9, 0.1),
-    )
+    blue = ("2A4A86", "4A7CB8", "7CB4DC", "BCE4F4")
+    return mountain(x, y, z, slope, 240, 0.4, stone=blue, seed=63)
 
 
 s.land(
@@ -67,9 +62,9 @@ def ground(x, y):
 
 
 def snowy(x, y, z, slope):
-    drift = fade(rgb("B4D2E6"), rgb("F8FDFF"), smooth(rough(x / 6, y / 6, 9), -0.6, 0.5))
+    drift = fade(rgb("8EC4EE"), rgb("F4FCFF"), smooth(rough(x / 6, y / 6, 9), -0.6, 0.5))
     bare = smooth(slope + rough(x / 7, y / 7, 10) * 0.12, 0.10, 0.24)
-    return fade(drift, rgb("6AA6C6"), bare)
+    return fade(drift, rgb("3E8CCC"), bare)
 
 
 white = s.look("snow", "D8D8D8", "FFFFFF", 0.7, tinted=True, bump=0.7)
@@ -121,16 +116,16 @@ bark = s.look("bark", "343C46", "8896A4", 0.3, stretch=(1, 1, 0.25), bump=1.2)
 s.look("deep", "343C46", "8896A4", 0.16, stretch=(1, 1, 0.22), bump=1.2)
 foot = at(212, 34, -EYE)
 t = np.linspace(0, 1, 40)
-high = at(TRUNK - 4, 104, 0)  # Where the root leaves the trunk.
+high = at(246, 62, 0)  # Where the root goes back into the ground.
 root = np.stack(
     [
         foot[0] + (high[0] - foot[0]) * t**1.6 + np.sin(t * math.pi) * 2.5,
         foot[1] + (high[1] - foot[1]) * t**1.6,
-        -EYE - 1 + 62 * t**1.25,
+        -EYE - 1 + 25 * np.sin(math.pi * t**0.75) - 3 * t,
     ],
     1,
 )
-s.put("land", s.mesh(Shape().tube(root, 3.6 + 9 * t**1.6 + 1.6 * np.exp(-t * 9), 0, 20), bark))
+s.put("land", s.mesh(Shape().tube(root, 3.9 - 1.4 * t + 1.6 * np.exp(-t * 9), 0, 20), bark))
 for k in range(6):
     b = k / 6 * math.tau
     q = np.linspace(0, 1, 12)
@@ -543,9 +538,17 @@ for k in range(36):
     if k % 2:
         s.put("near", groups[k % 6], (*at(column + 10, 5.5)[:2], -6.1), k, 0.62)
 
+front_firs(
+    s,
+    ("12284A", "2C5484"),
+    ((30, 1.0), (52, 0.7), (248, 0.8), (430, 1.15), (456, 0.75), (600, 0.6))
+    + ((790, 1.1), (812, 0.7), (838, 0.9), (1046, 0.8)),
+    5,
+)
+
 # --- Mist above it all, and a sun that does not warm.
 pale = heaven(
-    ((-160, "4E7EA8"), (0, "7CAACC"), (160, "AECFE2"), (260, "D6E8F2"), (480, "DCECF4")),
+    ((-160, "2C5CA8"), (0, "4C8CD0"), (160, "8CC4EC"), (260, "D2ECFA"), (480, "DCF0FA")),
     ((300, 120, 60, "FFFFFF", 0.95), (300, 120, 190, "F4FAFF", 0.5)),
 )
 clouds(
@@ -556,14 +559,18 @@ clouds(
     + [(930, 130, 120, 0.25)],
     7,
 )
-world_tree(
-    s, "sky", s.look("deep", ""), 150, 24, -30, 460, 7, 9, ((150, 170, 210), (290, 160, 260))
-)
+whole_tree(s, "sky", s.look("deep", "3E5C84", "7C9CC0", 0.2), ("7CB0DC", "B4DCF0", "F4FCFF"), 300, 88, 92)
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: (
-        over(image, mask, np.float32(pale)) if name == "sky" else (image, mask)
+        over(*haze(image, mask, "B8D8EC", 90, 270, 0.55, 0.0), np.float32(pale))
+        if name == "sky"
+        else haze(image, mask, "B4DEF6", 130, 306, 0.5, 0.0)
+        if name == "far"
+        else (image, mask)
     ),
+    style=facets(9, 3),
     color=1.15,
     thin=("land", "near"),
 )

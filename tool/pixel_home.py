@@ -115,7 +115,7 @@ def hang(art, row, column):
 
 
 hang(places.far_hills(ROUND, TALL, WIDE + 4, ROUND), 0, 0)
-hang(places.balloon(), 210, 410)
+hang(places.balloon(), 150, 420)
 
 # --- The ground.
 TERRAIN = open(os.path.join(HERE, "..", "lib", "game_core", "terrain.dart")).read()
@@ -201,15 +201,15 @@ bush, tuft = cut(71, 111, 5), cut(152, 158, 13)
 fungus, reeds = cut(110, 121, 10), cut(134, 144, 12)
 stand((bush[0][:, 13:], bush[1][:, 13:], bush[2]), WIDE)
 for piece, column in (
-    *((tall, 300), (tuft, 340), (fungus, 352), (reeds, 426), (young, 428)),
-    *((fungus, 466), (tuft, 548), (oak, 560), (fungus, 600), (twin, 630), (reeds, 668)),
-    *((tuft, 740), (bush, 788), (tall, 828), (fungus, 868), (oak, 884), (reeds, 926)),
-    *((young, 944), (tuft, 984), (bush, 1034), (reeds, 1066)),
+    *((tall, 300), (tuft, 340), (fungus, 352), (reeds, 424), (young, 418)),
+    *((fungus, 452), (bush, 580), (fungus, 606), (reeds, 742), (tuft, 808)),
+    *((bush, 820), (tall, 832), (fungus, 866), (oak, 872), (reeds, 908), (young, 914)),
+    *((tuft, 1066), (reeds, 1070)),
 ):
     stand(piece, column)
 for art, column in (
-    *((places.camp(), 362), (places.cottage(), 478), (places.well(), 684)),
-    *((places.windmill(), 700), (places.tower(), 992)),
+    *((places.camp(), 362), (places.manor(), 462), (places.great_tree(), 588)),
+    *((places.windmill(), 750), (places.well(), 722), (places.castle(), 956)),
 ):
     stand((art, art[..., 3] > 0, len(art)), column)
 

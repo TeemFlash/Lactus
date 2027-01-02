@@ -245,11 +245,25 @@ for k in range(8):
     s.put("land", star, stand(k * 135 + 90 + dice.randn() * 20, 8.5 + dice.rand() * 1.5, 0.02), k, 0.9)
 
 # --- Close by: tufts of beach grass and big leaves.
-blades, tint = grass(
-    [(*at((k % 7) * 154 + 20 + dice.randn() * 9, 5.3 + dice.rand())[:2], -6.2) for k in range(460)],
-    1.1, 5, [rgb(c) for c in ("1E5A40", "3E8A50", "6EB05A", "18464A")], 0.045, 4,
-)
-s.put("near", s.mesh(blades, s.look("blade", "D8D8D8", "FFFFFF", 0.5, tinted=True, bump=0, glow=0.15), tint))
+import tales
+
+t = tales.Tale.__new__(tales.Tale)
+t.s, t.big, t.stand, t.dice = s, 1.0, stand, dice
+t.leaf = s.look("blade", "D8D8D8", "FFFFFF", 0.5, tinted=True, bump=0, glow=0.15)
+big_leaf = [s.mesh(tales.broadleaf(k, 7, 2.3, 0.42), (s.look("broad", "0E3A3A", "1E6A54", 1), s.look("broad2", "2E7A54", "5EB07A", 1))) for k in range(2)]
+gun = Shape().tube([(-0.9, 0, 0.72), (0.9, 0, 0.9), (1.5, 0, 0.96)], (0.36, 0.28, 0.3), 0, 12).ball(0.14, (-1.3, 0, 0.7), 0, 7).box((1.5, 0.7, 0.3), (-0.2, 0, 0.3), 1)
+for x in (-0.7, 0.4):
+    tales.disc(gun, 0.3, 0.16, (x, -0.42, 0.28), 1, 12)
+shell = Shape()
+for k in range(7):
+    a = (k - 3) * 0.3
+    shell.tube([(0, 0, 0.05), (math.sin(a) * 0.5, -0.1, 0.2 + math.cos(a) * 0.35), (math.sin(a) * 0.72, 0, 0.1 + math.cos(a) * 0.72)], (0.05, 0.11, 0.12), 0, 6)
+crab = Shape().ball((0.5, 0.34, 0.24), (0, 0, 0.35), 0, 12)
+for side in (-1, 1):
+    crab.ball((0.2, 0.1, 0.14), (side * 0.72, -0.25, 0.6), 0, 8).tube([(side * 0.4, 0, 0.35), (side * 0.72, -0.2, 0.5)], 0.06, 0, 5).ball(0.06, (side * 0.14, -0.28, 0.62), 1, 6)
+    for k in range(3):
+        crab.tube([(side * 0.35, k * 0.12 - 0.1, 0.3), (side * 0.75, k * 0.15 - 0.1, 0.35), (side * 0.9, k * 0.18 - 0.1, 0)], 0.04, 0, 5)
+tales.front(t, (big_leaf[0], s.mesh(shell, s.look("shell", "F0B8A0", "FFE8D8", 1)), s.mesh(gun, (black, s.look("gun wood", "4A2E1E", "7A5234", 1))), big_leaf[1], s.mesh(crab, (red, dark)), big_leaf[0]), tales.uneven(19, 5), 6)
 
 # --- The sky: a great moon in rags of cloud.
 puff = s.look("puff", "3E7A86", "8CC4BC", grain=0.2, rough=1, bump=0, glow=0.2, fog=False)
@@ -268,9 +282,11 @@ for a, b, r in ((-10, -8, 8), (11, 3, 6), (-4, 13, 5), (8, -15, 4), (-17, 5, 4),
     pits = np.maximum(pits, np.hypot(x - 206 - a, y - 92 - b) < r)
 moon = np.array((206, 246, 240.0)) - pits[..., None] * np.array((36, 30, 34.0)) - smooth(x - 206 + y - 92, 6, 44)[..., None] * 34
 night = np.where((d < 31)[..., None], moon, night)
+s.puffy = True
 s.render(
     ("sky", "land", "near"),
     after=lambda name, image, mask: over(image, mask, np.float32(night)) if name == "sky" else (image, mask),
     color=1.14,
+    style=woodblock("0A1C38", 7, 3),
     thin=("land", "near"),
 )

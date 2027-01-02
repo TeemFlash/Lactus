@@ -128,9 +128,11 @@ def pyramid(layer, column, far, half, high, turn, cap=0.0):
     s.put(layer, s.mesh(shape, [brick, lime]), spot, facing(column, turn))
 
 
-pyramid("far", 58, 640, 215, 268, 0.55)
-pyramid("far", 186, 780, 200, 262, 0.5, 0.2)
-pyramid("far", 272, 900, 104, 130, 0.45)
+pyramid("far", 40, 640, 330, 410, 0.55)
+pyramid("far", 232, 800, 320, 400, 0.5, 0.2)
+pyramid("far", 322, 900, 150, 190, 0.45)
+pyramid("far", 770, 1500, 330, 390, 0.5)
+pyramid("far", 1000, 1300, 190, 230, 0.4)
 
 # --- The temple by the water: a pylon with its flags, a hall, two obelisks.
 C, D = 118, 172
@@ -217,6 +219,31 @@ for k, (column, far, high) in enumerate(
 ):
     palm("land", column, far, high, k)
 
+def pharaoh(shape, k, place, nose=True):
+    """A king's head in its striped cloth, facing -y. Looks: face, cloth,
+    stripe, dark, white of the eye."""
+    px, py, pz = place
+
+    def put(r, where, look, sides=10):
+        x, y, z = where
+        shape.ball(tuple(k * v for v in r), (px + x * k, py + y * k, pz + z * k), look, sides)
+
+    for j in range(15):
+        z = j * 0.33
+        for x, wide in ((-2.25, 1.5), (2.25, 1.5)) if z < 1.3 else ((0, 6.1 - 0.35 * z if z < 3.4 else 4.9 - (z - 3.4) ** 2 * 1.5),):
+            shape.box((wide * k, 2.4 * k, 0.33 * k), (px + x * k, py + 0.5 * k, pz + z * k), 1 + j % 2)
+    put((1.6, 1.7, 2.05), (0, -0.7, 2.3), 0, 20)
+    for x in (-0.68, 0.68):
+        put((0.46, 0.2, 0.25), (x, -2.14, 2.62), 4)
+        put((0.2, 0.2, 0.24), (x, -2.24, 2.62), 3)
+        put((0.62, 0.2, 0.12), (x * 1.05, -2.1, 3.1), 3)
+        put((0.5, 0.18, 0.07), (x * 1.15, -2.14, 2.36), 3)
+    if nose:
+        put((0.24, 0.42, 0.55), (0, -2.35, 2.1), 0)
+    put((0.58, 0.22, 0.13), (0, -2.12, 1.28), 3)
+    return shape
+
+
 # --- The Sphinx: a lion's body, the king's cloth, no nose, the stela.
 C, D = 408, 122
 sphinx = Shape()
@@ -226,29 +253,12 @@ sphinx.ball((13, 15, 14), (0, 44, 11), 0, 16)
 for x in (-1, 1):
     sphinx.tube([(x * 10, -6, 4), (x * 10, -26, 3.4), (x * 10, -42, 3.4)], (4.6, 4, 4.4), 0, 12)
     sphinx.ball((5, 5, 4), (x * 10, -43, 3.6), 0, 12)
-body = s.put("land", s.mesh(sphinx, stone), stand(C, D, -1), facing(C, 0.42))
+body = s.put("land", s.mesh(sphinx, stone), stand(C, D, -1), facing(C, 0.24), 1.4)
 s.melt(body, 0.9, 6)
-head = Shape()
-head.lathe([(7, 24), (7.4, 30), (6.4, 34)], 16, look=0)
-head.ball((7.2, 7.4, 9), (0, -13, 38), 0, 18)
-head.slab(
-    [(-14, 21), (-9.4, 21), (-8, 32), (8, 32), (9.4, 21), (14, 21), (12, 40), (8, 48), (-8, 48)]
-    + [(-12, 40)],
-    11,
-    (0, -9, 0),
-    0,
-)
-for x in (-1, 1):
-    head.ball((1.7, 0.9, 0.9), (x * 3, -20.1, 39.6), 1, 8)
-    head.ball((1.9, 1, 0.5), (x * 3, -20.1, 41.6), 2, 8)
-head.box((1.7, 1.2, 2), (0, -20.7, 35), 1)
-head.box((5, 1, 0.8), (0, -19.7, 32.4), 1)
-for k in range(5):
-    for x in (-1, 1):
-        head.box((3.4, 0.6, 0.9), (x * 11.4, -14.7, 24 + k * 4), 2)
-head.box((8, 1.6, 13), (0, -28, 2), 2)
-head.box((6, 0.5, 9), (0, -29, 3.4), 1)
-s.put("land", s.mesh(head, [stone, shade, lime]), stand(C, D, -1), facing(C, 0.42))
+head = pharaoh(Shape().lathe([(7, 20), (7.4, 30), (6.4, 34)], 16, look=0), 4.6, (0, -9, 21), nose=False)
+head.box((6, 1.6, 10), (0, -28, 1), 1)
+head.box((4.4, 0.5, 7), (0, -29, 2.2), 2)
+s.put("land", s.mesh(head, [stone, lime, ochre, shade, lime]), stand(C, D, -1), facing(C, 0.24), 1.4)
 
 # --- Djoser's pyramid, the first of all, and its wall.
 C, D = 536, 270
@@ -410,6 +420,63 @@ for column, far, size in ((84, 17, 1.0), (92, 17.5, 0.75), (590, 17, 1.1), (742,
         size,
     )
 
+
+
+# --- What stands close by, in the shade: a ruined porch, palms, a boat drawn
+# up on the sand, the head of a king.
+def level(column, far, up=0.0):
+    x, y, _ = at(column, far)
+    return np.array((x, y, float(bank(np.array(x), np.array(y))) + up))
+
+
+shady = s.look("shady", "7A4424", "B87440", 0.7, bump=0.4)
+lotus = []
+for high, whole in ((10.5, True), (9.6, True), (5.2, False), (2.6, False)):
+    c = Shape().lathe([(1.5, 0), (1.5, 0.5), (1.0, 0.6), (1.16, 1.6), (0.98, high * 0.8)], 16, look=0)
+    for z in (0.7, 0.74, 0.78):
+        c.lathe([(1.06, high * z), (1.06, high * z + 0.16)], 16, look=1)
+    if whole:
+        c.lathe([(0.98, high * 0.8), (1.15, high * 0.86), (1.9, high)], 16, look=2)
+        c.box((2.0, 2.0, 0.7), (0, 0, high), 0)
+    else:
+        c.join(boulder((0.9, 0.9, 0.5), 3), (0.1, 0, high * 0.8))
+    lotus.append(s.mesh(c, (shady, red, s.look("bud", "3E6A54", "88A070", 0.6))))
+for column, far, k in ((462, 18, 0), (497, 18.6, 1), (532, 18, 2), (566, 17, 3), (800, 17.5, 3)):
+    s.put("near", lotus[k], level(column, far, -0.2), facing(column, 0.3))
+s.put("near", s.mesh(Shape().box((6.6, 2.2, 1.3)), shady), level(479, 18.3, 11.0), facing(479, 0.1))
+for column, far, high, seed in ((322, 19, 13, 3), (338, 20, 9, 7), (748, 18, 12, 5), (1012, 19, 14, 9), (1030, 20, 9.5, 2)):
+    palm("near", column, far, high, seed, level(column, far)[2] - 0.3)
+boat = Shape()
+hull = []
+for t in np.linspace(-1, 1, 21):
+    beam, rim = 1.3 * (1 - abs(t) ** 2.4) + 0.06, 1.0 + 2.3 * abs(t) ** 3.4
+    hull.append([(t * 5.6, beam * math.sin(a), rim - (rim * 0.9 - 1.6 * abs(t) ** 3) * math.cos(a)) for a in np.linspace(-1.57, 1.57, 9)])
+boat.sheet(np.array(hull), 0)
+for x in (-3.4, -1.7, 0, 1.7, 3.4):
+    boat.box((0.28, 2.3, 0.3), (x, 0, 0.9 + 2.3 * abs(x / 5.6) ** 3.4), 1)
+boat.tube([(-1, -1.3, 1.1), (4.6, -2.2, 0.1)], 0.08, 2, 6)
+s.put("near", s.mesh(boat, (s.look("bundle", "9A7A34", "D8BC62", 2, stretch=(0.3, 3, 3), bump=0.6), red, wood)), level(650, 17.5, 0.1), facing(650, 0.25))
+visage = pharaoh(Shape(), 1.0, (0, 0, 0))
+visage.lathe([(0.3, -1.1), (0.22, 0.5)], 8, (0, -1.9, 0.2), 2)
+visage.tube([(0, -0.8, 3.9), (0, -1.5, 4.2), (0, -1.3, 4.9)], 0.17, 2, 7)
+s.put(
+    "near",
+    s.mesh(
+        visage,
+        (
+            s.look("face", "D89A50", "F4C880", 0.7, glow=0.15),
+            s.look("band", "1E5C86", "3A8CB4", 0.7, glow=0.1),
+            gold,
+            s.look("kohl", "2A1410"),
+            s.look("eye", "FFF4DC", glow=0.3),
+        ),
+    ),
+    level(882, 17, -0.5),
+    facing(882, 0.15),
+    1.15,
+    0.16,
+)
+
 sky = heaven(
     [(-160, "1E5674"), (0, "3C7C94"), (130, "7CA8A8"), (230, "D8C89C"), (310, "FFDC98")],
     [(292, 236, 130, "FFE8B0", 0.6), (292, 236, 24, "FFFBE4", 0.95)],
@@ -423,8 +490,27 @@ clouds(
     4,
 )
 
+inked = ink("5A2A12", 12, 0.0, 34, 0.55, (0, 255))
+
+
+def contours(layer, image, mask, things):
+    """None where the near bank runs out into the desert."""
+    if layer == "near":
+        image = np.where(mask[..., None], image, np.median(image[things == 0], axis=0))
+        things = np.maximum(things, 0)
+    return inked(layer, image, mask, things)
+
+
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
-    after=lambda name, image, mask: over(image, mask, sky) if name == "sky" else (image, mask),
+    after=lambda name, image, mask: (
+        over(image, mask, sky)
+        if name == "sky"
+        else haze(image, mask, "FFE2AE", 110, 306, 0.72, 0.24)
+        if name == "far"
+        else (image, mask)
+    ),
+    style=several(contours, paper(16, 1, ("sky", "land", "near"))),
     color=1.14,
 )

@@ -3,7 +3,7 @@ gate between the mountains, camps, pools with candles in them, thorns, chains.""
 
 from tales import *
 
-t = Tale("blackland", (60, 0.6, 2.7, (1, 0.62, 0.42), 0.05), (700, "5A2E2C", "2E2028"), (0.5, 0.32, 0.32), 0.7, seed=78)
+t = Tale("blackland", (60, 0.6, 2.7, (1, 0.62, 0.42), 0.05), (700, "5A2E2C", "2E2028"), (0.5, 0.32, 0.32), 0.7, seed=78, big=1.3, style=charcoal(3))
 s, dice = t.s, t.dice
 s.fill(330, 0.5, 0.9)
 TOWER, GATE = 134, 500
@@ -129,8 +129,18 @@ thorns = Shape()
 for k in range(7):
     a = k * 0.9
     thorns.tube([(k * 0.16 - 0.5, 0, 0), (k * 0.2 - 0.8 + math.cos(a) * 0.4, 0, 0.7), (k * 0.26 - 1.0 + math.cos(a) * 0.8, 0, 1.2)], (0.05, 0.04, 0.01), 0, 5)
-for k in range(12):
-    s.put("near", s.mesh(thorns, t.dark), (*at(k * 90 + dice.randn() * 12, 5.4)[:2], -6.1), facing(k * 90, dice.randn()), 1.1)
+thorns = s.mesh(thorns, t.dark)
+war = Shape().tube([(-0.2, 0, -0.2), (0.3, 0, 2.3)], 0.06, 0, 6).lathe([(0.15, 0), (0.01, 0.6)], 4, (0.3, 0, 2.3), 1)
+war.slab([(0.15, 1.2), (1.5, 1.0), (1.2, 1.5), (1.6, 2.1), (0.3, 2.1)], 0.05, look=2)
+skull = Shape().ball((0.42, 0.44, 0.4), (0, 0, 0.5), 0, 12).ball((0.24, 0.26, 0.2), (0, -0.16, 0.18), 0, 8)
+for x in (-0.16, 0.16):
+    skull.ball((0.11, 0.08, 0.13), (x, -0.4, 0.5), 1, 8)
+chain = Shape()
+for k in range(9):
+    chain.tube([(k * 0.34 + math.cos(a) * 0.24, math.sin(a) * (0.13 if k % 2 else 0.03), 0.16 + 0.5 * abs(math.sin(k * 0.5)) + math.sin(a) * (0.03 if k % 2 else 0.13)) for a in np.linspace(0, math.tau, 9)], 0.05, 0, 5)
+splinters = [s.mesh(shards(k, 6, 2.1), (coal, iron)) for k in range(2)]
+front(t, (thorns, splinters[0], s.mesh(war, (t.wood, iron, t.red)), thorns, s.mesh(skull, (s.looks["bone"], t.dark)), splinters[1], thorns, s.mesh(chain, iron)), uneven(27, 5), 6, 1.1)
+litter(t, (s.mesh(boulder((0.7, 0.5, 0.4), 4), iron), thorns, s.mesh(skull, (s.looks["bone"], t.dark)), splinters[0]), 70, 12)
 y, x = grid()
 sky = heaven(((-160, "140C18"), (0, "2A1620"), (150, "5A2424"), (250, "A84428"), (300, "E07A34"), (480, "E07A34")), ((TOWER, 90, 70, "FF6A2A", 0.45),))
 curl = ringed(x, y, 90, 24, 8, 5)

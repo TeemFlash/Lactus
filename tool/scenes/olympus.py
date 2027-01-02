@@ -241,8 +241,8 @@ def stones(x, y, z, slope):
 
 s.land("far", summit, stones, snow, 1500, 3600, 240, 1620)
 
-CLOUD = ("FFFCEE", "FFF0CC", "FBDFB0", "EFC8A0", "DDB09C")
-FARTHER = ("FFF2D2", "FCE2B0", "F2CC9C", "E4B898")
+CLOUD = ("FFFBEA", "FFE9BC", "F6C892", "DB9C86", "A8789A")
+FARTHER = ("FFF4D6", "FBDDA8", "EBBE94", "CFA0A0")
 sky = heaven(
     [(-160, "3E78B4"), (0, "6FA6CE"), (140, "B4CCD0"), (240, "F4DDAE"), (330, "FFE6B0")],
     [(268, 226, 120, "FFF6D0", 0.85), (268, 226, 26, "FFFFFF", 0.9)],
@@ -270,10 +270,12 @@ def after(name, image, mask):
     if name == "sky":
         return over(image, mask, sky)
     if name == "far":
-        return cloud_bank(image, mask, FARTHER, 292, 9, 4, 11)
+        return cloud_sea(image, mask, FARTHER, 294, 10, 3, 11)
     if name == "land":
-        return cloud_bank(image, mask, CLOUD, 366, 17, 4, 5)
-    return cloud_bank(image, mask, CLOUD, 442, 24, 3, 23)
+        return cloud_sea(image, mask, CLOUD, 368, 19, 3, 5)
+    return cloud_sea(image, mask, CLOUD, 436, 30, 2, 23)
 
 
-s.render(("sky", "far", "land", "near"), after=after, color=1.12)
+s.puffy = True
+s.render(("sky", "far", "land", "near"), after=after, style=dabs(5, 2, 9, ("sky", "far")),
+    color=1.12)

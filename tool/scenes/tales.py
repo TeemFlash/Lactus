@@ -19,8 +19,10 @@ def fields(x, y, wide, seed, a, b):
 class Tale:
     """A scene with the materials that turn up everywhere."""
 
-    def __init__(self, name, sun, fog, light, power=0.75, seed=1):
+    def __init__(self, name, sun, fog, light, power=0.75, seed=1, big=1.0, style=None):
         self.s = Scene(name, sun, fog, 300, light, power)
+        self.s.puffy, self.s.sparse = True, False
+        self.big, self.style = big, style
         self.dice = np.random.RandomState(seed)
         look = self.s.look
         self.wood = look("wood", "5E3E26", "9A6E44", 1.6, bump=0.7)
@@ -50,7 +52,7 @@ class Tale:
         """A Shape or a mesh on the ground, its front to the camera."""
         mesh = self.s.mesh(shape, looks) if isinstance(shape, Shape) else shape
         place = self.stand(column, far, up) if level is None else (*at(column, far)[:2], level + up)
-        return self.s.put("land", mesh, place, facing(column, turn), size, tilt)
+        return self.s.put("land", mesh, place, facing(column, turn), size * self.big, tilt)
 
     def tree(self, colors, high=6.5, r=0.9, reach=4.6, seed=1, clump=1.5, count=6000, bark=None, start=0.5):
         body, path = trunk(high, r, seed, 0.08, 7)
@@ -87,12 +89,15 @@ class Tale:
         look = self.s.look("puff", color, color, grain=0.2, rough=1, bump=0, glow=0.2, fog=False)
         clouds(self.s, "sky", look, spots, seed)
 
-    def finish(self, sky, layers=("sky", "far", "land", "near"), color=1.12):
+    def finish(self, sky, layers=("sky", "far", "land", "near"), color=1.12, shade=1.0):
         sky = np.float32(sky)
         self.s.render(
             layers,
-            after=lambda name, image, mask: over(image, mask, sky) if name == "sky" else (image, mask),
+            after=lambda name, image, mask: over(image, mask, sky)
+            if name == "sky"
+            else (lift(image, shade) if name == "land" else image, mask),
             color=color,
+            style=self.style,
             thin=("land", "near"),
         )
 
@@ -225,3 +230,152 @@ def dome(shape, r, place, look, tip=2, onion=1.0):
     top = place[2] + 1.9 * r * onion
     shape.ball(r * 0.13, (place[0], place[1], top), tip, 8).lathe([(r * 0.05, 0), (0.01, r * 0.5)], 6, (place[0], place[1], top), tip)
     return shape
+
+
+# --- What grows or lies close by. Every place has its own.
+def blade_leaf(shape, root, way, long, wide, rise=0.9, droop=1.2, look=0, tooth=0.0, n=14):
+    """A leaf that rises from its root and hangs over at its tip."""
+    q = np.linspace(0, 1, n)
+    out = np.array((math.cos(way), math.sin(way), 0))
+    side = np.array((-math.sin(way), math.cos(way), 0.0))
+    mid = np.array(root) + out * (q * long * 0.8)[:, None]
+    mid[:, 2] += long * (rise * q - droop * 0.6 * q**2)
+    half = wide * np.sin(np.clip(q * 0.94 + 0.05, 0, 1) * math.pi) ** 0.8
+    if tooth:
+        half = half * np.where(np.arange(n) % 2, 1, 1 - tooth)
+    edge = side * half[:, None]
+    low = np.array((0, 0, wide * 0.3)) * (half > 0.01)[:, None]
+    return shape.sheet(np.stack([mid - edge + low, mid, mid + edge + low]), look)
+
+
+def fern(seed=1, fronds=9, long=1.9):
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(fronds):
+        blade_leaf(f, (0, 0, 0), k / fronds * math.tau + dice.rand() * 0.4, long * (0.7 + 0.5 * dice.rand()), 0.3, 1.1, 1.3, k % 2, 0.72, 26)
+    return f
+
+
+def broadleaf(seed=1, count=6, long=2.3, wide=0.5):
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(count):
+        blade_leaf(f, (0, 0, 0), k / count * math.tau + dice.rand() * 0.6, long * (0.7 + 0.5 * dice.rand()), wide, 1.25, 1.1, k % 2, 0.28 * (k % 2), 16)
+    return f
+
+
+def sunflower(seed=1, count=3, high=2.0):
+    """Looks: stem, petal, heart."""
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(count):
+        x, h = (k - (count - 1) / 2) * 0.7, high * (0.65 + 0.45 * dice.rand())
+        f.tube([(x, 0, 0), (x + 0.08, 0, h * 0.6), (x, -0.06, h)], 0.06, 0, 6)
+        for z, way in ((0.35, 0.3), (0.55, 2.8)):
+            blade_leaf(f, (x, 0, h * z), way, 0.6, 0.16, 0.5, 0.9, 0)
+        for j in range(14):
+            a = j / 14 * math.tau
+            f.ball((0.2, 0.05, 0.075), (x + math.cos(a) * 0.34, -0.1, h + math.sin(a) * 0.34), 1, 6, 0, -a)
+        f.ball((0.25, 0.1, 0.25), (x, -0.14, h), 2, 10)
+    return f
+
+
+def iris(seed=1, count=5, high=1.6):
+    """Looks: leaf, petal, heart."""
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(count + 4):
+        blade_leaf(f, (dice.randn() * 0.25, dice.randn() * 0.15, 0), dice.rand() * 6.3, high * (0.7 + 0.3 * dice.rand()), 0.07, 1.5, 0.9, 0)
+    for k in range(count):
+        x, h = (k - (count - 1) / 2) * 0.32, high * (0.75 + 0.4 * dice.rand())
+        f.tube([(x * 0.4, 0, 0), (x, 0, h)], 0.035, 0, 5)
+        for a in (0.4, 2.7, 4.7):
+            f.ball((0.17, 0.07, 0.1), (x + math.cos(a) * 0.13, -0.05, h + math.sin(a) * 0.1), 1, 7, 0, -a)
+        f.ball(0.06, (x, -0.13, h), 2, 6)
+    return f
+
+
+def wheat(seed=1, count=16, high=1.9):
+    """Looks: stalk, ear."""
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(count):
+        x, lean, h = (dice.rand() - 0.5) * 1.5, 0.15 + dice.rand() * 0.3, high * (0.7 + 0.4 * dice.rand())
+        y = dice.randn() * 0.2
+        f.tube([(x, y, 0), (x + lean * 0.3, y, h * 0.6), (x + lean, y, h)], 0.022, 0, 4)
+        for j in range(5):
+            for side in (-1, 1):
+                f.ball((0.045, 0.045, 0.085), (x + lean + side * 0.045 + j * 0.025, y, h + j * 0.09), 1, 5)
+    return f
+
+
+def shards(seed=1, count=6, high=1.7, lean=0.5):
+    """Splinters of something hard that stand out of the ground."""
+    dice, f = np.random.RandomState(seed), Shape()
+    for k in range(count):
+        x = (k - (count - 1) / 2) * 0.34
+        h = high * (1 - 0.5 * abs(k - count / 2) / count) * (0.6 + 0.5 * dice.rand())
+        tip = (x * (1 + lean), dice.randn() * 0.1, h)
+        f.tube([(x, 0, -0.2), (np.array((x, 0, 0)) * 0.4 + np.array(tip) * 0.6), tip], (0.2, 0.17, 0.01), k % 2, 5, False)
+    return f
+
+
+def rose_bush(t, seed=1, green=("2E5E3A", "5E9A4E", "A0C878"), size=1.0):
+    dice = np.random.RandomState(seed)
+    ends = np.array([(dice.randn() * 0.55, dice.randn() * 0.2, 0.3 + dice.rand() * 0.7) for _ in range(14)]) * size
+    crown, tint = leaves(ends, 0.4 * size, 900, 0.1, seed, [rgb(c) for c in green])
+    bloom = Shape()
+    for x, y, z in ends[:8]:
+        bloom.ball(0.13, (x, y - 0.42, z + 0.1), 0, 8)
+    return t.s.mesh(crown, t.leaf, tint), bloom
+
+
+def balusters(count=7):
+    """A low rail of turned stone."""
+    f = Shape().box((count * 0.42 + 0.3, 0.42, 0.18)).box((count * 0.42 + 0.3, 0.42, 0.2), (0, 0, 1.16))
+    for k in range(count):
+        f.lathe([(0.13, 0), (0.08, 0.14), (0.16, 0.42), (0.07, 0.76), (0.13, 0.98)], 10, ((k - (count - 1) / 2) * 0.42, 0, 0.18))
+    for x in (-1, 1):
+        f.box((0.44, 0.5, 1.5), (x * (count * 0.21 + 0.3), 0, 0)).ball(0.24, (x * (count * 0.21 + 0.3), 0, 1.7), 0, 10)
+    return f
+
+
+def cactus(seed=1, high=2.0):
+    """Looks: green, flower."""
+    dice, f = np.random.RandomState(seed), Shape()
+    f.tube([(0, 0, -0.2), (0, 0, high * 0.6), (0, 0, high)], (0.26, 0.28, 0.14), 0, 12).ball(0.1, (0, -0.05, high + 0.06), 1, 7)
+    for side, z in ((-1, 0.4), (1, 0.58)):
+        x, h = side * 0.55, high * (z + 0.24 + 0.12 * dice.rand())
+        f.tube([(0, 0, high * z), (x * 0.8, 0, high * z + 0.02), (x, 0, high * z + 0.2), (x, 0, h)], (0.15, 0.16, 0.16, 0.09), 0, 10).ball(0.08, (x, -0.04, h + 0.04), 1, 6)
+    return f
+
+
+def front(t, kinds, spots, seed=1, size=1.0, near=5.6, level=-6.15, turn=0.28):
+    """Things close by at these columns; what stands at each is taken in turn.
+    kinds: meshes, or lists of meshes that belong together."""
+    dice = np.random.RandomState(seed)
+    for k, column in enumerate(spots):
+        x, y, _ = at(column, near + dice.rand() * 0.5)
+        kind, way, own = kinds[k % len(kinds)], dice.randn() * turn, size * (0.8 + dice.rand() * 0.45)
+        for mesh in kind if isinstance(kind, (list, tuple)) else (kind,):
+            t.s.put("near", mesh, (x, y, level), facing(column, way), own)
+
+
+def uneven(count, seed=1, wild=0.55):
+    """Columns all the way round, no two gaps alike."""
+    dice = np.random.RandomState(seed)
+    steps = 1 + (dice.rand(count) * 2 - 1) * wild
+    return np.cumsum(steps) / steps.sum() * ROUND
+
+
+def litter(t, kinds, count=70, seed=1, near=9, beyond=24, size=1.0):
+    """Small things on the open ground between the eye and the landmarks."""
+    dice = np.random.RandomState(seed)
+    for k, column in enumerate(uneven(count, seed, 0.9)):
+        far = near * (beyond / near) ** dice.rand()
+        mesh = kinds[dice.randint(len(kinds))]
+        t.put(mesh, None, column, far, dice.rand() * 6, size * (0.6 + dice.rand() * 0.8) / t.big, -0.08)
+
+
+def tuft(t, colors, high=0.7, seed=1, blades=16):
+    """A tuft of grass as a mesh of its own."""
+    dice = np.random.RandomState(seed)
+    f = Shape()
+    for k in range(blades):
+        blade_leaf(f, (dice.randn() * 0.16, dice.randn() * 0.12, 0), dice.rand() * 6.3, high * (0.6 + 0.6 * dice.rand()), 0.035, 1.5, 0.8, k % len(colors), 0, 7)
+    return t.s.mesh(f, [t.s.look(f"tuft{seed}{c}", c, c, 1, glow=0.1) for c in colors])

@@ -32,7 +32,7 @@ The floating islands are not pictures. `lib/game/art/island_pixels.dart` generat
 
 `home.jpg` and `home_ground.webp` come from the owner's Gemini picture: the islands at the top were painted out with the surrounding sky, the hill was cut onto its own transparent layer, and the sky behind the hill was filled in.
 
-`python3 tool/pixel_home.py` carries both on all the way round: `home_sky.png` and `home_land.png` are 1080 columns wide. The first 270 are the picture; the rest is new sky, clouds, meadow, trees and bushes in its colours, nothing of it mirrored. `tool/home_places.py` draws the places one meets on the way round: a camp, a cottage, a well, a windmill and a ruined tower, with a balloon and far hills in the sky, and a treasure burrow, a fossil, a mushroom cave and ores under the grass. Its ground line is the one in `terrain.dart`.
+`python3 tool/pixel_home.py` carries both on all the way round: `home_sky.png` and `home_land.png` are 1080 columns wide. The first 270 are the picture; the rest is new sky, clouds, meadow, trees and bushes in its colours, nothing of it mirrored. `tool/home_places.py` draws the places one meets on the way round: a camp, a manor, the great tree with a house in it, a well, a windmill and a castle, with a balloon in the sky and snowy mountains, meadows and a wood far off, and a treasure burrow, a fossil, a mushroom cave and ores under the grass. Its ground line is the one in `terrain.dart`.
 
 ## Ice Peak, the Moon, the Ember Lands and the Wizard Stadium
 
@@ -67,9 +67,36 @@ bl/bin/python tool/scenes/atlantis.py            # a few minutes on four cores
 bl/bin/python tool/scenes/atlantis.py --draft --only land   # a quick look
 ```
 
-`SCENES_OUT=<folder>` puts the pictures elsewhere. `moon.py` also needs `SKY=<folder>` with the d3-celestial files named in `tool/moon_stars.py`. `kit.py` holds the camera, ground, clouds and materials, `parts.py` trees, columns, people and boulders, `norse.py` what the realms of Asgard share, above all the trunk of the world tree at column 206.
+`SCENES_OUT=<folder>` puts the pictures elsewhere. `moon.py` also needs `SKY=<folder>` with the d3-celestial files named in `tool/moon_stars.py`. `kit.py` holds the camera, ground, clouds and materials, `parts.py` trees, columns, people and boulders, `norse.py` what the realms of Asgard share, above all the world tree at column 206: `whole_tree`, crown and all, where there is a sky, and `hanging_roots` where there is a cave. `tales.py` holds what the other tales share and the plants and things that lie close by (`front`, `litter`).
 
-`finish` in `kit.py` turns a render into pixel art. The render says which thing each pixel shows and how far it is; a pixel of the grid takes its colour from one thing alone, specks are dropped, and the nearer thing gets a dark rim wherever it stands before something far behind it, so that things stay apart. `thin_out` leaves out small things that would stand in front of others. Clouds are painted on the grid itself (`clouds`, `cloud_bank`). `--again` paints from the last renders without rendering anew.
+`finish` in `kit.py` turns a render into pixel art. The render says which thing each pixel shows and how far it is; a pixel of the grid takes its colour from one thing alone, specks are dropped, and the nearer thing gets a dark rim wherever it stands before something far behind it, so that things stay apart. `thin_out` leaves out small things that would stand in front of others. Clouds are painted on the grid itself: `clouds` with `puffy` on for clouds with a body, `cloud_sea` for a sea of them. `--again` paints from the last renders without rendering anew.
+
+### A style for every world
+
+The owner wants every world to look like a dimension of its own, as in an animated series, so `render` takes a `style`: a function that paints the finished layer over in one manner, still on the pixel grid. Wide things (ground, sky, mountains) get the full treatment, small things stay clear. Five worlds are the yardstick of quality and have no style: Atlantis, City of the Sun, Ice Peak, Land of Spirits and Alfheim.
+
+| Style in `kit.py` | Manner | Worlds |
+| --- | --- | --- |
+| `dabs` | Strokes of a brush, fine to broad | Midgard, Vanaheim, Ember Lands, the sky of Olympus |
+| `paper` | Layers of cut paper | Sky of Tengri |
+| `facets` | Cut ice | Niflheim |
+| `neon` | Lights that bleed into the dark | Jotunheim, Svartalfheim |
+| `ink` | A comic: flat tones, contours, dots | Muspelheim in burgundy; the Underworld, Asgard and the Sands of Ra, each with lines and tones of its own |
+| `engraving` | An old print in strokes | Helheim |
+| `clay` | Modelled, with prints of fingers | Green Hills |
+| `duotone` | A theatre of shadows in one scale | Old Wood |
+| `wash` | Water colours | Valley of Falls |
+| `scratch` | Scratched out of black | Halls Below |
+| `glass` | Coloured glass in lead; with glowing lines, cracked lava | Golden Wood, Mountain of Fire |
+| `weave` | A tapestry | Plains of Riders |
+| `fresco` | Paint on cracked plaster | White City |
+| `charcoal` | Charcoal and one red chalk | Black Land |
+| `poster` | A few inks and dots, like an old game box | Jungle Game |
+| `woodblock` | A print from wood blocks | Corsair Sea |
+| `knit` | Knitted wool | Winter Behind the Door |
+| `mosaic` | Glazed tiles | City of Aladdin |
+
+Pixel Lands keeps the pixel manner of the owner's picture, and the Moon stays as real as it can be.
 
 Rules the owner set: nothing mirrored or repeated round the ring, few things with room between them, nothing on top of something else.
 
@@ -79,7 +106,7 @@ The first view shows columns 0 to 270, so the landmark belongs there; the rest o
 
 ### Landmarks
 
-The moving things (the whale, the winged horse, the eagle, flames, lanterns, the ferry) come from `python3 tool/pixel_myths.py <sheet>`, a painted sheet of the owner. It also writes older layers over those of the scenes; put these back from git after a run.
+The moving things (the whale, the winged horse, the eagle, flames, lanterns, the ferry) come from `python3 tool/pixel_myths.py <sheet>`, a painted sheet of the owner. It also writes older layers over those of the scenes; put these back from git after a run. `python3 tool/soul_flames.py` makes the green soul flame of Helheim and the violet one of the Underworld from the blue one.
 
 What each world follows:
 

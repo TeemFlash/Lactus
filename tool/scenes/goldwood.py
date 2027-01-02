@@ -3,7 +3,7 @@ of lamps up in the trees, stairs that wind, a basin to look into, white boats.""
 
 from tales import *
 
-t = Tale("goldwood", (310, 0.6, 3.6, (1, 0.86, 0.6), 0.04), (330, "F0D898", "F8E8B8"), (0.56, 0.52, 0.46), 0.85, seed=75)
+t = Tale("goldwood", (310, 0.6, 3.6, (1, 0.86, 0.6), 0.04), (330, "F0D898", "F8E8B8"), (0.56, 0.52, 0.46), 0.85, seed=75, big=1.2, style=glass(15, "3A2208", 6))
 s, dice = t.s, t.dice
 
 
@@ -85,7 +85,14 @@ s.put("land", s.mesh(swan, (s.look("swan", "F0F0F8", "FFFFFF", 0.4, glow=0.45), 
 for column, far, turn in ((716, 38, 0.2),):
     s.put("land", s.mesh(swan_boat(), silver), (*at(column, far)[:2], SEA), facing(column, turn), 0.95)
 
-t.meadow(("8AA03A", "C8B840", "E8D060", "6A8A34"), ("FFFFFF", "FFE86A"), 0.7, 1300)
+drift = Shape()
+for k in range(130):
+    a, r = dice.rand() * math.tau, dice.rand() ** 0.6
+    drift.ball((0.17, 0.11, 0.03), (math.cos(a) * r * 2.2, math.sin(a) * r * 0.5, 0.35 * (1 - r * r) + dice.rand() * 0.08), k % 3, 5, dice.rand() * 6, dice.randn() * 0.5)
+drift = s.mesh(drift, (s.look("leaf1", "E8A020", "FFD040"), s.look("leaf2", "C8741A", "E89A30"), s.look("leaf3", "FFE070", "FFF4B0")))
+stars_ = s.mesh(iris(3, 7, 1.0), (s.look("blade", "6A7A3A", "A0A850", 1), s.look("starflower", "FFFFFF", glow=0.5), t.gold))
+front(t, (drift, stars_, drift, s.mesh(fern(4, 9, 1.8), (s.look('gilt', 'A87A1E', 'E0B040', 1), s.look('gilt2', 'C89A30', 'F4D060', 1))), drift, stars_, drift, stars_), uneven(27, 5), 6, 1.0)
+litter(t, (drift, tuft(t, ("B89A30", "E8D060"), 0.7, 2), stars_), 60, 9, 9, 22, 0.8)
 sky = heaven(((-160, "E8A83C"), (0, "F0C864"), (160, "F8E4A8"), (290, "FFF4D4"), (480, "FFF4D4")), ((310, 100, 150, "FFFFE8", 0.5),))
 y, x = grid()
 crowns = ringed(x, y, 34, 22, 5, 4) * 0.45 + (20 - y) / 90

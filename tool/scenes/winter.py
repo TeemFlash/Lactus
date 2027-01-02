@@ -5,7 +5,7 @@ a lion on his rock where the thaw begins, and a castle by the sea in spring."""
 
 from tales import *
 
-t = Tale("winter", (420, 0.4, 3.0, (1, 0.88, 0.78), 0.03), (900, "C8DCEC", "8EB4DC"), (0.6, 0.7, 0.92), 1.05, seed=81)
+t = Tale("winter", (420, 0.4, 3.0, (1, 0.88, 0.78), 0.03), (900, "C8DCEC", "8EB4DC"), (0.6, 0.7, 0.92), 1.05, seed=81, big=1.25, style=knit(0.17))
 s, dice = t.s, t.dice
 s.fill(690, 0.7, 1.4)
 SPRING, PALACE = 830, 420
@@ -181,6 +181,20 @@ for k in range(26):
 blades, tint_ = grass([(*at(SPRING + dice.randn() * 60, 5.3 + dice.rand())[:2], -6.2) for _ in range(600)], 0.8, 5, [rgb(c) for c in ("4E8A2E", "86B03E", "C8DC68")], 0.04, 4)
 s.put("near", s.mesh(blades, t.leaf, tint_))
 
+twig = Shape()
+for k in range(5):
+    a = (k - 2) * 0.32
+    twig.tube([(0, 0, 0), (math.sin(a) * 0.9, 0, 1.0 + 0.3 * math.cos(a)), (math.sin(a) * 1.5, 0, 1.9 - abs(a) * 0.5)], (0.05, 0.04, 0.015), 0, 5)
+    for j in range(5):
+        twig.ball(0.1, (math.sin(a) * (0.7 + j * 0.18), -0.06, 0.9 + j * 0.2), 1, 7)
+twig = s.mesh(twig, (t.wood, t.red))
+little = [s.mesh(conifer(2.6, 4 + k), (s.look("small fir", "1E5A4A", "3E8A6A", 1), t.wood)) for k in range(2)]
+lantern_ = Shape().box((0.6, 0.6, 0.12)).box((0.46, 0.46, 0.7), (0, 0, 0.12), 1).box((0.7, 0.7, 0.14), (0, 0, 0.82)).lathe([(0.34, 0), (0.05, 0.3)], 4, (0, 0, 0.96), 0, False)
+drop_ = s.mesh(iris(6, 4, 0.9), (t.green, t.white, t.gold))
+columns = uneven(26, 6)
+front(t, (twig, little[0], twig, s.mesh(lantern_, (t.dark, t.light)), little[1]), [c for c in columns if off(c, SPRING) > 150], 7)
+front(t, (drop_, s.mesh(iris(7, 5, 1.2), (t.green, s.look("crocus", "9A5AD0", "D0A0FF", 1, glow=0.2), t.gold))), [c for c in uneven(44, 7) if off(c, SPRING) < 120], 8)
+litter(t, (s.mesh(Shape().ball((0.9, 0.6, 0.3), (0, 0, 0), 0, 12), t.white), twig, s.mesh(boulder((0.5, 0.4, 0.35), 4), t.stone)), 60, 9, 9, 20, 0.8)
 y, x = grid()
 sky = heaven(((-160, "2C4E92"), (0, "5A86C4"), (170, "A8C8E8"), (290, "F4DCD4"), (480, "F4DCD4")), ((SPRING, 220, 150, "FFF0B0", 0.6),))
 t.clouds("F4F6FF", ((50, 120, 150, 0.4), (250, 60, 160, 0.45), (400, 130, 120, 0.35), (560, 70, 160, 0.45), (720, 150, 130, 0.4), (950, 80, 140, 0.4), (120, -80, 160, 0.45), (640, -80, 160, 0.45), (900, -70, 130, 0.4)), 41)

@@ -8,9 +8,9 @@ from norse import *
 s = Scene(
     "muspelheim",
     (640, 0.25, 0.8, (1, 0.45, 0.2), 0.1),
-    (900, "9A2E14", "2A0C12"),
+    (900, "8A1634", "2A0618"),
     300,
-    (0.46, 0.15, 0.10),
+    (0.46, 0.10, 0.20),
     0.6,
 )
 EYE = 8
@@ -30,7 +30,7 @@ def peaks(x, y):
 
 
 def burnt(x, y, z, slope):
-    color = fade(rgb("1C1216"), rgb("5A3A38"), smooth(rough(x / 26, y / 26, 12), -0.4, 0.6))
+    color = fade(rgb("2A0A1C"), rgb("7A2A44"), smooth(rough(x / 26, y / 26, 12), -0.4, 0.6))
     q = at(46, 420)
     dx, dy = x - q[0], y - q[1]
     d = np.hypot(dx, dy)
@@ -67,7 +67,7 @@ def ground(x, y):
 
 
 def cinder(x, y, z, slope):
-    color = fade(rgb("1E1618"), rgb("5E4A48"), smooth(rough(x / 5, y / 5, 9), -0.5, 0.6))
+    color = fade(rgb("240A18"), rgb("742C44"), smooth(rough(x / 5, y / 5, 9), -0.5, 0.6))
     crack = np.exp(-np.abs(noise(x / 6 + 4, y / 6, 21)) * 30) * (noise(x / 16, y / 16, 22) > 0.0)
     return fade(color, rgb("FF6A14") * 3.4, crack * 0.9)
 
@@ -77,8 +77,8 @@ s.land("land", ground, cinder, ash, 4, 220, 380, 1080)
 stand = standing(ground)
 melt = s.look("melt", "8A1A06", "FFB432", 0.16, glow=1.25, bump=0, contrast=(0.40, 0.62))
 s.put("land", s.mesh(Shape().lathe([(200, 0), (200, 0.05)], 120), melt), (0, 0, -EYE - 0.7))
-basalt = s.look("basalt", "261E22", "6A5A5C", 0.7, bump=0.7)
-hewn = s.look("hewn", "342426", "7E6462", 0.5, bricks=(2.6, 1.3), bump=0.7)
+basalt = s.look("basalt", "200814", "6E2A42", 0.7, bump=0.7)
+hewn = s.look("hewn", "3A1224", "94405A", 0.5, bricks=(2.6, 1.3), bump=0.7)
 dark = s.look("dark", "0C0608", "1C1012", 1)
 iron = s.look("iron", "241C20", "6A5A58", 1.0, rough=0.4, metal=0.5)
 light = s.look("light", "FF7A1C", "FFD25A", 0.8, glow=1.2)
@@ -514,16 +514,16 @@ for k in range(34):
 # --- The sky: smoke lit from below, and the tree that the fire cannot eat.
 sky = heaven(
     (
-        (-160, "1C0A12"),
-        (0, "40121A"),
-        (150, "82231A"),
-        (250, "D2521E"),
-        (300, "F08A2E"),
-        (480, "F08A2E"),
+        (-160, "14040E"),
+        (0, "3A0822"),
+        (150, "7E1030"),
+        (250, "C42A3A"),
+        (300, "F0704A"),
+        (480, "F0704A"),
     ),
     ((46, 150, 90, "FFB040", 0.6), (610, 300, 130, "FFD060", 0.6)),
 )
-smoke = s.look("smoke", "4A1814", "5A1E18")
+smoke = s.look("smoke", "4A0C24", "6A1430")
 clouds(
     s,
     "sky",
@@ -539,13 +539,15 @@ clouds(
     ],
     9,
 )
-bark = s.look("bark", "2A1814", "8A5A3E", 0.2, stretch=(1, 1, 0.22), bump=1.2)
-world_tree(s, "sky", bark, 200, 34, -30, 600, 7, 9, ((150, 220, 300), (290, 210, 370)))
+bark = s.look("bark", "1A0410", "5A1830", 0.2, stretch=(1, 1, 0.22), bump=1.2)
+whole_tree(s, "sky", bark, ("5A1030", "B02038", "FF6A3A"), 300, 84, 94, count=9000)
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: (
         over(image, mask, np.float32(sky)) if name == "sky" else (image, mask)
     ),
+    style=ink("14020C", 6, 0.45, 26, 0.9),
     color=1.15,
     thin=("land", "near"),
 )

@@ -3,7 +3,9 @@ heavy with fruit, flowers taller than a man, falls that come down terraces,
 Noatun, the harbour of Njord with its swans and white ships, the golden boar
 of Freyr and the cats that draw the cart of Freyja."""
 
-from norse import *
+from types import SimpleNamespace
+
+from tales import *
 
 s = Scene(
     "vanaheim",
@@ -470,24 +472,9 @@ for k in range(170):
     for part in trees[k % 3]:
         s.put("land", part, stand(column, far, -0.4), dice.rand() * 6, 0.7 + dice.rand() * 0.6)
 
-# --- Close by.
-blades, tint = grass(
-    [(*at(dice.rand() * ROUND, 5.3 + dice.rand())[:2], -6.2) for _ in range(1400)],
-    0.9,
-    5,
-    [rgb(c) for c in ("6E9A2E", "A8C44A", "E0C85A", "4E7E2A")],
-    0.04,
-    4,
-)
-s.put("near", s.mesh(blades, leaf, tint))
-for k in range(40):
-    s.put(
-        "near",
-        blooms[k % 8],
-        (*at((k % 10) * 108 + 20 + dice.randn() * 16, 5.4 + dice.rand())[:2], -6.4),
-        dice.rand() * 6,
-        0.11 + dice.rand() * 0.06,
-    )
+# --- Close by: red mushrooms, golden irises, broad leaves, a basket of apples.
+here = SimpleNamespace(s=s)
+s.sparse = False
 mush = (
     Shape()
     .lathe([(0.12, 0), (0.09, 0.5)], 9, look=0)
@@ -505,14 +492,16 @@ for k in range(9):
         5,
     )
 mush = s.mesh(mush, (white, s.look("cap", "D8382A", "F0604A")))
-for k in range(20):
-    s.put(
-        "near",
-        mush,
-        (*at((k % 5) * 216 + 100 + dice.randn() * 9, 5.4 + dice.rand() * 0.6)[:2], -6.1),
-        k,
-        0.7 + dice.rand() * 0.5,
-    )
+green, lime = s.look("broad", "4E7E2A", "9AB848", 1), s.look("lime", "8EA83A", "D0D070", 1)
+basket = Shape().lathe([(0.45, 0), (0.62, 0.3), (0.6, 0.55)], 14, look=0)
+basket.tube([(math.cos(a) * 0.6, 0, 0.5 + math.sin(a) * 0.75) for a in np.linspace(0, math.pi, 12)], 0.05, 0, 6)
+for k in range(16):
+    basket.ball(0.17, (math.cos(k * 2.4) * 0.42 * (k / 16) ** 0.5, math.sin(k * 2.4) * 0.42 * (k / 16) ** 0.5, 0.74 - k * 0.012), 1, 8)
+basket = s.mesh(basket, (wood, gold))
+leaves = s.mesh(broadleaf(3, 7, 1.5, 0.36), (green, lime))
+flags = [s.mesh(iris(5 + k, 5, 1.5), (green, s.look(f"flag{c}", c, glow=0.25), gold)) for k, c in enumerate(("F0B030", "E87A9A"))]
+ferny = s.mesh(fern(6, 9, 1.6), (lime, green))
+front(here, (mush, flags[0], leaves, basket, flags[1], mush, ferny, flags[0], mush, leaves), uneven(24, 14), 12, 1.05)
 
 puff = s.look("puff", "FFF0D0", "FFD8A0", grain=0.15, rough=1, bump=0, glow=0.28, fog=False)
 clouds(
@@ -535,7 +524,7 @@ clouds(
     71,
 )
 bark = s.look("bark", "7A6040", "D8B880", 0.16, stretch=(1, 1, 0.22), bump=1.2)
-world_tree(s, "sky", bark, 260, 42, -30, 760, 7, 15, ((150, 300, 380), (290, 280, 440)))
+whole_tree(s, "sky", bark, ("8A7A2E", "C8A83C", "F4D46A", "FFF2B0"), 300, 82, 98)
 eve = heaven(
     (
         (-160, "3E7AA8"),
@@ -547,9 +536,17 @@ eve = heaven(
     ),
     ((310, 236, 100, "FFFAD8", 0.9), (310, 236, 300, "FFD890", 0.35)),
 )
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
-    after=lambda name, image, mask: over(image, mask, eve) if name == "sky" else (image, mask),
+    after=lambda name, image, mask: (
+        over(*haze(image, mask, "F0DCA8", 90, 270, 0.55, 0.05), eve)
+        if name == "sky"
+        else haze(image, mask, "FBE2A8", 200, 306, 0.55, 0.1)
+        if name == "far"
+        else (image, mask)
+    ),
+    style=dabs(6, 5, 26),
     color=1.15,
     thin=("land", "near"),
 )

@@ -3,7 +3,7 @@ its stream, a field set for a birthday, an inn, corn, and a wanderer's cart."""
 
 from tales import *
 
-t = Tale("hills", (330, 0.7, 3.9, (1, 0.92, 0.76), 0.03), (3600, "E8E8C8", "9CC8E0"), (0.4, 0.56, 0.78), seed=71)
+t = Tale("hills", (330, 0.7, 3.9, (1, 0.92, 0.76), 0.03), (3600, "E8E8C8", "9CC8E0"), (0.4, 0.56, 0.78), seed=71, big=1.28, style=clay(3))
 s, dice = t.s, t.dice
 HOME, FAR_HILL = at(132, 47), at(905, 74)
 
@@ -119,6 +119,14 @@ sheep = s.mesh(sheep, (t.white, t.dark))
 for k, column in enumerate((300, 318, 340, 356)):
     t.put(sheep, None, column, 30 + k % 2 * 6, 0.4 * (-1) ** k, 1.3, 0)
 
-t.meadow(("4E8A2E", "86B03E", "B8D05A", "3E6E2A"), ("FFFFFF", "FFE04A", "F08AB0"))
+t.meadow(("4E8A2E", "86B03E", "B8D05A", "3E6E2A"), (), 0.45, 1100)
+sun_ = [s.mesh(sunflower(k, 2 + k % 2, 2.1), (t.green, s.look("ray", "F0A818", "FFDC4A", 1, glow=0.3), s.look("heart", "4A2A14", "7A4A24", 3))) for k in range(3)]
+cabbage = Shape()
+for k in range(9):
+    blade_leaf(cabbage, (0, 0, 0), k * 2.4, 0.75 - k * 0.04, 0.3, 0.6 + k * 0.12, 0.7, k % 2)
+cabbage.ball(0.34, (0, 0, 0.36), 1, 10)
+cabbage = s.mesh(cabbage, (s.look("cab", "5E9A5A", "98C888", 1), s.look("cab2", "A8D890", "D8F0B8", 1)))
+front(t, (sun_[0], cabbage, sun_[1], gourd, cabbage, sun_[2], cabbage), uneven(21, 4), 5)
+litter(t, (tuft(t, ("3E7A26", "7AAA3A"), 0.8, 2), tuft(t, ("6A9A2E", "B8D05A"), 0.6, 3), s.mesh(boulder((0.5, 0.4, 0.28), 4), t.stone), s.mesh(Shape().ball(0.16, (0, 0, 0.3), 0, 6).ball(0.14, (0.4, 0.1, 0.26), 0, 6).ball(0.15, (0.1, 0.4, 0.34), 0, 6), t.white)), 90, 6)
 t.clouds("FFFFFF", ((40, 110, 130, 0.5), (236, 60, 110, 0.5), (380, 150, 120, 0.5), (600, 70, 150, 0.55), (790, 130, 120, 0.5), (980, 70, 130, 0.45), (150, -80, 140, 0.5), (900, -70, 130, 0.5), (480, -60, 120, 0.5)), 33)
 t.finish(heaven(((-160, "2E74B8"), (0, "52A0DC"), (180, "A4D2EA"), (290, "F0EBCF"), (480, "F0EBCF")), ((330, 200, 80, "FFF0C0", 0.5),)))

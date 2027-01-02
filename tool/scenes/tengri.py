@@ -3,6 +3,7 @@ golden egg of the bird Samruk, a lake, yurts and the stone men of the steppe."""
 
 from kit import *
 from parts import *
+from tales import blade_leaf, uneven
 
 s = Scene(
     "tengri",
@@ -29,25 +30,22 @@ def around(x, y):
 
 def peaks(x, y):
     column, far = around(x, y)
-    base = (ridged(x / 2300, y / 2300, 3, 7, 0.46) * 1.35 - 0.3).clip(0) * 2900
-    base *= smooth(far, 1500, 2600) * (0.6 + 0.4 * np.cos((column - 150) / ROUND * math.tau))
+    base = massif(x, y, 2600, 3) * 2300 * smooth(far, 1500, 3000)
+    base *= 0.72 + 0.28 * np.cos((column - 150) / ROUND * math.tau)
     spot = at(110, 3300)
     d = np.hypot(x - spot[0], y - spot[1])
     way = np.arctan2(y - spot[1], x - spot[0])
     sides = np.abs(np.cos(way * 2 + 0.5)) * 0.25 + 0.85
     top = (
-        3700
-        - d * sides * 2.3
-        + (ridged(x / 700, y / 700, 5, 6, 0.42) - 0.5) * np.minimum(d, 700) * 1.1
+        3500
+        - d * sides * 2.0
+        + (ridged(x / 700, y / 700, 5, 6, 0.42) - 0.5) * np.minimum(d, 700) * 0.9
     )
     return np.maximum(base, top) - 60
 
 
 def rock(x, y, z, slope):
-    snow = smooth(z + rough(x / 200, y / 200, 9) * 300 - slope * 900, 60, 420)
-    stone = fade(slate, rgb("8A7F80"), smooth(rough(x / 90, y / 60, 12), -0.4, 0.6))
-    grassy = smooth(z + rough(x / 200, y / 200, 8) * 120, 420, 60)
-    return fade(fade(stone, white, snow), rgb("5B7246"), grassy * (1 - snow))
+    return mountain(x, y, z, slope, 1900, 0.5, ("56763A", "93A250"), stone=("5E4A7C", "9A6A94", "D0908E", "F0C4A0"), seed=3)
 
 
 s.land(
@@ -206,7 +204,7 @@ for column, far, size in (
     (958, 44, 1.0),
     (988, 66, 1.1),
 ):
-    s.put("land", yurt, stand(column, far, -0.15), facing(column, 0.3), size)
+    s.put("land", yurt, stand(column, far, -0.15), facing(column, 0.3), size * 1.55)
 
 
 # --- Horses at grass.
@@ -263,7 +261,7 @@ for i, (column, far, turn) in enumerate(
         (904, 36, 0.3),
     )
 ):
-    s.put("land", herd[i % 3], stand(column, far, -0.05), facing(column, turn), 1.35)
+    s.put("land", herd[i % 3], stand(column, far, -0.05), facing(column, turn), 2.1)
 
 # --- Life on the steppe: sheep, camels, a swing, a fire, a rock with drawings.
 ram = Shape().ball((0.55, 0.34, 0.36), (0, 0, 0.72)).ball((0.2, 0.12, 0.15), (0.66, 0, 0.86), 1)
@@ -279,7 +277,7 @@ for k in range(46):
     column, far = (960 if k < 30 else 240) + dice.randn() * 13, 30 + dice.randn() * 4 + (
         k >= 30
     ) * 22
-    s.put("land", ram[k % 7 == 0], stand(column, far), dice.rand() * 6, 1.25)
+    s.put("land", ram[k % 7 == 0], stand(column, far), dice.rand() * 6, 1.7)
 camel = Shape().ball((1.05, 0.45, 0.5), (0, 0, 1.75))
 for x in (-0.42, 0.42):
     camel.lathe([(0.34, 0), (0.24, 0.4), (0.05, 0.72)], 10, (x, 0, 2.05), 1)
@@ -298,7 +296,7 @@ camel = s.mesh(
     camel, (s.look("camel", "8E6236", "B4854E", 2), s.look("hump", "5E3C1E", "7A5230", 3))
 )
 for column, far, turn in ((342, 30, 0.2), (358, 33, 0.3), (640, 24, 3.0), (912, 36, 0.4)):
-    s.put("land", camel, stand(column, far), facing(column, turn), 1.25)
+    s.put("land", camel, stand(column, far), facing(column, turn), 1.9)
 plank = s.look("plank", "5A3E24", "8A6238", 2)
 swing = Shape()
 for x in (-1.9, 1.9):
@@ -308,7 +306,7 @@ swing.tube([(-2.2, 0, 4.0), (2.2, 0, 4.0)], 0.14, 0, 6)
 for x in (-0.9, 0.9):
     swing.tube([(x, 0, 4.0), (x, 0.7, 1.0)], 0.05, 1, 4)
 swing.box((2.1, 0.4, 0.14), (0, 0.7, 0.95), 1)
-s.put("land", s.mesh(swing, (plank, band)), stand(312, 20), facing(312))
+s.put("land", s.mesh(swing, (plank, band)), stand(312, 20), facing(312), 1.5)
 fire = Shape()
 for k in range(7):
     a = k / 7 * math.tau
@@ -390,7 +388,7 @@ for i, (column, far) in enumerate(
         man,
         stand(column, far, -0.2),
         facing(column, dice.randn() * 0.25),
-        1.2 + dice.rand() * 0.3,
+        1.75 + dice.rand() * 0.4,
         dice.randn() * 0.06,
     )
 for column, far, r in ((824, 62, 20), (770, 100, 26), (890, 110, 24), (396, 70, 15)):
@@ -445,16 +443,76 @@ tufts, tint = grass(
     spots, 0.9, 7, [rgb(c) for c in ("6E8A2E", "A8B04E", "D8CE8A", "4E7024")], 0.09, 4
 )
 s.put("near", s.mesh(tufts, leaf, tint))
-bloom = [
-    Shape()
-    .lathe([(0.02, 0), (0.02, 0.6)], 5, look=1)
-    .lathe([(0.05, 0.56), (0.17, 0.68), (0.13, 0.92)], 8, look=0)
-]
-for k, color in enumerate(("E03A24", "F4C22C", "F06A30")):
-    mesh = s.mesh(bloom[0], (s.look(f"petal{k}", color, glow=0.15), s.look("stem", "4E7A24")))
-    for _ in range(12):
-        column = (100 + dice.randn() * 50) if k == 0 else dice.rand() * ROUND
-        s.put("near", mesh, stand(column, 7 + dice.rand() * 17), dice.rand() * 6, 1.5)
+
+
+def tulips(petal, seed, count=6):
+    """A bunch of the tulips that come from this very steppe."""
+    own, f = np.random.RandomState(seed), Shape()
+    for _ in range(count):
+        x, y, high = own.randn() * 0.42, own.randn() * 0.16, 0.8 + own.rand() * 0.6
+        f.tube([(x * 0.5, y, 0), (x, y, high)], 0.035, 1, 5)
+        f.lathe([(0.05, 0), (0.2, 0.1), (0.23, 0.28), (0.15, 0.5)], 10, (x, y, high), 0)
+        for k in range(5):
+            a = k / 5 * math.tau
+            f.lathe([(0.09, 0), (0.01, 0.2)], 5, (x + math.cos(a) * 0.13, y + math.sin(a) * 0.13, high + 0.42), 0)
+        blade_leaf(f, (x * 0.5, y, 0), own.rand() * 6.3, 1.0, 0.12, 1.3, 0.8, 1)
+    look = s.look(f"petal{petal}", petal, glow=0.15)
+    return s.mesh(f, (look, s.look("stem", "4E7A24", "8EA848", 1)))
+
+
+def plumes(seed):
+    """Feather grass, silver and bent by the wind."""
+    own, f = np.random.RandomState(seed), Shape()
+    for k in range(15):
+        x, high = own.randn() * 0.36, 1.0 + own.rand() * 0.8
+        f.tube([(x, 0, 0), (x + 0.1, 0, high * 0.6), (x + 0.25, 0, high)], 0.025, 0, 4)
+        for j in range(7):
+            f.ball((0.07, 0.05, 0.12), (x + 0.26 + 0.016 * j * j, 0, high + j * 0.13 - 0.012 * j * j), 1, 5)
+    return s.mesh(f, (s.look("straw", "9A9A4E", "C8C07A", 1), s.look("plume", "E8E4D0", "FFFFFF", glow=0.2)))
+
+
+# A chest with quilts on it and a dombra that leans against them.
+chest = Shape().box((2.3, 0.9, 1.0), (0, 0, 0), 0).box((2.4, 0.96, 0.12), (0, 0, 1.0), 1)
+for x in (-0.75, 0, 0.75):
+    chest.lathe([(0.24, 0), (0.24, 0.05)], 4, (x, -0.47, 0.5), 1).box((0.1, 1.0, 1.02), (x + 0.37, 0, 0), 1)
+for k in range(5):
+    chest.box((2.1 - 0.06 * k, 0.9, 0.2), (0.04 * (k % 2), 0, 1.12 + k * 0.21), 2 + k % 3)
+chest = s.mesh(
+    chest,
+    (
+        s.look("sandyk", "8A2A1E", "B8482C", 1),
+        s.look("brass", "D89C2C", "FFDC78", 1, glow=0.2),
+        s.look("quilt1", "2A7A9A", "4AA8C4", 1),
+        s.look("quilt2", "E8B03A", "F8D470", 1),
+        s.look("quilt3", "B82E3A", "E0564A", 1),
+    ),
+)
+dombra = Shape().ball((0.46, 0.2, 0.62), (0, 0, 0.66), 0, 18).ball((0.1, 0.05, 0.1), (0, -0.2, 0.78), 1, 8)
+dombra.tube([(0, 0, 1.1), (0, 0, 2.7)], 0.075, 1, 7).box((0.2, 0.12, 0.42), (0, 0, 2.68), 1)
+for z in (1.5, 1.8, 2.1, 2.4):
+    dombra.box((0.19, 0.19, 0.03), (0, 0, z), 2)
+dombra = s.mesh(dombra, (s.look("pine", "C88A44", "ECB870", 1, glow=0.1), plank, s.look("gut", "FFF0C8", glow=0.3)))
+kinds = (
+    tulips("E03A24", 1),
+    plumes(2),
+    tulips("F4C22C", 3),
+    plumes(4),
+    tulips("E03A24", 5),
+    plumes(6),
+    tulips("F06A30", 7),
+    plumes(8),
+)
+s.sparse = False
+for k, column in enumerate(uneven(29, 21)):
+    if abs(column - 540) < 26:
+        continue
+    size = 0.85 + dice.rand() * 0.35
+    s.put("near", kinds[k % 8], stand(column, 6.4), facing(column, 0.15), size)
+s.put("near", chest, stand(540, 6.4), facing(540, 0.15), 0.85)
+s.put("near", dombra, stand(556, 5.9), facing(556, 0.1), 0.85, -0.22)
+for k, column in enumerate(uneven(60, 22, 0.9)):
+    mesh = kinds[dice.randint(8)]
+    s.put("near", mesh, stand(column, 9 * 2.6 ** dice.rand(), -0.05), facing(column, 0.3), 0.7 + dice.rand() * 0.4)
 
 # --- The sky: the sun and heaps of white cloud.
 puff = s.look("puff", "E4ECF6", grain=3, rough=1, bump=0, glow=0.2, fog=False)
@@ -491,11 +549,15 @@ blue = heaven(
 
 
 def after(name, image, mask):
+    if name == "far":
+        return haze(image, mask, "F2DCD8", 130, 306, 0.5, 0.04)
     return over(image, mask, blue) if name == "sky" else (image, mask)
 
 
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
     after=after,
-    thin=("land", "near"),
+    style=paper(9, 3),
+    thin=("land",),
 )

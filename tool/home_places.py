@@ -96,57 +96,6 @@ def window(page, x, y, wide=7, tall=8):
     page.box(x - 2, y + tall + 1, wide + 4, 1, WOOD[0])
 
 
-def cottage():
-    """A home of boards on a stone footing, under a shingled roof."""
-    p = Page(66, 64, 1)
-    p.planks(9, 32, 48, 24)
-    for x in (9, 31, 54):
-        p.planks(x, 32, 3, 24, DARK, across=False, step=3)
-    p.stones(8, 56, 50, 8)
-    # The chimney, and the roof in rows of shingles.
-    p.stones(44, 4, 8, 20)
-    p.box(43, 3, 10, 2, STONE[1])
-    for v in range(24):
-        half = 7 + v * 1.05
-        for u in range(int(33 - half), int(33 + half) + 1):
-            row = v // 4
-            edge = v % 4 == 3
-            seam = (u + row * 3) % 6 == 0
-            tone = 1 + (u // 6 + row * 2) % 2
-            tone = tone + 2 if edge else 3 if seam else tone - (v % 4 == 0)
-            p.dot(u, 9 + v, ROOF[max(0, min(4, tone + (u > 46)))])
-    p.box(25, 7, 17, 2, ROOF[0])
-    p.box(7, 33, 52, 1, INK)
-    p.box(9, 34, 48, 2, WOOD[4])
-    # A round window under the ridge.
-    for y in range(-4, 5):
-        for x in range(-4, 5):
-            d = x * x + y * y
-            if d <= 18:
-                p.dot(33 + x, 23 + y, DARK[2] if d > 9 or x == 0 or y == 0 else GLOW[1])
-    window(p, 16, 40, 9, 8)
-    window(p, 46, 40, 6, 8)
-    # Flowers in the box under the window, ivy up the corner.
-    p.box(14, 50, 13, 2, DARK[1])
-    for x, c in ((15, (240, 96, 110)), (18, GOLD[1]), (21, (232, 139, 184)), (24, (240, 96, 110))):
-        p.dot(x, 48, c)
-        p.dot(x + 1, 48, c)
-        p.dot(x, 49, LEAF[1])
-        p.dot(x + 1, 49, LEAF[3])
-    for k in range(26):
-        x, y = 55 + p.dice.randint(-1, 4), 34 + p.dice.randint(0, 24)
-        p.box(x, y, 2, 2, LEAF[1 + p.dice.randint(3)])
-    # The door with its lantern, and a step.
-    p.box(33, 40, 11, 17, DARK[4])
-    p.planks(34, 41, 9, 16, [(122, 176, 168), (84, 142, 140), (62, 112, 116), (46, 84, 92), (34, 60, 70)], False, 3)
-    p.dot(41, 49, GOLD[0])
-    p.box(31, 57, 15, 3, STONE[0])
-    p.box(31, 59, 15, 1, STONE[3])
-    p.box(28, 39, 3, 1, DARK[4])
-    p.box(28, 40, 3, 4, GLOW[0])
-    return p.outline()
-
-
 def windmill():
     """A tapering tower of planks and stone with four sails of cloth."""
     p = Page(74, 96, 2)
@@ -231,41 +180,6 @@ def camp():
     p.box(40, 29, 7, 1, DARK[3])
     p.planks(51, 26, 7, 4, DARK, True, 4)
     return p.art
-
-
-def tower():
-    """What is left of a watch tower, with moss and a banner."""
-    p = Page(40, 74, 5)
-
-    def left(u, v):
-        ragged = (14, 11, 12, 6, 3, 2, 4, 0, 1, 5, 9, 8, 13, 17, 16, 21)[min(15, u // 2)]
-        return v >= ragged
-
-    p.stones(5, 4, 30, 70, mask=left)
-    p.box(13, 30, 5, 10, (36, 30, 44))
-    p.box(14, 29, 3, 1, (36, 30, 44))
-    p.box(12, 40, 7, 1, STONE[0])
-    for v in range(20):
-        half = 6 if v > 5 else 1 + v
-        p.box(20 - half, 54 + v, half * 2, 1, (36, 30, 44))
-    for x in (13, 26):
-        p.box(x, 58, 1, 16, STONE[0])
-    for k in range(70):
-        u, v = p.dice.randint(5, 35), 73 - int(p.dice.rand() ** 2 * 50)
-        if p.art[v, u, 3] and tuple(p.art[v, u, :3]) != (36, 30, 44):
-            p.box(u, v, 2, 1, LEAF[2 + p.dice.randint(3)])
-    for u in range(5, 35):
-        above = np.where(p.art[:, u, 3])[0][0]
-        p.dot(u, above, LEAF[1])
-        if u % 3:
-            p.dot(u, above + 1, LEAF[3])
-    for v in range(20):
-        wave = (v // 4) % 2
-        p.box(25 + wave, 26 + v, 7 if v < 16 else 7 - (v - 16) * 2, 1, ((70, 118, 196), (52, 92, 164))[wave])
-    p.box(28, 32, 2, 6, GOLD[1])
-    p.box(26, 34, 6, 2, GOLD[1])
-    p.box(24, 25, 10, 1, DARK[2])
-    return p.outline()
 
 
 def burrow(wide, tall, seed, rim, back):
@@ -398,35 +312,285 @@ def balloon():
     return p.outline((46, 40, 66))
 
 
+def cone(p, x, y, half, tall, tones=ROOF):
+    """A pointed roof in rows of shingles, its tip at (x, y)."""
+    for v in range(tall):
+        wide = half * (v + 1) / tall
+        for u in range(int(x - wide), int(x + wide) + 1):
+            row = v // 4
+            tone = 1 + (u // 5 + row * 2) % 2
+            tone += 2 if v % 4 == 3 else 0 if (u + row * 3) % 5 else 2
+            p.dot(u, y + v, tones[max(0, min(4, tone - (v % 4 == 0) + (u > x + wide * 0.35)))])
+
+
+def banner(p, x, y, color, long=11):
+    p.box(x, y, 1, 14, DARK[3])
+    for v in range(7):
+        for u in range(long - (abs(v - 3) < 2) * 2):
+            p.dot(x + 1 + u, y + v + (u // 4) % 2, color[0] if v < 5 - u % 3 // 2 else color[1])
+
+
+RED, BLUE = ((214, 70, 62), (160, 42, 50)), ((66, 128, 214), (42, 88, 168))
+
+
+def manor():
+    """A large house of two floors: stone below, beams and plaster above, a
+    gable to the front, a round tower at its side and a lean-to for wood."""
+    p = Page(124, 122, 2)
+    # The tower on the right.
+    p.stones(88, 42, 24, 74)
+    cone(p, 100, 10, 17, 33)
+    banner(p, 100, 0, RED)
+    p.box(86, 42, 28, 3, STONE[1])
+    p.box(86, 45, 28, 1, STONE[4])
+    window(p, 97, 54, 6, 10)
+    window(p, 97, 84, 6, 10)
+    # The ground floor in stone, the upper floor in plaster between beams.
+    p.stones(10, 82, 78, 34)
+    for v in range(34):
+        for u in range(82):
+            n = (u * 7 + v * 13 + u * v) % 23
+            p.dot(8 + u, 48 + v, CLOTH[1 if n > 4 else 0 if n < 2 else 2] if u < 64 else CLOTH[2 if n > 3 else 3])
+    for x in (8, 27, 47, 67, 86):
+        p.planks(x, 48, 4, 34, DARK, across=False, step=4)
+    for y in (46, 62, 79):
+        p.planks(6, y, 86, 4, DARK, step=4)
+    for x, way in ((12, 1), (52, -1), (71, 1)):
+        p.line(x if way > 0 else x + 14, 66, x + 14 if way > 0 else x, 78, DARK[1], 2)
+    # The long roof, and a gable that looks forward.
+    for v in range(30):
+        for u in range(int(14 - v * 0.42), int(84 + v * 0.42)):
+            row = v // 4
+            tone = 1 + (u // 6 + row * 2) % 2
+            tone = tone + 2 if v % 4 == 3 else 3 if (u + row * 3) % 6 == 0 else tone - (v % 4 == 0)
+            p.dot(u, 19 + v, ROOF[max(0, min(4, tone))])
+    p.box(13, 17, 72, 3, ROOF[0])
+    p.box(1, 48, 96, 2, INK)
+    for v in range(28):
+        for u in range(-v * 3 // 4 - 2, v * 3 // 4 + 3):
+            edge = abs(u) > v * 3 // 4 - 2
+            p.dot(38 + u, 22 + v, ROOF[0 if u < 0 else 2] if edge else CLOTH[1 + ((u * 5 + v * 3) % 11 < 2)])
+    p.planks(36, 27, 4, 23, DARK, across=False, step=4)
+    window(p, 31, 37, 4, 8)
+    window(p, 41, 37, 4, 8)
+    # Chimneys with a cap.
+    p.stones(66, 4, 10, 18)
+    p.box(64, 2, 14, 3, STONE[1])
+    for x in (16, 33, 54, 74):
+        window(p, x, 66, 8, 9)
+    # Below: an arched door, lamps, wide windows with flowers under them.
+    for v in range(26):
+        for u in range(18):
+            if v > 6 or (u - 8.5) ** 2 + (v - 8) ** 2 < 74:
+                p.dot(40 + u, 90 + v, DARK[3] if u in (0, 17) or v < 2 else WOOD[2 + (u // 3) % 2 + (u % 3 == 0)])
+    p.box(53, 104, 2, 2, GOLD[0])
+    for x in (34, 61):
+        p.box(x, 92, 4, 1, DARK[4])
+        p.box(x, 93, 4, 6, GLOW[0])
+        p.box(x + 1, 99, 2, 1, DARK[4])
+    for x in (17, 70):
+        window(p, x, 92, 11, 10)
+        p.box(x - 2, 104, 15, 3, DARK[1])
+        for k in range(5):
+            p.box(x - 1 + k * 3, 101 + k % 2, 2, 2, ((240, 96, 110), GOLD[1], (232, 139, 184))[k % 3])
+            p.box(x - 1 + k * 3, 103, 2, 1, LEAF[1 + k % 2])
+    p.box(36, 114, 26, 3, STONE[0])
+    p.box(32, 117, 34, 3, STONE[1])
+    p.box(32, 119, 34, 1, STONE[4])
+    # Ivy climbs the tower.
+    for k in range(70):
+        y = 50 + p.dice.randint(0, 66)
+        p.box(88 + int(p.dice.rand() ** 2 * (4 + y / 9)), y, 2, 2, LEAF[1 + p.dice.randint(3)])
+    p.stones(8, 114, 106, 6)
+    p.box(32, 114, 34, 6, STONE[1])
+    p.box(32, 117, 34, 1, STONE[3])
+    return p.outline()
+
+
+def crown(p, balls):
+    """Foliage in clumps of leaves, lit from above on the left."""
+    tall, wide = p.art.shape[:2]
+    y, x = np.mgrid[0:tall, 0:wide].astype(float)
+    rim = p.dice.rand(tall // 3 + 2, wide // 3 + 2)
+    frayed = rim[(y // 3).astype(int), (x // 3).astype(int)]
+    for cx, cy, r in balls:
+        d = np.hypot(x - cx, (y - cy) * 1.12)
+        inside = d < r - frayed * 3.2
+        light = ((x - cx) * 0.45 + (y - cy) * 0.9) / r
+        # Each clump of four by three has its own tone and a dark foot.
+        spread = p.dice.rand(tall // 3 + 2, wide // 4 + 3)
+        clump = spread[(y // 3).astype(int), ((x + (y // 3) % 2 * 2) // 4).astype(int)] - 0.5
+        tone = np.clip(np.round(1.7 + light * 1.7 + clump * 2.3 + ((y % 3) == 2) * 0.6), 0, 4).astype(int)
+        for v, u in zip(*np.where(inside)):
+            p.dot(u, v, LEAF[tone[v, u]])
+
+
+def great_tree():
+    """The oldest tree of the meadow, with a house in its branches."""
+    p = Page(170, 206, 9)
+
+    def timber(x, y, wide, left, right):
+        """A piece of trunk, its bark in long strips."""
+        for u in range(int(wide)):
+            tone = 1 + (u * 5 // 3 + y // 11) % 3
+            tone += (u > wide * 0.68) - (u < wide * 0.16)
+            if (u * 7 + y // 5) % 11 == 0:
+                tone = 4
+            p.dot(x + u, y, (WOOD[1], WOOD[2], WOOD[3], DARK[1], DARK[2])[max(0, min(4, tone))])
+
+    for y in range(74, 206):
+        t = (y - 74) / 132
+        flare = 15 * max(0, t - 0.8) ** 1.5 * 11
+        half = 11 + 4 * t + flare
+        timber(int(84 + np.sin(y / 31) * 3 - half), y, half * 2, 0, 0)
+    for side, foot, reach, up in ((-1, 122, 48, 46), (1, 108, 52, 44), (-1, 92, 30, 50), (1, 142, 34, 30)):
+        for k in range(60):
+            t = k / 59
+            x, y = 84 + side * (8 + reach * t), foot - up * t**1.4
+            p.box(x - 4 * (1 - t) - 1, y, 8 * (1 - t) + 2, 3, DARK[1] if k % 7 else DARK[2])
+            p.box(x - 4 * (1 - t) - 1, y, 8 * (1 - t) + 2, 1, WOOD[2])
+    crown(p, ((84, 44, 42), (44, 58, 32), (126, 54, 34), (28, 80, 22), (146, 74, 22), (66, 26, 25), (106, 24, 24), (62, 76, 20), (108, 76, 20), (120, 116, 14)))
+    # The house on its platform, a ladder down to the grass.
+    p.planks(50, 130, 66, 5, WOOD, step=5)
+    p.box(50, 135, 66, 1, DARK[4])
+    for x in (56, 108):
+        p.line(x, 136, 78 if x < 84 else 92, 150, DARK[1], 3)
+    p.planks(64, 104, 38, 26)
+    for x in (64, 99):
+        p.planks(x, 104, 3, 26, DARK, across=False, step=3)
+    for v in range(18):
+        for u in range(int(83 - 6 - v * 1.15), int(83 + 6 + v * 1.15) + 1):
+            row = v // 3
+            p.dot(u, 88 + v, [(246, 214, 120), (222, 178, 84), (184, 138, 62), (140, 98, 48), (104, 70, 40)][min(4, 1 + (u * 3 + row) % 2 + (v % 3 == 2) + (u > 96))])
+    window(p, 69, 112, 7, 8)
+    p.box(83, 111, 11, 19, DARK[4])
+    p.planks(84, 112, 9, 18, WOOD[1:] + [DARK[3]], False, 3)
+    p.box(56, 120, 1, 10, DARK[2])
+    p.box(110, 120, 1, 10, DARK[2])
+    p.box(50, 121, 14, 1, WOOD[1])
+    p.box(102, 121, 14, 1, WOOD[1])
+    for x in (54, 111):
+        p.box(x, 136, 1, 5, INK)
+        p.box(x - 1, 141, 4, 5, GLOW[0])
+        p.box(x - 1, 146, 4, 1, DARK[4])
+    for y in range(136, 200):
+        p.dot(72, y, CLOTH[2])
+        p.dot(79, y, CLOTH[2])
+        if y % 5 == 0:
+            p.box(72, y, 8, 2, WOOD[1])
+    return p.outline()
+
+
+def castle():
+    """A small castle on the rise: a gate between two towers and a keep."""
+    p = Page(118, 150, 13)
+    p.stones(40, 34, 38, 90)
+    for x in range(38, 80, 7):
+        p.stones(x, 28, 5, 8)
+    p.box(38, 35, 42, 2, STONE[1])
+    cone(p, 59, 12, 13, 17, [(120, 170, 220), (84, 134, 196), (60, 104, 166), (44, 78, 132), (34, 58, 100)])
+    banner(p, 59, 0, BLUE)
+    for x in (48, 65):
+        window(p, x, 50, 5, 10)
+    p.stones(22, 88, 74, 62)
+    for x in range(22, 94, 8):
+        p.stones(x, 81, 5, 8)
+    p.box(22, 89, 74, 2, STONE[1])
+    for x, top in ((4, 58), (90, 66)):
+        p.stones(x, top, 24, 150 - top)
+        cone(p, x + 12, top - 30, 15, 30, [(120, 170, 220), (84, 134, 196), (60, 104, 166), (44, 78, 132), (34, 58, 100)])
+        p.box(x - 1, top, 26, 2, STONE[1])
+        p.box(x - 1, top + 2, 26, 1, STONE[4])
+        window(p, x + 9, top + 14, 5, 9)
+        window(p, x + 9, top + 46, 5, 9)
+    banner(p, 16, 18, RED)
+    banner(p, 102, 26, RED)
+    # The gate with its grating, two cloths beside it.
+    for v in range(36):
+        for u in range(26):
+            if v > 11 or (u - 12.5) ** 2 + (v - 13) ** 2 < 168:
+                rim = v <= 1 or u in (0, 1, 24, 25) or (v < 12 and (u - 12.5) ** 2 + (v - 13) ** 2 > 128)
+                p.dot(46 + u, 114 + v, STONE[0 if u < 13 else 1] if rim else (126, 104, 74) if (u % 5 == 2 or v % 6 == 3) and v < 20 else (30, 26, 36))
+    for x, color in ((33, RED), (76, BLUE)):
+        for v in range(26):
+            for u in range(9):
+                if v < 21 or abs(u - 4) < 26 - v:
+                    p.dot(x + u, 98 + v, GOLD[1] if u in (0, 8) or (abs(u - 4) + abs(v - 9) < 3) else color[(u + v) % 7 == 0])
+    for k in range(80):
+        y = 96 + int(54 * p.dice.rand() ** 0.5)
+        x = (4, 90)[k % 2] + p.dice.randint(0, 9)
+        p.box(x, y, 2, 2, LEAF[1 + p.dice.randint(3)])
+    return p.outline()
+
+
 def far_hills(wide, tall, first, last):
-    """Two ranges of hills and a wood far off, which rise out of the plain at
-    [first] and go down again at [last]."""
+    """Mountains under snow, a range of green hills before them and a wood in
+    three rows, all of it paler the farther off: out of the plain at [first]
+    and down again at [last]."""
     page = np.zeros((tall, wide, 4), np.uint8)
     dice = np.random.RandomState(21)
-    ranges = (
-        (330, 34, ((140, 200, 232), (126, 188, 226)), ((3, 1.1), (5, 0.4), (9, 2.0))),
-        (356, 24, ((118, 196, 196), (102, 182, 186)), ((4, 2.6), (7, 1.7), (13, 0.3))),
-    )
-    for base, high, (light, dark), waves in ranges:
+    fade = np.clip(np.minimum((np.arange(wide) - first) / 110, (last - np.arange(wide)) / 110), 0, 1)
+    fade = fade * fade * (3 - 2 * fade)
+    # The mountains: peaks of their own height, a lit and a shaded side that
+    # meet in a ragged ridge.
+    peaks = ((330, 262, 66), (402, 214, 92), (474, 246, 70), (548, 190, 104), (628, 236, 80), (706, 204, 96), (790, 250, 74), (862, 218, 88), (944, 256, 70), (1010, 276, 60))
+    patch = dice.rand(97, 31)
+    for px, top, half in sorted(peaks, key=lambda a: -a[1]):
+        rag = np.cumsum(dice.randint(-1, 2, tall))
+        side = [np.cumsum(dice.randint(-1, 2, tall)) * 0.7 for _ in range(2)]
+        for y in range(top, 420):
+            long = (y - top) * half / 130
+            a, b = int(px - long - side[0][y]), int(px + long * 1.1 + side[1][y])
+            ridge = px + (rag[y] - rag[top]) * 1.3 + (y - top) * 0.12
+            for x in range(a, b + 1):
+                if y < 420 - 240 * fade[x % wide]:
+                    continue
+                lit = x < ridge
+                # Gullies run down from the ridge, rougher on the shaded side.
+                gully = abs(x - ridge) / (1 + (y - top) * 0.05)
+                strip = int(patch[int(gully) % 97, (y // 14) % 31] > (0.72 if lit else 0.58))
+                snow = y - top < 20 + 9 * np.sin(x * 0.55) + 5 * np.sin(x * 1.7 + px)
+                color = ((240, 250, 255) if lit else (190, 220, 242)) if snow else (((150, 192, 224), (138, 182, 218)) if lit else ((112, 160, 204), (104, 150, 196)))[strip]
+                page[y, x % wide] = (*color, 255)
+    # Hills with meadows, hedges and a far village.
+    def hills(base, high, waves, tones):
+        t = np.arange(wide) / wide * 2 * np.pi
+        up = sum(np.sin(t * k + s) / (i + 1.2) for i, (k, s) in enumerate(waves))
+        line = base - high * up * fade + (1 - fade) * 120
         for x in range(first, last):
-            fade = min(1, (x - first) / 90, (last - x) / 90)
-            t = x / wide * 2 * np.pi
-            up = sum(np.sin(t * k + s) / (i + 1.3) for i, (k, s) in enumerate(waves))
-            top = int(base - high * up * 0.7 + (1 - fade) * 110)
-            slope = sum(np.cos(t * k + s) * k / (i + 1.3) for i, (k, s) in enumerate(waves))
-            for y in range(max(0, top), tall):
-                shade = slope > 1.5 - (y - top) * 0.05 and ((x + y) % 2 or slope > 3)
-                page[y, x] = (*(dark if shade else light), 255)
-    # The wood in front: round crowns, no two the same.
-    x = first + 50
-    while x < last - 50:
-        r = dice.randint(4, 9)
-        y = 388 - dice.randint(0, 9)
-        for v in range(-r, 60):
-            for u in range(-r, r + 1):
-                if u * u + v * v <= r * r or (v > 0 and abs(u) < r):
-                    if y + v < tall:
-                        lit = v < 0 and u + v < -r * 0.5
-                        page[y + v, (x + u) % wide] = (*((104, 196, 152) if lit else (84, 176, 142)), 255)
-        x += r + dice.randint(1, 6)
+            for y in range(max(0, int(line[x])), tall):
+                deep = y - line[x]
+                field = int((x + deep * 1.6) // 26 + deep // 15) % 3
+                tone = 0 if deep < 2 else 1 + field
+                if field == 1 and int(deep) % 4 == 0:
+                    tone = 3
+                page[y, x] = (*tones[tone], 255)
+        return line
+    hills(338, 20, ((3, 1.1), (5, 0.4), (11, 2.0)), ((176, 222, 196), (136, 200, 190), (146, 208, 186), (126, 190, 186)))
+    near = hills(364, 17, ((4, 2.6), (7, 1.7), (13, 0.3)), ((164, 226, 160), (108, 190, 142), (122, 202, 142), (98, 178, 138)))
+    for x in (396, 410, 421, 742, 756, 772, 912, 925):
+        y = int(near[x]) + 5
+        for v in range(8):
+            for u in range(-5, 6):
+                if v >= 4 or abs(u) <= v + 1:
+                    page[y + v - 8, x + u] = (*((206, 128, 116) if v < 4 else (232, 226, 206) if (u, v) not in ((0, 6), (0, 7), (3, 5)) else (120, 130, 130)), 255)
+    # The wood: fir and round crowns, no two the same, darker row by row.
+    for base, tones, small, large in ((388, ((118, 200, 158), (92, 176, 146), (78, 160, 138)), 5, 9), (404, ((92, 184, 128), (68, 156, 116), (56, 136, 108)), 7, 13)):
+        x = first + 40
+        while x < last - 40:
+            r = dice.randint(small, large)
+            y = base - dice.randint(0, 10) + int(40 * (1 - fade[x]))
+            if dice.rand() < 0.42:
+                for v in range(-r * 3, 60):
+                    half = (v + r * 3) % 6 * 0.5 + (v + r * 3) * 0.3
+                    for u in range(-int(min(half, r)), int(min(half, r)) + 1):
+                        if 0 <= y + v < tall:
+                            page[y + v, (x + u) % wide] = (*tones[0 if u < -half * 0.3 else 2 if u > half * 0.4 else 1], 255)
+            else:
+                for v in range(-r, 60):
+                    for u in range(-r, r + 1):
+                        if (u * u + v * v <= r * r or (v > 0 and abs(u) < r)) and 0 <= y + v < tall:
+                            tone = 0 if v < 0 and u + v < -r * 0.5 else 2 if u > r * 0.5 or (u * 3 + v * 5) % 13 == 0 else 1
+                            page[y + v, (x + u) % wide] = (*tones[tone], 255)
+            x += r + dice.randint(2, 9)
     return page

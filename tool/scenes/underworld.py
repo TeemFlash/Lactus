@@ -7,7 +7,7 @@ gates of Tartarus with the burning Phlegethon round them."""
 from kit import *
 from parts import *
 
-s = Scene("underworld", None, (170, "123C48", "071019"), 300, (0.10, 0.22, 0.30), 0.34)
+s = Scene("underworld", None, (170, "3A2A6E", "0E0A24"), 300, (0.24, 0.18, 0.42), 0.34)
 EYE = 8
 dice = np.random.RandomState(4)
 
@@ -53,17 +53,17 @@ def ground(x, y):
 
 def stones(x, y, z, slope):
     column, far = around(x, y)
-    dark = fade(rgb("1E2A34"), rgb("4A5A62"), smooth(rough(x / 5, y / 5, 9), -0.5, 0.6))
+    dark = fade(rgb("2E2848"), rgb("6A6488"), smooth(rough(x / 5, y / 5, 9), -0.5, 0.6))
     meadow = smooth(off(column, 690), 95, 60) * smooth(slope, 0.2, 0.06)
     dark = fade(dark, rgb("3C6A58"), meadow * 0.8)
     green = smooth(off(column, 540), 60, 25) * smooth(far, 34, 60) * smooth(slope, 0.4, 0.1)
     dark = fade(dark, rgb("A8C84A"), green)
-    return fade(dark, rgb("5A2A20"), smooth(off(column, 860), 120, 70) * 0.7)
+    return fade(dark, rgb("5A2A20"), smooth(off(column + rough(x / 9, y / 9, 31, 3) * 46, 860), 190, 40) * 0.62)
 
 
 rock = s.look("rock", "B0B0B0", "FFFFFF", 0.9, tinted=True, bump=1.1)
 s.land("land", ground, stones, rock, 4, 130, 330, 1080)
-black_water = s.look("styx", "0A2A34", "124450", 0.3, rough=0.07, bump=0.05)
+black_water = s.look("styx", "1A2A6E", "3A5CB0", 0.3, rough=0.07, bump=0.05)
 s.put("land", s.mesh(Shape().lathe([(24, 0), (24, 0.05)], 90), black_water), (0, 0, -EYE - 0.75))
 
 
@@ -72,7 +72,7 @@ def stand(column, far, up=0.0):
     return np.array((x, y, float(ground(np.array(x), np.array(y))) + up))
 
 
-marble = s.look("marble", "3E5058", "8AA4A8", 0.9, bump=0.5)
+marble = s.look("marble", "6A6088", "D0C4DC", 0.9, bump=0.5)
 slate = s.look("slate", "141C24", "2A3A44", 1.2, bump=0.6)
 gold = s.look("gold", "C88A24", "FFD060", 1.0, rough=0.3, metal=0.5, glow=0.3)
 gloom = s.look("gloom", "0A1218", "18262E", 1)
@@ -106,7 +106,7 @@ s.put("land", s.mesh(stair, (marble, gold, fire)), top + away @ (0, -22.5, -8.3)
 s.lamp(top + away @ (0, -9.5, 3), 2600, (1, 0.62, 0.3), 1)
 for x in (-9, 9):
     s.lamp(top + away @ (x, -13, -1), 900, (1, 0.55, 0.25), 0.6)
-s.lamp(top + (0, 0, 34), 9000, (0.35, 0.75, 0.9), 3)
+s.lamp(top + (0, 0, 34), 14000, (0.7, 0.5, 1), 3)
 
 # --- Cerberus: three heads, serpents for a mane, a snake for a tail.
 dog = Shape().ball((1.5, 0.75, 0.85), (0, 0, 2.0)).ball((0.85, 0.85, 1.0), (1.0, 0, 2.2))
@@ -447,12 +447,12 @@ for k in range(330):
     size = 8 + dice.rand() ** 2 * 30
     thing = s.put("sky", drip[k % 4], at(column_, far, high), dice.rand() * 6, (size, size, -size))
 for column_, power, color in (
-    (135, 9000, (0.3, 0.75, 0.9)),
-    (330, 7000, (0.25, 0.8, 0.8)),
+    (135, 15000, (0.7, 0.5, 1)),
+    (330, 9000, (0.5, 0.5, 1)),
     (540, 26000, (1, 0.85, 0.45)),
-    (690, 9000, (0.35, 0.8, 0.85)),
+    (690, 11000, (0.5, 0.6, 1)),
     (858, 26000, (1, 0.36, 0.12)),
-    (1010, 8000, (0.3, 0.6, 0.9)),
+    (1010, 10000, (0.6, 0.4, 1)),
 ):
     s.lamp(at(column_, 58, 34), power, color, 6)
 
@@ -474,8 +474,32 @@ for k in range(30):
             facing(column_, dice.randn() * 0.4),
             0.8,
         )
+
+
+# Few rays and many lamps: every ray must be free to choose any of them.
+s.scene.cycles.use_light_tree = False
+s.scene.cycles.samples = 24
+
+
+def after(name, image, mask):
+    image = lift(image, 0.62, 1.1)
+    if name == "sky":
+        # The light of one hall passes into that of the next without an edge.
+        grey = image.mean(-1, keepdims=True)
+        hue = image / np.maximum(grey, 8)
+        hue = np.concatenate([hue[:, -120:], hue, hue[:, :120]], 1)
+        image = np.float32(cv2.GaussianBlur(np.float32(hue), (0, 0), 26)[:, 120:-120] * np.maximum(grey, 8))
+        image, mask = shine(image, mask, 135, 215, 150, "C8A0FF", 0.85)
+        image, mask = shine(image, mask, 540, 250, 120, "FFE69A", 0.5)
+        image, mask = shine(image, mask, 858, 250, 130, "FF7A4A", 0.5)
+    return image, mask
+
+
 s.render(
     ("sky", "land", "near"),
+    count=160,
+    after=after,
+    style=ink("0A0618", 9, 0.0, 30, 0.7, (14, 245)),
     color=1.2,
     thin=("land", "near"),
 )

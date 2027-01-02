@@ -19,20 +19,14 @@ dice = np.random.RandomState(24)
 
 def peaks(x, y):
     column, far = around(x, y)
-    z = (
-        (ridged(x / 1500, y / 1500, 23, 7, 0.46) * 1.45 - 0.28).clip(0)
-        * 2300
-        * smooth(far, 600, 1500)
-    )
-    gap = smooth(off(column, TRUNK), 90, 45) * 0.45 + smooth(off(column, 640), 120, 60) * 0.55
-
+    z = massif(x, y, 1900, 23) * 2150 * smooth(far, 620, 1900)
+    gap = smooth(off(column, TRUNK), 90, 35) * 0.3 + smooth(off(column, 640), 130, 60) * 0.55
     return z * (1 - gap) - 40
 
 
 def ice(x, y, z, slope):
-    rock = fade(rgb("26384E"), rgb("56687A"), smooth(rough(x / 90, y / 90, 12), -0.4, 0.6))
-    snow = smooth(z + rough(x / 160, y / 160, 9) * 300 - slope * 1000, -260, 60)
-    return fade(rock, rgb("EAF6FF"), snow)
+    blue = ("1E2C50", "34507E", "5E86B4", "9CC4E0")
+    return mountain(x, y, z, slope, 1500, 0.34, stone=blue, seed=23, white="EAF8FF")
 
 
 s.land(
@@ -409,17 +403,12 @@ for k in range(30):
     )
     if k % 3 == 1:
         s.put("near", berry, (*at(column + 10, 5.5)[:2], -6.1), k, 0.55)
-blades, tint = grass(
-    [(*at(dice.rand() * ROUND, 5.3 + dice.rand())[:2], -6.2) for _ in range(420)],
-    0.9,
-    5,
-    [rgb(c) for c in ("8E8A6A", "C8C09A", "5E6A6A")],
-    0.04,
-    4,
-)
-s.put(
-    "near",
-    s.mesh(blades, s.look("blade", "D0D0D0", "FFFFFF", 0.6, tinted=True, bump=0, glow=0.2), tint),
+front_firs(
+    s,
+    ("0E1C34", "24406A"),
+    ((18, 0.8), (40, 1.15), (62, 0.7), (322, 1.0), (348, 0.65), (474, 0.6))
+    + ((716, 0.75), (738, 1.2), (765, 0.9), (930, 0.6), (956, 1.0), (1010, 0.7)),
+    3,
 )
 
 # --- The sky: northern lights over the snow.
@@ -454,23 +443,17 @@ for k in range(420):
     row, column = int(stars.rand() ** 1.5 * 280), stars.randint(ROUND)
     night[row, column] += (255 - night[row, column]) * (0.3 + stars.rand() * 0.6) * (1 - row / 320)
 bark = s.look("bark", "2A3240", "7A8CA0", 0.22, stretch=(1, 1, 0.22), bump=1.2)
-world_tree(
-    s,
-    "sky",
-    bark,
-    210,
-    44,
-    -30,
-    640,
-    7,
-    9,
-    ((150, 260, 330), (290, 240, 400), (120, 120, 30), (262, 130, 26)),
-)
+whole_tree(s, "sky", bark, ("2C5A7A", "4E9AB0", "A4E0E4", "F0FFFF"), 300, 84, 94)
 s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: (
-        over(image, mask, np.float32(night)) if name == "sky" else (image, mask)
+        over(*haze(image, mask, "5AA0B4", 90, 270, 0.55, 0.06), np.float32(night))
+        if name == "sky"
+        else haze(image, mask, "5EA8C8", 120, 306, 0.6, 0.04)
+        if name == "far"
+        else (lift(image, 1.55, 1.0) * np.float32((1.06, 0.95, 0.78)), mask)
     ),
+    style=neon(6, 0.8, 190, "BFF4FF"),
     color=1.12,
     thin=("land", "near"),
 )

@@ -3,7 +3,7 @@ side, rivers of lava, a stair, ash, columns of basalt, and eagles at last."""
 
 from tales import *
 
-t = Tale("doom", (330, 0.5, 2.6, (1, 0.6, 0.36), 0.05), (1500, "8A3A24", "3A2024"), (0.52, 0.32, 0.28), 0.75, seed=79)
+t = Tale("doom", (330, 0.5, 2.6, (1, 0.6, 0.36), 0.05), (1500, "8A3A24", "3A2024"), (0.52, 0.32, 0.28), 0.75, seed=79, big=1.25, style=glass(17, "FF7A1E", 4, 0.85, 0.7, 1.2, ("land",), 1.3))
 s, dice = t.s, t.dice
 s.fill(60, 0.5, 0.8)
 MOUNT = at(136, 1200)
@@ -96,8 +96,13 @@ t.put(stone, (coal, t.gold), 610, 20.5, 0, 1.15, 0)
 broken = Shape().lathe([(1.6, 0), (1.4, 5.4)], 10, look=0, smooth=False).box((4, 4, 0.8), look=0)
 for column, lean in ((474, 0.0), (500, 0.2), (738, -0.1)):
     t.put(broken, coal, column, 21 if column < 600 else 20.5, 0, 0.8, -0.2, lean)
-for k in range(12):
-    s.put("near", s.mesh(boulder((0.9, 0.6, 0.55), k), coal), (*at(k * 90 + dice.randn() * 10, 5.5)[:2], -6.0), k)
+splinters = [s.mesh(shards(k, 7, 2.4, 0.7), (coal, s.look("obsidian", "1A1420", "5A4658", 0.2, rough=0.15))) for k in range(3)]
+pot_ = Shape()
+for k in range(7):
+    pot_.join(boulder((0.5, 0.45, 0.35), k, look=0), (math.cos(k * 0.9) * 0.75, math.sin(k * 0.9) * 0.5, 0.1))
+pot_.ball((0.72, 0.5, 0.2), (0, 0, 0.3), 1, 12)
+front(t, (splinters[0], s.mesh(pot_, (coal, lava)), splinters[1], s.mesh(boulder((0.9, 0.6, 0.55), 3), coal), splinters[2]), uneven(19, 8), 7, 1.1)
+litter(t, (s.mesh(boulder((0.8, 0.6, 0.5), 4), coal), splinters[1], s.mesh(pot_, (coal, lava))), 50, 12)
 
 y, x = grid()
 sky = heaven(((-160, "1C1016"), (0, "3A181C"), (150, "7A2C22"), (250, "D85A28"), (300, "FFA848"), (480, "FFA848")), ((144, 110, 80, "FFD060", 0.6), (860, 270, 90, "FFE8A0", 0.6)))

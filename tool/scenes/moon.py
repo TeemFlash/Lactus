@@ -31,6 +31,11 @@ HOLES = [
     (20, 15, 2.6, 0.7),
     (570, 14.5, 2.2, 0.6),
     (700, 16, 2.6, 0.7),
+    (262, 12, 3.6, 1.3),
+    (398, 13.5, 4.4, 1.6),
+    (520, 11, 3.0, 1.1),
+    (792, 12.5, 4.6, 1.7),
+    (1052, 11.5, 3.4, 1.2),
 ]
 for _ in range(330):
     HOLES.append((dice.rand() * ROUND, 9 * (60 ** dice.rand()), 0, 0))
@@ -296,7 +301,7 @@ array = (
     .box((5.6, 0.08, 0.12), (0, 0.05, 2.2), 1)
     .tube([(0, 0.2, 0), (0, 0.2, 2.2)], 0.1, 1, 6)
 )
-for column, far in ((536, 29), (549, 32), (562, 35), (540, 41), (553, 44)):
+for column, far in ((396, 33), (409, 36), (422, 40), (400, 45)):
     s.put("land", s.mesh(array, (panel, steel)), stand(column, far, 0), facing(column, 0.45), 1, 0)
 rocket = (
     Shape()
@@ -320,9 +325,9 @@ for z in (5.4, 8.6):
 s.put(
     "land",
     s.mesh(rocket, (white, s.look("red", "C82E2A", "F0604A", 1, rough=0.35), steel, light)),
-    stand(446, 40, 0),
-    facing(446),
-    1.1,
+    stand(548, 38, 0),
+    facing(548),
+    2.5,
 )
 
 # --- The dish in the crater listens.
@@ -550,7 +555,7 @@ for k in range(30):
 
 night = stars.paint(
     heaven(((-160, "03040A"), (100, "0A0B1F"), (300, "131336"), (480, "131336"))), os.environ["SKY"]
-)
+) if os.environ.get("SKY") else heaven(((0, "131336"), (1, "131336")))
 s.put("sky", s.mesh(Shape().ball(0.01, (0, 50000, -50000)), dark))
 s.render(
     ("sky", "far", "land", "near"),

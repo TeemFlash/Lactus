@@ -3,7 +3,9 @@ houses roofed with turf, dragon ships, rune stones, a fence of the brows of
 Ymir on the hills, the foot of the rainbow bridge, and in the sea the serpent
 that lies round the whole earth and bites its own tail."""
 
-from norse import *
+from types import SimpleNamespace
+
+from tales import *
 
 s = Scene(
     "midgard",
@@ -19,23 +21,13 @@ dice = np.random.RandomState(34)
 
 def peaks(x, y):
     column, far = around(x, y)
-    fjord = smooth(off(column, 600), 40 + far * 0, 120)
-    z = (
-        (ridged(x / 1300, y / 1300, 33, 6, 0.46) * 1.5 - 0.25).clip(0)
-        * 1150
-        * smooth(far, 420, 1000)
-    )
-    # Walls of rock fall straight into the fjord.
-    return np.minimum(z * (0.12 + 0.88 * fjord), 260 + 620 * fjord + (z - 300) * 0.4) - 30
+    fjord = smooth(off(column, 600), 50, 165)
+    z = massif(x, y, 1500, 33) * 1080 * smooth(far, 430, 1250)
+    return z * (0.1 + 0.9 * fjord) * (1 - 0.3 * smooth(off(column, TRUNK), 80, 30)) - 30
 
 
 def slopes(x, y, z, slope):
-    rock = fade(rgb("4E5A66"), rgb("8A8E90"), smooth(rough(x / 70, y / 50, 12), -0.4, 0.6))
-    turf_ = fade(rgb("3E6A3A"), rgb("7A9A4A"), smooth(rough(x / 60, y / 60, 13), -0.5, 0.5))
-    color = fade(turf_, rock, smooth(slope + z / 2600, 0.3, 0.5))
-    return fade(
-        color, rgb("FAFCFF"), smooth(z + rough(x / 90, y / 90, 9) * 160 - slope * 240, 470, 620)
-    )
+    return mountain(x, y, z, slope, 760, 0.62, ("3E7038", "86A650"), seed=33)
 
 
 s.land(
@@ -404,33 +396,50 @@ for column, far, size in (
     for part in (birch, crown):
         s.put("land", part, stand(column, far, -0.2), column, size)
 
-# --- Close by: grass, daisies, cornflowers.
-blades, tint = grass(
-    [(*at(dice.rand() * ROUND, 5.3 + dice.rand())[:2], -6.2) for _ in range(1600)],
-    0.85,
-    5,
-    [rgb(c) for c in ("4E8A2E", "86B03E", "B8C85A", "3E6E2A")],
-    0.04,
-    4,
+# --- Close by: a fence of stakes with shields on it, daisies and cornflowers
+# in bunches, harebells of fern, a sheaf or two.
+here = SimpleNamespace(s=s)
+s.sparse = False
+green, dark = s.look("stem", "4E7A24", "8EB04A", 1), s.look("frond", "2E5E2A", "5E8E3A", 1)
+fence = Shape()
+for k in range(5):
+    high = 1.25 + 0.18 * math.sin(k * 2.3)
+    fence.lathe([(0.11, -0.3), (0.1, high), (0.01, high + 0.24)], 7, (k * 0.62 - 1.24, 0, 0))
+for z in (0.45, 0.95):
+    fence.tube([(-1.5, -0.1, z), (0, -0.14, z + 0.08), (1.5, -0.1, z - 0.03)], 0.055, 0, 6)
+shields = []
+for color in ("B8342C", "2E5E9A"):
+    shield = Shape()
+    disc(shield, 0.62, 0.12, (0.2, -0.28, 0.72), 0, 20)
+    disc(shield, 0.19, 0.2, (0.2, -0.34, 0.72), 1, 10)
+    shields.append(s.mesh(shield, (s.look("shield" + color, color, grain=0.5), gold)))
+fence = s.mesh(fence, wood)
+
+
+def posy(petal, seed):
+    """Flowers on long stems with leaves at their feet."""
+    own, f = np.random.RandomState(seed), Shape()
+    for _ in range(7):
+        x, y, high = own.randn() * 0.4, own.randn() * 0.15, 0.7 + own.rand() * 0.6
+        f.tube([(x * 0.4, y, 0), (x, y, high)], 0.03, 1, 5)
+        for j in range(8):
+            a = j / 8 * math.tau
+            f.ball((0.13, 0.05, 0.05), (x + math.cos(a) * 0.17, y - 0.05, high + math.sin(a) * 0.17), 0, 5, 0, -a)
+        f.ball(0.085, (x, y - 0.1, high), 2, 7)
+        blade_leaf(f, (x * 0.4, y, 0), own.rand() * 6.3, 0.9, 0.09, 1.3, 1.0, 1)
+    return s.mesh(f, (s.look("posy" + petal, petal, glow=0.15), green, gold))
+
+
+daisies, corn = posy("FFFFFF", 3), posy("4A6AE0", 4)
+sheaf = s.mesh(wheat(6, 22, 1.5), (s.look("stalk", "B89A4A", "D8C070", 1), s.look("ear", "E0B048", "F8DC88", 1)))
+ferny = s.mesh(fern(4, 9, 1.5), (green, dark))
+front(
+    here,
+    ((fence, shields[0]), daisies, ferny, corn, sheaf, daisies, (fence, shields[1]), corn, ferny, daisies, sheaf),
+    uneven(23, 12),
+    9,
+    0.95,
 )
-s.put("near", s.mesh(blades, leaf, tint))
-bloom = Shape().tube([(0, 0, 0), (0.02, 0, 0.8)], 0.022, 1, 4).ball(0.07, (0, 0, 0.84), 2, 6)
-for k in range(8):
-    b = k / 8 * math.tau
-    bloom.ball((0.11, 0.05, 0.03), (math.cos(b) * 0.14, math.sin(b) * 0.14, 0.84), 0, 5, b)
-stem = s.look("stem", "4E7A24")
-blooms = [
-    s.mesh(bloom, (s.look(f"petal{k}", c, glow=0.2), stem, gold))
-    for k, c in enumerate(("FFFFFF", "4A6AE0", "F0C030"))
-]
-for k in range(110):
-    s.put(
-        "near",
-        blooms[k % 3],
-        (*at((k % 11) * 98 + dice.randn() * 15, 5.2 + dice.rand())[:2], -6.1),
-        dice.rand() * 6,
-        0.9 + dice.rand() * 0.6,
-    )
 
 # --- The sky, with the foot of Bifrost and the tree behind the clouds.
 puff = s.look("puff", "FFFFFF", "E4ECF6", grain=0.2, rough=1, bump=0, glow=0.2, fog=False)
@@ -455,7 +464,7 @@ clouds(
     61,
 )
 bark = s.look("bark", "5E564E", "B0A898", 0.16, stretch=(1, 1, 0.22), bump=1.2)
-world_tree(s, "sky", bark, 260, 44, -30, 760, 7, 13, ((150, 300, 420), (290, 280, 500)))
+whole_tree(s, "sky", bark, ("2E6A4A", "4E9A54", "9CCB6A", "E0F0A0"), 300, 82, 96)
 day = heaven(
     ((-160, "2A62AE"), (0, "4A90D4"), (180, "8EC4EA"), (300, "D8ECF2"), (480, "D8ECF2")),
     ((330, 60, 90, "FFF6D8", 0.5),),
@@ -466,11 +475,17 @@ reach = np.hypot(dx, (y - 300) * 0.86)
 for k, color in enumerate(("E8504A", "F09A3A", "F4E05A", "6AD07A", "4AA8E8", "8A6AE0")):
     share = (((reach > 236 - k * 5) & (reach <= 241 - k * 5)) * 0.5)[..., None]
     day = day * (1 - share) + np.array([int(color[i : i + 2], 16) for i in (4, 2, 0)]) * share
+s.puffy = True
 s.render(
     ("sky", "far", "land", "near"),
     after=lambda name, image, mask: (
-        over(image, mask, np.float32(day)) if name == "sky" else (image, mask)
+        over(*haze(image, mask, "B4D6EC", 90, 270, 0.6, 0.12), np.float32(day))
+        if name == "sky"
+        else haze(image, mask, "CFE4F0", 110, 306, 0.62, 0.1)
+        if name == "far"
+        else (image, mask)
     ),
+    style=dabs(4, 3, 14),
     color=1.12,
     thin=("land", "near"),
 )

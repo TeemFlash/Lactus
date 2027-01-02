@@ -48,8 +48,8 @@ class MoonAround extends MythSky {
       canvas,
       frame,
       name,
-      876,
-      424,
+      871,
+      391,
       count: 6,
       high: 20,
       spread: 7,
@@ -57,12 +57,12 @@ class MoonAround extends MythSky {
     );
     gleam(canvas, frame, name, const [
       (640, 360),
-      (720, 395),
-      (738, 418),
-      (764, 402),
-      (352, 356),
-      (446, 372),
-      (430, 400),
+      (716, 388),
+      (739, 402),
+      (757, 408),
+      (342, 377),
+      (447, 394),
+      (538, 396),
     ]);
   }
 }

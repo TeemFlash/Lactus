@@ -3,7 +3,7 @@ own, a round house with a light on, a spider's glen, a pool, a tower of old."""
 
 from tales import *
 
-t = Tale("oldwood", (330, 0.8, 3.0, (1, 0.94, 0.7), 0.04), (170, "7C9C70", "B8CC98"), (0.36, 0.5, 0.42), 0.8, seed=72)
+t = Tale("oldwood", (330, 0.8, 3.0, (1, 0.94, 0.7), 0.04), (170, "7C9C70", "B8CC98"), (0.36, 0.5, 0.42), 0.8, seed=72, big=1.22, style=duotone(((0, "061410"), (0.2, "0E3A30"), (0.42, "2E7A52"), (0.66, "9CCB6E"), (1, "F6FBC4")), 40))
 s, dice = t.s, t.dice
 s.fill(690, 0.6, 1.0)
 
@@ -87,7 +87,9 @@ cap = s.mesh(cap, (t.cream, t.red))
 for k, column in enumerate((62, 72, 236, 330, 340, 700, 712, 906, 1030)):
     t.put(cap, None, column, 19 + k % 3 * 2, k, 1.2 + k % 2 * 0.5, 0)
 
-t.meadow(("1E5230", "3E7E38", "78A048", "2A5A2A"), ("B8D8FF", "F8F0C0"), 1.0, 1300)
+ferns = [s.mesh(fern(k, 10, 2.5), (s.look("fern", "0C2A20", "1E4A30", 1), s.look("fern2", "123A28", "2A6038", 1))) for k in range(3)]
+front(t, (ferns[0], ferns[1], ferns[2]), uneven(23, 8), 9, 1.0)
+litter(t, (tuft(t, ("1E5230", "3E7E38"), 0.9, 2), tuft(t, ("2A5A2A", "78A048"), 0.7, 3), cap, s.mesh(fern(7, 7, 1.0), (t.green, t.green)), s.mesh(boulder((0.6, 0.5, 0.35), 4), t.stone)), 80, 7)
 sky = heaven(((-160, "1E4A34"), (0, "3A6E44"), (150, "7EA868"), (290, "C8D8A0"), (480, "C8D8A0")), ((330, 60, 150, "F8FFC8", 0.55),))
 y, x = grid()
 crowns = ringed(x, y, 34, 22, 5, 4) * 0.45 + (20 - y) / 90

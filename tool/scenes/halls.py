@@ -4,7 +4,7 @@ beam of light, a gate whose letters shine, a well, a hoard, carts for ore."""
 
 from tales import *
 
-t = Tale("halls", (140, 1.2, 0.8, (0.6, 0.76, 1.0), 0.3), (150, "2A3654", "1C2438"), (0.34, 0.42, 0.58), 1.0, seed=74)
+t = Tale("halls", (140, 1.2, 0.8, (0.6, 0.76, 1.0), 0.3), (150, "2A3654", "1C2438"), (0.34, 0.42, 0.58), 1.0, seed=74, big=1.18, style=several(scratch("BFE0FF", 3, 0.55), neon(5, 0.6, 190)))
 s, dice = t.s, t.dice
 
 
@@ -42,7 +42,7 @@ def pier(high=62):
 
 
 pier = s.mesh(pier(), (stone, t.gold, rune))
-for column, far in ((44, 40), (92, 62), (176, 62), (222, 40), (276, 64), (320, 44), (384, 64), (440, 42), (506, 62), (760, 46), (812, 66), (862, 42), (924, 64), (984, 42), (1030, 64), (134, 94), (246, 98), (350, 98), (468, 98), (884, 96), (1000, 98)):
+for column, far in ((34, 44), (62, 64), (206, 40), (232, 60), (250, 84), (428, 46), (476, 78), (520, 56), (752, 58), (772, 88), (868, 52), (984, 38), (1016, 58), (1036, 82), (350, 96), (1062, 104)):
     t.put(pier, None, column, far, 0, 1, -0.2)
 
 # --- The tomb, a beam of day on it, a book, and a stair behind.
@@ -54,7 +54,7 @@ s.lamp((*at(134, 26)[:2], 14), 9000, (0.8, 0.92, 1), 1.5)
 stairs = Shape()
 for k in range(16):
     stairs.box((12, 1.3, 1.1 * (k + 1)), (0, k * 1.3, 0))
-t.put(stairs, stone, 134, 52)
+t.put(stairs, stone, 300, 74)
 
 # --- The gate whose letters shine by the moon.
 gate = Shape()
@@ -120,10 +120,24 @@ for k, column in enumerate((8, 560, 1064, 402, 480)):
 smith = s.mesh(dwarf(), (t.red, s.look("skin", "D8A078", "F0C4A0", 1), t.gold, t.stone))
 for column in (840, 948, 292):
     t.put(smith, None, column, 23, 0.2, 1.3, 0)
-for column in (75, 200, 410, 530, 780, 1000):
+for column in (87, 200, 410, 530, 780, 1000):
     torch = Shape().lathe([(0.18, 0), (0.28, 3.4), (0.6, 3.9)], 8).lathe([(0.45, 0), (0.6, 0.6), (0.02, 1.9)], 8, (0, 0, 3.8), 1)
     t.put(torch, (t.dark, t.light), column, 29, 0, 1.2, 0)
     s.lamp((*at(column, 27)[:2], -1), 1500, (1, 0.62, 0.26), 0.5)
+shield = Shape()
+disc(shield, 0.95, 0.16, (0, 0, 0.8), 0, 20)
+disc(shield, 0.3, 0.3, (0, -0.06, 0.8), 1, 12)
+shield = s.mesh(shield, (t.red, t.gold))
+axe = s.mesh(Shape().tube([(0, 0, -0.2), (0.5, 0, 2.0)], 0.07, 0, 6).slab([(0.3, 1.5), (1.2, 1.2), (1.3, 2.1), (0.5, 1.95)], 0.1, look=1), (t.wood, t.stone))
+coins = Shape()
+for k in range(70):
+    a, r = dice.rand() * math.tau, dice.rand() ** 0.5
+    coins.lathe([(0.13, 0), (0.13, 0.04)], 8, (math.cos(a) * r * 1.2, math.sin(a) * r * 0.5, 0.45 * (1 - r)), 0, False)
+coins = s.mesh(coins, t.gold)
+frost = s.look("frost", "2E6A9A", "A8E4FF", 1, glow=0.35)
+violet = s.look("violet", "5A2E8A", "D8A8FF", 1, glow=0.35)
+front(t, (coins, shield, s.mesh(crystals(31), frost), axe, coins, s.mesh(crystals(32), violet)), uneven(17, 6), 7, 0.9)
+litter(t, (s.mesh(boulder((0.7, 0.5, 0.4), 4), t.stone), coins, s.mesh(Shape().box((1.5, 0.8, 0.5), tilt=0.1), stone)), 46, 8, 9, 22)
 for k in range(12):
     s.put("near", s.mesh(boulder((0.8, 0.6, 0.5), k), t.stone), (*at(k * 90 + dice.randn() * 9, 5.5)[:2], -6.0), k)
 sky = np.broadcast_to(bgr("0C0E18"), (TALL + OVER, ROUND, 3)).copy()

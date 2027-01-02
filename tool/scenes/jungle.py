@@ -4,7 +4,7 @@ taken, drums, a stampede, a face of stone with green eyes, a rope bridge."""
 
 from tales import *
 
-t = Tale("jungle", (330, 0.75, 3.4, (1, 0.94, 0.72), 0.04), (260, "9CC88C", "C4DCA8"), (0.4, 0.56, 0.5), 0.8, seed=82)
+t = Tale("jungle", (330, 0.75, 3.4, (1, 0.94, 0.72), 0.04), (260, "9CC88C", "C4DCA8"), (0.4, 0.56, 0.5), 0.8, seed=82, big=1.22, style=poster(("123A34", "1E7A54", "6CB85A", "D8E89A", "F8F0D0", "E85A3A", "F0B83C", "4A2A20", "8ED0C0")))
 s, dice = t.s, t.dice
 s.fill(690, 0.6, 1.1)
 
@@ -167,7 +167,18 @@ for k in range(5):
 for column in (976, 1006, 1030):
     t.put(bite, (leaf, s.look("petal", "C83A78", "F07AAC", 1, glow=0.15), ivory), column, 25 + column % 3 * 2, 0.2, 1.25, 0)
 
-t.meadow(("1E6A34", "3E9A3C", "8CC44A", "185038"), ("FF6A4A", "FFD84A", "F08AE0"), 1.3, 1500)
-sky = heaven(((-160, "1E6A74"), (0, "4AA08C"), (160, "A4D09C"), (290, "F0ECB4"), (480, "F0ECB4")), ((330, 110, 130, "FFFFD0", 0.5),))
+palms_ = [s.mesh(broadleaf(k, 7, 2.5, 0.55), (s.look("broad", "0E4A34", "1E7A48", 1), s.look("broad2", "2E8A44", "6CC05A", 1))) for k in range(3)]
+trumpet = Shape()
+for k in range(6):
+    blade_leaf(trumpet, (0, 0, 1.3), k / 6 * math.tau, 0.95, 0.26, 0.7, 1.3, 1)
+trumpet.tube([(0, 0, 0), (0.1, 0, 0.8), (0, 0, 1.35)], 0.09, 0, 7).ball((0.14, 0.14, 0.4), (0, 0, 1.6), 2, 8)
+trumpet = s.mesh(trumpet, (t.green, s.look("trumpet", "F04A2A", "FF9A5A", 1, glow=0.3), t.gold))
+drum = Shape().lathe([(0.55, 0), (0.42, 0.6), (0.62, 1.3)], 14, look=0).lathe([(0.66, 0), (0.66, 0.14)], 14, (0, 0, 1.24), 1)
+for k in range(8):
+    a = k / 8 * math.tau
+    drum.tube([(math.cos(a) * 0.63, math.sin(a) * 0.63, 1.25), (math.cos(a + 0.3) * 0.48, math.sin(a + 0.3) * 0.48, 0.5)], 0.035, 1, 4)
+front(t, (palms_[0], palms_[1], trumpet, palms_[2], s.mesh(drum, (t.red, s.look("skin", "A8743C", "D8A868", 1))), palms_[0], trumpet), uneven(25, 4), 5)
+litter(t, (s.mesh(fern(7, 8, 1.2), (t.green, t.green)), s.mesh(broadleaf(9, 5, 1.1, 0.3), (t.green, s.look("lime", "7AC04A", "B8E07A"))), s.mesh(boulder((0.7, 0.5, 0.4), 4), t.stone)), 90, 11)
+sky = heaven(((-160, "1E6A74"), (0, "5AA89C"), (130, "F0C070"), (220, "F08A50"), (300, "F8E0A0"), (480, "F8E0A0")), ((330, 110, 130, "FFFFD0", 0.5),))
 t.clouds("F4FFE8", ((40, 80, 130, 0.45), (260, 40, 140, 0.5), (470, 110, 130, 0.4), (640, 50, 150, 0.5), (830, 120, 120, 0.4), (980, 50, 140, 0.45), (150, -90, 140, 0.5), (560, -70, 140, 0.5)), 43)
 t.finish(sky, ("sky", "land", "near"))

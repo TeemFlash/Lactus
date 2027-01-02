@@ -94,27 +94,34 @@ for column, far in ((36, 23), (106, 24)):
     s.put("land", s.mesh(statue, (smoothed, stone)), stand(column, far, -0.2), facing(column, 0.1))
 
 # --- Pillars as thick as towers, hewn with bands, hold the roof.
-post = Shape().lathe(
-    [(3.4, 0), (3.4, 2), (2.6, 3.2), (2.3, 30), (2.3, 92), (4.6, 112)], 8, look=0, smooth=False
-)
-for z in (5, 22, 40, 60):
-    post.lathe([(2.9, z), (2.9, z + 1.4)], 8, look=1, smooth=False)
-runes(post, (-0.4, -2.5, 18), 1.6, 6, 2, 8, 0.1)
-post = s.mesh(post, (smoothed, gold, light))
-for column, far in (
-    (150, 52),
-    (290, 46),
-    (345, 62),
-    (455, 50),
-    (668, 48),
-    (720, 64),
-    (830, 47),
-    (930, 58),
-    (1010, 48),
-    (1066, 66),
-    (560, 70),
+def post(r, high, sides, rings, head, letters=True, broken=0):
+    """Hewn from the rock: no two are alike."""
+    p = Shape().lathe(
+        [(r * 1.5, 0), (r * 1.5, 2), (r * 1.13, 3.2), (r, 30), (r, high), (r * head, high + 18)],
+        sides, look=0, smooth=False,
+    )
+    for z in rings:
+        p.lathe([(r * 1.26, z), (r * 1.26, z + 1.4)], sides, look=1, smooth=False)
+    if letters:
+        runes(p, (-0.18 * r, -r * 1.1, 18), 0.7 * r, 6, 2, 8, 0.1)
+    if broken:
+        for k in range(5):
+            p.join(boulder((r * 0.8, r * 0.7, r * 0.6), k), (r * 2 + k * 1.1, -r + k % 2, 0.3 * k % 2), k)
+    return s.mesh(p, (smoothed, gold, light))
+
+
+# In groups with wide halls between them: thin ones, a giant, a stump.
+for column, far, shape in (
+    (148, 54, post(2.1, 92, 8, (5, 22, 40), 2.0)),
+    (352, 60, post(4.9, 88, 10, (4, 9, 34, 60), 1.5)),
+    (388, 40, post(1.3, 92, 6, (12,), 2.6, False)),
+    (404, 43, post(1.3, 92, 6, (17,), 2.6, False)),
+    (652, 66, post(6.4, 86, 12, (6, 12, 18, 52), 1.3)),
+    (706, 44, post(1.9, 11, 7, (4,), 0.9, False, 1)),
+    (948, 62, post(3.6, 90, 4, (5, 30, 36), 1.8)),
+    (1046, 47, post(1.5, 92, 6, (8, 25), 2.3, False)),
 ):
-    s.put("land", post, stand(column, far, -1), facing(column, 0.39))
+    s.put("land", shape, stand(column, far, -1), facing(column, 0.39))
 
 # --- Forges in a row: hearth, bellows, anvil; two of the treasures lie there.
 forge = (
@@ -163,20 +170,20 @@ smith2 = s.mesh(
         iron,
     ),
 )
-for k, column in enumerate((258, 305, 762, 812, 866, 915)):
-    spot = stand(column, 19.5, -0.1)
+for k, (column, far) in enumerate(((258, 19.5), (316, 25), (764, 24), (806, 19), (880, 27), (914, 20.5))):
+    spot = stand(column, far, -0.1)
     s.put("land", forge, spot, facing(column))
-    s.lamp(at(column, 17.6, spot[2] + 2.3), 420, (1, 0.5, 0.18), 0.7)
+    s.lamp(at(column, far - 1.9, spot[2] + 2.3), 420, (1, 0.5, 0.18), 0.7)
     for t, thing in ((-9, anvil), (9, smith)):
         s.put(
             "land",
             thing,
-            stand(column + t, 15.5 if thing is anvil else 15.9, 0),
+            stand(column + t, far - (4 if thing is anvil else 3.6), 0),
             facing(column, 0.9 if thing is smith else 0.2),
             1.15,
         )
     if k in (0, 3):
-        s.put("land", hammer, stand(column - 9, 15.5, 1.75), facing(column, 0.2), 0.95)
+        s.put("land", hammer, stand(column - 9, far - 4, 1.75), facing(column, 0.2), 0.95)
 
 # --- The ring that drips rings, on a stand; chests and heaps of gold.
 a = np.linspace(0, math.tau, 40)
@@ -276,13 +283,13 @@ for k in range(14):
     wheel.box((0.16, 1.6, 1.3), (math.cos(b) * 3.7, 0, math.sin(b) * 3.7), 0, 0, math.pi / 2 - b)
 wheel.tube([(0, -1.5, 0), (0, 1.5, 0)], 0.4, 1, 8)
 s.put("land", s.mesh(wheel, (plank, iron)), stand(388, 20, 4.2), facing(388, 0.35))
-lift = Shape().box((3.4, 3.4, 0.35), look=0).box((3.4, 0.2, 1.0), (0, -1.6, 0.3), 0)
+hoist = Shape().box((3.4, 3.4, 0.35), look=0).box((3.4, 0.2, 1.0), (0, -1.6, 0.3), 0)
 for x in (-1.6, 1.6):
     for y in (-1.6, 1.6):
-        lift.tube([(x, y, 0), (0, 0, 4.2)], 0.07, 1, 5)
+        hoist.tube([(x, y, 0), (0, 0, 4.2)], 0.07, 1, 5)
 for k in range(130):
-    lift.ball((0.18, 0.09, 0.28) if k % 2 else (0.09, 0.18, 0.28), (0, 0, 4.4 + k * 0.42), 1, 6)
-lift = s.mesh(lift, (plank, iron))
+    hoist.ball((0.18, 0.09, 0.28) if k % 2 else (0.09, 0.18, 0.28), (0, 0, 4.4 + k * 0.42), 1, 6)
+hoist = s.mesh(hoist, (plank, iron))
 for column, far, up in (
     (330, 24, 3),
     (440, 23, 9),
@@ -291,7 +298,7 @@ for column, far, up in (
     (890, 27, 8),
     (140, 26, 6),
 ):
-    s.put("land", lift, at(column, far, up), facing(column, 0.4))
+    s.put("land", hoist, at(column, far, up), facing(column, 0.4))
     s.put("land", smith2, at(column, far, up + 0.35), facing(column, 0.2), 1.1)
 span = Shape()
 for k in range(40):
@@ -338,7 +345,7 @@ for k, (column, far, size) in enumerate(
     )
 cavern(s, "sky", rock, "3A3040", "76646C", 41)
 root = s.look("root", "2A1C16", "6E5240", 0.35, stretch=(1, 1, 0.3), bump=1.2)
-world_tree(s, "sky", root, 80, 15, -10, 150, 6, 5, ((120, 80, 70), (300, 90, 60), (250, 70, 84)))
+hanging_roots(s, "sky", root, ((90, 74, 6, 26, -10), (540, 80, 4.6, 38, 9), (800, 76, 6.5, 24, 8)), 8)
 for column, power, color in (
     (70, 16000, (1, 0.68, 0.34)),
     (230, 9000, (1, 0.6, 0.36)),
@@ -363,6 +370,8 @@ for k in range(27):
         )
 s.render(
     ("sky", "land", "near"),
+    style=neon(5, 0.75, 180, "F0A048"),
+    after=lambda name, image, mask: (lift(image, 0.82, 1.06), mask),
     color=1.2,
     thin=("land", "near"),
 )

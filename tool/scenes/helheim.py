@@ -443,7 +443,9 @@ for k in range(26):
 
 # --- Over it the roots of Yggdrasil come down through the roof.
 bark = s.look("root", "2E241C", "80684E", 0.3, stretch=(1, 1, 0.3), bump=1.2)
-world_tree(s, "sky", bark, 72, 9, -11, 150, 9, 5, ((120, 60, 74), (300, 70, 66), (250, 50, 88)))
+hanging_roots(
+    s, "sky", bark, ((190, 78, 7, 14, 10), (470, 84, 4.6, 34, -9), (842, 80, 6, 24, 8)), 5
+)
 for k in range(9):
     # Smaller roots that come down through the vault by themselves.
     column = (TRUNK + 60 + k * 104) % ROUND
@@ -485,10 +487,10 @@ for k in range(30):
     if k % 5 == 2:
         s.put("near", wisp, (*at(column + 10, 5.4)[:2], -5.9), 0, 0.45)
 blades, tint = grass(
-    [(*at(dice.rand() * ROUND, 5.3 + dice.rand())[:2], -6.2) for _ in range(500)],
-    0.8,
+    [(*at(dice.rand() * ROUND, 5.3 + dice.rand())[:2], -6.2) for _ in range(150)],
+    1.5,
     5,
-    [rgb(c) for c in ("2E4A34", "5E7E50", "8A9A6A")],
+    [rgb(c) for c in ("9AB8A0", "D8E8C8", "6E9C90")],
     0.035,
     4,
 )
@@ -496,8 +498,20 @@ s.put(
     "near",
     s.mesh(blades, s.look("blade", "D0D0D0", "FFFFFF", 0.6, tinted=True, bump=0, glow=0.15), tint),
 )
+
+
+def after(name, image, mask):
+    image = lift(image, 0.66, 1.1)
+    if name == "sky":
+        image, mask = shine(image, mask, 72, 190, 130, "9CFFC8", 0.75)
+        image, mask = shine(image, mask, 625, 270, 130, "B8FF7A", 0.4)
+    return image, mask
+
+
 s.render(
     ("sky", "land", "near"),
+    after=after,
+    style=engraving("06241E", "ECFFD8", 5, 0.42),
     color=1.2,
     thin=("land", "near"),
 )
