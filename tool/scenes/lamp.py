@@ -118,9 +118,18 @@ block = Shape().box((10, 6, 1.6), top=0.92).box((8, 5, 1.2), (0, 0, 1.6), top=0.
 t.put(block, sand, 450, 29, 0, 1.0, 0)
 t.put(lamp, (t.gold, t.red, teal), 450, 29, 0, 1.0, 2.8)
 smoke = Shape()
-for k in range(30):
-    q = k / 29
-    smoke.ball(0.55 + q * 2.4, (6.2 + math.sin(q * 7) * (0.6 + q * 2.6) - q * 3, 0, 5.0 + q * 17), 0, 9)
+for k in range(90):
+    # It swells, thins out again and curls at the end.
+    q = k / 89
+    if q < 0.72:
+        x, z = 6.2 + math.sin(q * 9.5) * (0.6 + q * 3) - q * 2, 5.0 + q * 21
+        cx, cz, turn = x, z, math.atan2(21, math.cos(6.84) * 9.5 * 2.76 + math.sin(6.84) * 3 - 2)
+    else:
+        bend = (q - 0.72) * 24
+        curl = 2.6 * (1 - (q - 0.72) * 2.2)
+        x = cx + 2.6 * math.cos(turn - math.pi / 2) * 0 + 2.6 - curl * math.cos(bend)
+        z = cz + curl * math.sin(bend)
+    smoke.ball(0.4 + 1.75 * math.sin(math.pi * min(1, q * 1.02)) ** 0.8, (x, 0, z), 0, 9)
 t.put(smoke, s.look("smoke", "3A8CF0", "A4E0FF", 0.6, glow=0.7, sheer=0.35), 450, 30, 0, 1.0, 2.8)
 
 # --- The cave: a beast of sand with its mouth open and gold inside.

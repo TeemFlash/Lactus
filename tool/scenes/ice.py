@@ -49,7 +49,7 @@ s.land(
 def ground(x, y):
     column, far = around(x, y)
     z = -EYE + 1.6 + rough(x / 20, y / 20, 3, 5) * 1.3 * smooth(far, 5, 22)
-    lake = smooth(off(column, 440), 112, 90) * smooth(far, 16, 21) * smooth(far, 130, 95)
+    lake = pool(column, far, 440, 112, 17, 115, 4)
     z = z + smooth(far, 55, 260) * (rough(x / 80, y / 80, 5, 4) * 18 + 24) * (1 - lake)
     q = at(790, 62)
     z = z + 11 * np.exp(-((np.hypot(x - q[0], y - q[1]) / 17) ** 2))
@@ -401,7 +401,7 @@ fisher = (
 s.put(
     "land",
     s.mesh(fisher, (coats[1], skin, dark, cap)),
-    (*at(380, 20)[:2], -EYE - 0.4),
+    (*at(384, 23)[:2], -EYE - 0.4),
     facing(380, -0.5),
     1.1,
 )

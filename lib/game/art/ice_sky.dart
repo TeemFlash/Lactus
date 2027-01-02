@@ -55,7 +55,7 @@ class IceSky extends MythSky {
     _santa(canvas, frame);
   }
 
-  static const _chimneys = [(24, 332), (58, 338), (92, 352), (190, 348)];
+  static const _chimneys = [(24, 332), (58, 338), (92, 352), (366, 376)];
 
   @override
   void among(Canvas canvas, SkyFrame frame, String name) {
@@ -71,7 +71,7 @@ class IceSky extends MythSky {
       block(
         canvas,
         around(118 + (hash01(k, 92) - 0.5) * 40 * down, frame),
-        rowOf(name, (366 + down * 82).round(), frame),
+        rowOf(name, (308 + down * 86).round(), frame),
         2,
         2,
         const [Color(0xFFFFF6C8), Color(0xFFFF7A5A), Color(0xFF8CE0FF)][k % 3],
@@ -85,8 +85,8 @@ class IceSky extends MythSky {
         canvas,
         frame,
         name,
-        660 + k * 12,
-        472 - k % 2 * 5,
+        664 + k * 11,
+        426 - k % 2 * 8,
         high: 30 + hash01(k, 93) * 18,
         color: 0xFFD8F4FF,
         opacity: 0.3,

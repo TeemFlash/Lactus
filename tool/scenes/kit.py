@@ -50,6 +50,17 @@ def at(column, far, up=0.0):
     return np.array((math.sin(turn) * far, math.cos(turn) * far, up))
 
 
+def pool(column, far, middle, wide, near, beyond, seed=0):
+    """How much of a place is under water: a round pool between two
+    distances, seen as an oval with an uneven shore."""
+    low, high = 1 / beyond, 1 / near
+    across = (column - middle + ROUND / 2) % ROUND - ROUND / 2
+    along = (1 / far.clip(1) - (low + high) / 2) / ((high - low) / 2)
+    way = np.arctan2(along, across / wide)
+    shore = 0.05 * np.sin(way * 3 + seed) + 0.035 * np.sin(way * 7 + seed * 2)
+    return smooth(np.hypot(across / wide, along) + shore, 1.03, 0.93)
+
+
 def beside(column, far, x, y, z=0.0):
     """A place x to the right and y nearer, seen from a thing in a column."""
     turn = column / ROUND * math.tau

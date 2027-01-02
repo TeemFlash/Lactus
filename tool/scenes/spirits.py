@@ -69,9 +69,10 @@ s.land(
 # --- Shores round the lake.
 def ground(x, y):
     column, far = around(x, y)
-    water = smooth(off(column, 90), 215, 150) * smooth(far, 11, 16)
+    reach = 120 + 75 * smooth(1 / far, 1 / 13, 1 / 45) + 12 * np.sin(far / 5)
+    water = smooth(off(column, 90) - reach, 16, -10) * smooth(far, 11, 15)
     water = np.maximum(
-        water, smooth(off(column, 600), 60, 38) * smooth(far, 12, 15) * smooth(far, 62, 50)
+        water, pool(column, far, 600, 58, 12.5, 56, 1)
     )
     z = -EYE + 1.8 + rough(x / 18, y / 18, 3, 5) * 1.0 * smooth(far, 5, 22)
     z = z + smooth(far, 30, 130) * (rough(x / 70, y / 70, 5, 4) * 12 + 14) * (1 - water)
@@ -407,20 +408,12 @@ for k in range(3):
     )
 for k, (column_, far, size) in enumerate(
     (
-        (800, 24, 1.2),
-        (858, 30, 1.2),
-        (915, 22, 1.0),
-        (770, 38, 1.2),
-        (960, 34, 1.3),
-        (1010, 27, 1.0),
-        (838, 48, 1.3),
-        (506, 25, 1.0),
+        # Each with room round it: the tea house stands between two.
         (366, 23, 0.95),
-        (545, 34, 1.1),
-        (892, 52, 1.4),
-        (650, 32, 1.0),
-        (990, 56, 1.4),
-        (345, 38, 1.1),
+        (506, 25, 1.0),
+        (792, 24, 1.15),
+        (876, 36, 1.3),
+        (1006, 27, 1.0),
     )
 ):
     spot = stand(column_, far, -0.3)
@@ -452,7 +445,7 @@ drum.box((0.2, 2.0, 0.2), (-0.6, 0, 1.1), 2).box((0.2, 2.0, 0.2), (0.6, 0, 1.1),
 for x in (-0.6, 0.6):
     for y in (-0.9, 0.9):
         drum.box((0.2, 0.2, 1.3), (x, y, 0), 2)
-s.put("land", s.mesh(drum, (red, white, plank)), stand(866, 16, -0.1), facing(866, -1.1))
+s.put("land", s.mesh(drum, (red, white, plank)), stand(905, 17, -0.1), facing(905, -1.1))
 rake = np.dstack(np.meshgrid(np.linspace(-6, 6, 90), np.linspace(-3.4, 3.4, 60)))
 d = np.minimum(
     np.hypot(rake[..., 0] + 2.4, rake[..., 1]), np.hypot(rake[..., 0] - 2.6, rake[..., 1] - 0.5)

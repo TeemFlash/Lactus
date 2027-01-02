@@ -15,7 +15,7 @@ s = Scene(
 )
 EYE = 8
 dice = np.random.RandomState(174)
-VOLCANOES = ((130, 400, 262), (400, 560, 250), (670, 420, 236), (940, 520, 262))
+VOLCANOES = ((130, 400, 262), (345, 760, 250), (700, 470, 205), (958, 620, 225), (505, 560, 196))
 
 
 def peaks(x, y):
@@ -63,9 +63,9 @@ def ground(x, y):
     column, far = around(x, y)
     z = -EYE + 1.7 + rough(x / 15, y / 15, 3, 5) * 1.5 * smooth(far, 5, 22)
     z = z + smooth(far, 50, 150) * ridged(x / 55, y / 55, 5, 4) * 12
-    lake = smooth(off(column, 610), 78, 60) * smooth(far, 17, 21) * smooth(far, 120, 85)
+    lake = pool(column, far, 610, 80, 17.5, 95, 2)
     stream = np.exp(
-        -((off(column, 130 + 24 * np.sin(far / 11)) / FOCUS * far / 2.1) ** 4)
+        -((off(column, 130 + 24 * np.sin(far / 11)) / FOCUS * far / (0.3 + 1.9 * smooth(far, 11, 21))) ** 4)
     ) * smooth(far, 11, 14)
     down = np.maximum(lake, stream)
     return z * (1 - down) + (-EYE - 2) * down

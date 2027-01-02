@@ -5,7 +5,7 @@ The first 270 columns are the owner's picture (home.jpg and home_ground.webp,
 four pixels to an art pixel), untouched. Beyond it the same sky, soil and grass
 go on over the meadow that lib/game_core/terrain.dart describes, with the
 picture's own trees, flowers and clouds set out anew, each in a place of its
-own: nothing is mirrored.
+own: nothing is mirrored. Between them stand the places of home_places.py.
 
     pip install numpy pillow opencv-python-headless
     python3 tool/pixel_home.py
@@ -17,6 +17,8 @@ import re
 import cv2
 import numpy as np
 from PIL import Image
+
+import home_places as places
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLDS = os.path.join(HERE, "..", "assets", "worlds", "")
@@ -105,6 +107,16 @@ lay(small, 128, 740)
 lay(small, 84, 842)
 lay(small, 178, 890)
 
+
+def hang(art, row, column):
+    """Something of ours in the sky, over what is there."""
+    for y, x in zip(*np.where(art[..., 3])):
+        sky_ring[row + y, (column + x) % ROUND] = art[y, x, :3]
+
+
+hang(places.far_hills(ROUND, TALL, WIDE + 4, ROUND), 0, 0)
+hang(places.balloon(), 210, 410)
+
 # --- The ground.
 TERRAIN = open(os.path.join(HERE, "..", "lib", "game_core", "terrain.dart")).read()
 
@@ -189,15 +201,41 @@ bush, tuft = cut(71, 111, 5), cut(152, 158, 13)
 fungus, reeds = cut(110, 121, 10), cut(134, 144, 12)
 stand((bush[0][:, 13:], bush[1][:, 13:], bush[2]), WIDE)
 for piece, column in (
-    *((tall, 318), (reeds, 356), (fungus, 372), (young, 402), (tuft, 446), (bush, 470)),
-    *((reeds, 524), (oak, 548), (tuft, 600), (fungus, 616), (twin, 652), (reeds, 700)),
-    *((bush, 716), (tuft, 770), (tall, 800), (oak, 846), (fungus, 890), (reeds, 914)),
-    *((tuft, 940), (young, 962), (bush, 1006), (reeds, 1056)),
+    *((tall, 300), (tuft, 340), (fungus, 352), (reeds, 426), (young, 428)),
+    *((fungus, 466), (tuft, 548), (oak, 560), (fungus, 600), (twin, 630), (reeds, 668)),
+    *((tuft, 740), (bush, 788), (tall, 828), (fungus, 868), (oak, 884), (reeds, 926)),
+    *((young, 944), (tuft, 984), (bush, 1034), (reeds, 1066)),
 ):
     stand(piece, column)
-box = np.zeros((13, 15), bool)
-box[1:, 1:] = True
-stand((chest, box, 13), 586)
+for art, column in (
+    *((places.camp(), 362), (places.cottage(), 478), (places.well(), 684)),
+    *((places.windmill(), 700), (places.tower(), 992)),
+):
+    stand((art, art[..., 3] > 0, len(art)), column)
+
+
+def bury(art, column, under):
+    """Something in the soil, so far under the turf."""
+    middle = top[(column + art.shape[1] // 2) % ROUND - WIDE]
+    for y, x in zip(*np.where(art[..., 3])):
+        row = middle + under + y
+        if row < TALL:
+            ring[row, (column + x) % ROUND] = art[y, x]
+
+
+COPPER = [(255, 206, 160), (224, 138, 88), (166, 88, 62)]
+SILVER = [(250, 252, 255), (190, 202, 216), (128, 140, 160)]
+GEM = [(226, 255, 250), (110, 224, 208), (52, 150, 160)]
+bury(places.treasure(), 318, 30)
+bury(places.ore(3, COPPER), 404, 22)
+bury(places.fossil(), 448, 34)
+bury(places.ore(5, places.GOLD[:3]), 560, 26)
+bury(places.mushroom_cave(), 600, 34)
+bury(places.ore(8, SILVER), 712, 30)
+bury(places.ore(11, GEM, 16, 12), 770, 54)
+bury(places.ore(14, COPPER), 850, 28)
+bury(places.ore(17, places.GOLD[:3]), 930, 62)
+bury(places.ore(19, GEM), 1030, 40)
 free = (ring[..., 3] == 0) & (behind[..., 3] > 0)
 free[:, :WIDE] = False
 ring[free] = behind[free]

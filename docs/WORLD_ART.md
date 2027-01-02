@@ -32,7 +32,7 @@ The floating islands are not pictures. `lib/game/art/island_pixels.dart` generat
 
 `home.jpg` and `home_ground.webp` come from the owner's Gemini picture: the islands at the top were painted out with the surrounding sky, the hill was cut onto its own transparent layer, and the sky behind the hill was filled in.
 
-`python3 tool/pixel_home.py` carries both on all the way round: `home_sky.png` and `home_land.png` are 1080 columns wide. The first 270 are the picture; the rest is new sky, clouds, meadow, trees and bushes in its colours, nothing of it mirrored. Its ground line is the one in `terrain.dart`.
+`python3 tool/pixel_home.py` carries both on all the way round: `home_sky.png` and `home_land.png` are 1080 columns wide. The first 270 are the picture; the rest is new sky, clouds, meadow, trees and bushes in its colours, nothing of it mirrored. `tool/home_places.py` draws the places one meets on the way round: a camp, a cottage, a well, a windmill and a ruined tower, with a balloon and far hills in the sky, and a treasure burrow, a fossil, a mushroom cave and ores under the grass. Its ground line is the one in `terrain.dart`.
 
 ## Ice Peak, the Moon, the Ember Lands and the Wizard Stadium
 
@@ -41,7 +41,7 @@ These worlds keep the island shapes of each seed and paint them in their own sty
 The scenery of Ice Peak and the Ember Lands is a panorama from `tool/scenes` (see below); what moves in it is drawn in code on the same grid of 27 pixels a unit, by `ice_sky.dart` and `fire_sky.dart` in `lib/game/art/`:
 
 - **Ice Peak**: three curtains of northern lights, cut a strip a column from a soft curtain of rays, whose hem folds and sways; snow in two depths; smoke from the chimneys, lamps on the fir, steam over the hot spring; Santa's sleigh every 26 seconds. Frost creeps in from the edges on the way in.
-- **Ember Lands**: four craters. Two are awake: a column of smoke stands over each in a seamless loop and, in an eruption, it throws up a fountain of lava, bombs and an ash column; geysers, embers and ash. In front rises the lava: a heat glow, a wavy bright surface, bubbles that pop and rafts of crust. Tongues of flame lick up on the way in.
+- **Ember Lands**: five craters, near and far. Two are awake: a column of smoke stands over each in a seamless loop, a great one over the nearest and a thinner one over the other, and, in an eruption, each throws up a fountain of lava, bombs and an ash column; geysers, embers and ash. In front rises the lava: a heat glow, a wavy bright surface, bubbles that pop and rafts of crust. Tongues of flame lick up on the way in.
 
 The sky and ground of the Moon are drawn in code (`MoonSky` in `world_skies.dart`): the real sky (`star_data.dart`, made by `tool/moon_stars.py`; 766 stars down to magnitude 5.6 round the Earth in Aries, sized by brightness, coloured by B-V and steady, nine faint constellations, the Milky Way in two dithered tones), the turning Earth and a second one that runs into it after 26 seconds, the grey ground (`moon_ground.dart`), Baron Crater beside his teapot rocket (`castaway.dart`) and the flag of Kazakhstan. `MoonAround` shows them with the panorama of `tool/scenes/moon.py` under the whole real sky (`stars.py`), with the same Earths, flag and Baron in it. A star iris closes on the way in.
 

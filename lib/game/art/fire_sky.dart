@@ -18,12 +18,21 @@ class FireSky extends MythSky {
   @override
   int get ring => 1080;
 
-  /// The craters: column and row.
-  static const craters = [(130, 260), (400, 294), (670, 276), (940, 286)];
+  /// The craters: column and row. The first and the third are awake.
+  static const craters = [
+    (131, 261),
+    (344, 312),
+    (700, 296),
+    (957, 308),
+    (503, 309),
+  ];
+
+  static bool _awake(int crater) => crater == 0 || crater == 2;
 
   /// The loop of the smoke column over a crater, and of the thicker one
   /// while it erupts.
   late List<Image> _plumeFrames;
+  late List<Image> _farPlumeFrames;
   late List<Image> _eruptionFrames;
 
   /// Frames of the smoke loop shown a second.
@@ -36,6 +45,14 @@ class FireSky extends MythSky {
     const plume = 120;
     _plumeFrames = [
       for (final image in smokeColumn(width: plume, height: rise, seed: 7))
+        keep(image),
+    ];
+    _farPlumeFrames = [
+      for (final image in smokeColumn(
+        width: 66,
+        height: rise * 11 ~/ 20,
+        seed: 23,
+      ))
         keep(image),
     ];
     _eruptionFrames = [
@@ -55,7 +72,7 @@ class FireSky extends MythSky {
   void _each(SkyFrame frame, void Function(int x, int y, bool awake) paint) {
     for (final (i, (column, row)) in craters.indexed) {
       final x = around(column, frame, wide: 160);
-      if (x < frame.width + 160) paint(x, rowOf('far', row, frame), i.isEven);
+      if (x < frame.width + 160) paint(x, rowOf('far', row, frame), _awake(i));
     }
   }
 
@@ -70,7 +87,7 @@ class FireSky extends MythSky {
     switch (name) {
       case 'far':
         for (final (i, (column, row)) in craters.indexed) {
-          if (i.isEven) continue;
+          if (_awake(i)) continue;
           smoke(
             canvas,
             frame,
@@ -93,19 +110,18 @@ class FireSky extends MythSky {
           canvas,
           frame,
           name,
-          from: 545,
-          to: 675,
-          top: 398,
-          bottom: 446,
+          from: 546,
+          to: 668,
+          top: 388,
+          bottom: 414,
           count: 24,
           color: 0xFFFFF2B0,
         );
         // Geysers blow by turns.
         for (final (k, (x, y)) in const [
-          (738, 416),
-          (752, 434),
-          (764, 452),
-          (778, 420),
+          (722, 389),
+          (751, 401),
+          (767, 420),
         ].indexed) {
           final blow = (frame.time / 5 + k * 0.31) % 1;
           smoke(
@@ -121,7 +137,7 @@ class FireSky extends MythSky {
           );
         }
         // The breath of the dragon.
-        sparks(canvas, frame, name, 798, 436, count: 5, high: 20, spread: 8);
+        sparks(canvas, frame, name, 802, 407, count: 5, high: 20, spread: 8);
       case 'near':
         _embers(canvas, frame);
         if (eruption != null && eruption < 0.15) {
@@ -279,8 +295,12 @@ class FireSky extends MythSky {
   /// faster over it.
   void _smoke(Canvas canvas, SkyFrame frame, int x, int y, double? eruption) {
     final pixel = frame.pixel;
-    final calm =
-        _plumeFrames[(frame.time * plumeRate).floor() % _plumeFrames.length];
+    // The nearest volcano has the great column; the other awake one is
+    // further off, and its smoke thinner.
+    final frames = x == around(craters.first.$1, frame, wide: 160)
+        ? _plumeFrames
+        : _farPlumeFrames;
+    final calm = frames[(frame.time * plumeRate).floor() % frames.length];
     blit(canvas, calm, x - calm.width ~/ 2, y + 2 - calm.height, pixel);
     if (eruption == null) return;
     final boil =

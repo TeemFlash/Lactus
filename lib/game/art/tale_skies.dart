@@ -630,11 +630,22 @@ class DoomSky extends RealmSky {
       canvas,
       frame,
       name,
-      from: 540,
-      to: 690,
-      top: 398,
+      from: 552,
+      to: 586,
+      top: 404,
       bottom: 410,
-      count: 20,
+      count: 8,
+      color: 0xFFFFFFD0,
+    );
+    ripples(
+      canvas,
+      frame,
+      name,
+      from: 632,
+      to: 664,
+      top: 402,
+      bottom: 406,
+      count: 6,
       color: 0xFFFFFFD0,
     );
     ripples(
@@ -952,66 +963,20 @@ class JungleSky extends MythSky {
         frame.pixel,
       );
     }
-    smoke(
-      canvas,
-      frame,
-      name,
-      478,
-      394,
-      high: 26,
-      lean: -30,
-      size: 9,
-      color: 0xFFD8C8A0,
-      opacity: 0.6,
-    );
-    smoke(
-      canvas,
-      frame,
-      name,
-      526,
-      394,
-      high: 26,
-      lean: -30,
-      size: 9,
-      color: 0xFFD8C8A0,
-      opacity: 0.6,
-    );
-    smoke(
-      canvas,
-      frame,
-      name,
-      566,
-      394,
-      high: 26,
-      lean: -30,
-      size: 9,
-      color: 0xFFD8C8A0,
-      opacity: 0.6,
-    );
-    smoke(
-      canvas,
-      frame,
-      name,
-      592,
-      394,
-      high: 26,
-      lean: -30,
-      size: 9,
-      color: 0xFFD8C8A0,
-      opacity: 0.6,
-    );
-    smoke(
-      canvas,
-      frame,
-      name,
-      618,
-      394,
-      high: 26,
-      lean: -30,
-      size: 9,
-      color: 0xFFD8C8A0,
-      opacity: 0.6,
-    );
+    // The herd kicks up a little dust.
+    for (final (k, x) in const [482, 519, 560, 590, 624].indexed) {
+      smoke(
+        canvas,
+        frame,
+        name,
+        x,
+        396 - k % 2,
+        high: 9,
+        lean: -14,
+        size: 3,
+        color: 0xFFD8C8A0,
+      );
+    }
     gleam(canvas, frame, name, const [(722, 339), (751, 339)], every: 3);
     ripples(
       canvas,
@@ -1144,11 +1109,11 @@ class LampSky extends MythSky {
       canvas,
       frame,
       name,
-      490,
-      342,
-      count: 16,
-      high: 90,
-      spread: 20,
+      487,
+      344,
+      count: 12,
+      high: 46,
+      spread: 14,
       colors: const [0xFFE8FBFF, 0xFF8CD8FF, 0xFFFFF0A0],
     );
     sparks(
