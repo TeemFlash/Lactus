@@ -7,7 +7,7 @@ crescent for the Moon, a flame for the Ember Lands, a goal ring for the
 Wizard Stadium, and for the worlds of myth a bolt, a rune, a trident, a
 skull, the key of life, a sun, a red gate and a stepped
 pyramid; for the worlds of tales a ring, a skull over crossed bones, a street
-lamp, a die and an oil lamp. The portals themselves are drawn by the game
+lamp, a die and an oil lamp; for the World of Fitness a dumbbell. The portals themselves are drawn by the game
 (lib/game/art/spark_portal.dart).
 
 Everything comes from this script: no outside art. Run from the repository
@@ -229,6 +229,18 @@ PALETTES = {
         (255, 226, 130),
         (255, 250, 224),
     ],
+    # Hot pink, violet and yellow.
+    'fitness': [
+        (30, 12, 60),
+        (58, 30, 104),
+        (106, 52, 184),
+        (192, 44, 108),
+        (255, 106, 168),
+        (60, 212, 200),
+        (255, 220, 76),
+        (255, 236, 150),
+        (255, 255, 255),
+    ],
     # The grass of Pixel Lands with a golden rim: the way home.
     'home': [
         (10, 26, 14),
@@ -433,6 +445,16 @@ MARKS = {
         '...ww....',
         '..wwww...',
         '.wwwwww..',
+    ],
+    'fitness': [
+        '.ww...ww.',
+        'www...www',
+        'www...www',
+        'wwwpppwww',
+        'wwwpppwww',
+        'www...www',
+        'www...www',
+        '.ww...ww.',
     ],
     'sun': [
         '....w....',

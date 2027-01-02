@@ -28,6 +28,7 @@ class WorldRules {
     this.wishes = false,
     this.dice = false,
     this.hunted = false,
+    this.belts = false,
   });
 
   /// Landings away from home are worth more.
@@ -112,6 +113,11 @@ class WorldRules {
   /// Whether wizards on brooms hunt the ball: see `Hunt`.
   final bool hunted;
 
+  /// Whether the top of an island is a running belt, which carries a resting
+  /// ball off over its edge, neighbours the opposite way; it nearly stops for
+  /// as long as the player aims.
+  final bool belts;
+
   /// Whether the islands are ever anywhere but where they were made.
   bool get moves => drifts || sweeps || lifts || sinks || turns || heels;
 
@@ -145,6 +151,7 @@ class WorldRules {
     wishes: wishes,
     dice: dice,
     hunted: hunted,
+    belts: belts,
   );
 }
 
@@ -238,7 +245,11 @@ enum WorldId {
 
   /// The City of the Lamp, after the tale of Aladdin: the lamp grants every
   /// throw a second one in mid-air.
-  lamp(WorldRules(scoreMultiplier: 2, wishes: true));
+  lamp(WorldRules(scoreMultiplier: 2, wishes: true)),
+
+  /// The World of Fitness, all aerobics of the eighties: five places from
+  /// the Iron Hall to the Champions' Wall, [Realm] by [Realm].
+  fitness(WorldRules(scoreMultiplier: 2, belts: true));
 
   const WorldId(this.rules);
 
@@ -262,7 +273,8 @@ enum WorldId {
 
 /// The lands that the road through a world leads to one after another, each
 /// with a rule and a look of its own: the worlds on the world tree of Asgard
-/// from the roots up, and those along the Long Road.
+/// from the roots up, those along the Long Road and the places of the World of
+/// Fitness.
 enum Realm {
   /// Under the roots, where the dead go: dark but for the ball's own light.
   helheim(WorldRules(scoreMultiplier: 2, dark: true)),
@@ -326,7 +338,37 @@ enum Realm {
   blackland(WorldRules(scoreMultiplier: 3, watched: true), WorldId.road),
 
   /// The mountain of fire at the end of the road: islands burn away.
-  doom(WorldRules(scoreMultiplier: 4, burns: true), WorldId.road);
+  doom(WorldRules(scoreMultiplier: 4, burns: true), WorldId.road),
+
+  /// The Iron Hall, where the ball weighs as much as the iron about it.
+  gym(
+    WorldRules(scoreMultiplier: 2, gravityScale: 1.4, reachScale: 0.9),
+    WorldId.fitness,
+  ),
+
+  /// The Running Track, whose islands are treadmills.
+  track(WorldRules(scoreMultiplier: 2, belts: true), WorldId.fitness),
+
+  /// The Trampoline Park.
+  bounce(WorldRules(scoreMultiplier: 2, springs: true), WorldId.fitness),
+
+  /// The Great Pool, under water.
+  pool(
+    WorldRules(
+      scoreMultiplier: 2,
+      gravityScale: 0.5,
+      reachScale: 1.05,
+      gapScale: 0.9,
+      swims: true,
+    ),
+    WorldId.fitness,
+  ),
+
+  /// The Champions' Wall: its islands go up and down on ropes.
+  summit(
+    WorldRules(scoreMultiplier: 3, gapScale: 0.9, lifts: true),
+    WorldId.fitness,
+  );
 
   const Realm(this.rules, [this.world = WorldId.asgard]);
 

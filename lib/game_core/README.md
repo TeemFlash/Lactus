@@ -61,8 +61,11 @@ The worlds of myth, `isMyth`, each have one rule of their own in `WorldRules`:
 | `winter` | 2 | `sticks`: a ball stays where it lands; `freezes` |
 | `jungle` | 3 | `dice`: every `diceIslands` islands `diceRule` changes, and `rules` with it; the round's seed decides the order |
 | `lamp` | 2 | `wishes`: one more throw in mid-air |
+| `fitness` | 2 | the road through its realms, see below; `belts` |
 
 Along the Long Road the rules of the realms are known ones but for `blackland`, which is `watched`: every `watchEvery` s `beam` crosses the screen, after a `beamWarning`; an island it finds the ball resting on breaks in `watchCrumble` s.
+
+The World of Fitness is a road of five realms: `gym` has gravity 1.4 and reach 0.9, `track` has `belts`, `bounce` `springs`, `pool` `swims` and `summit` `lifts`. With `belts`, `beltOf(island)` carries a ball at rest along at `beltSpeed`, the other way on every other island, and at `sweepAiming` of that while aiming; at the edge it rolls off.
 
 In Asgard the road goes up the world tree through every `Realm` of `Realm.of(WorldId.asgard)`, `realmLength` islands in each (`islandsPerRealm`, or `islandsPerRealmShort` in a sprint and a tour), and ends at a portal in the last. `Island.realm` tells where an island floats, and so how it looks; landing on the first island of the next realm sets `realm`, `realmSince` and the rules: `helheim` is `dark`, `niflheim` `slides`, `muspelheim` `burns` (an island crumbles `burnTime` after the ball lands on it), `svartalfheim` `lifts` (islands go up and down by `liftY` in `liftTime`), `jotunheim` has reach 1.35, `midgard` `turns`, `vanaheim` `springs`, `alfheim` has gravity 0.35 and `asgard` is `windy`. `reset(world:, realm:)` starts further up; the app passes `retryRealm`. In chaos there is no tree: `realm` is null.
 

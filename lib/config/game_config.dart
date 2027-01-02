@@ -315,6 +315,10 @@ abstract final class GameConfig {
   static const heelTime = 6.4;
   static const deckGrip = 0.3;
 
+  // The Running Track: a belt carries a resting ball at [beltSpeed] u/s, and
+  // at [sweepAiming] of that while the player aims.
+  static const beltSpeed = 0.4;
+
   // The black land: every [watchEvery] s the beam of the tower crosses the
   // screen in [watchTime] s, after a warning of [watchWarning] s. An island it
   // finds the ball resting on holds for [watchCrumble] s more.

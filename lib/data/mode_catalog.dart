@@ -170,6 +170,12 @@ RuleCard worldCard(WorldId world) => switch (world) {
     'Лампа дарит второй бросок в воздухе',
     'The lamp grants a throw in mid-air',
   ),
+  WorldId.fitness => const RuleCard(
+    'Мир фитнеса',
+    'World of Fitness',
+    'Пять мест, у каждого своё правило',
+    'Five places, a rule in each',
+  ),
 };
 
 /// The names of the realms on the road through a world.
@@ -192,6 +198,11 @@ String realmName(Realm realm, AppLanguage language) => switch (realm) {
   Realm.whitecity => language.text('Белый город', 'White City'),
   Realm.blackland => language.text('Чёрная земля', 'Black Land'),
   Realm.doom => language.text('Огненная гора', 'Mountain of Fire'),
+  Realm.gym => language.text('Железный зал', 'Iron Hall'),
+  Realm.track => language.text('Беговой стадион', 'Running Track'),
+  Realm.bounce => language.text('Батутный парк', 'Trampoline Park'),
+  Realm.pool => language.text('Большой бассейн', 'Great Pool'),
+  Realm.summit => language.text('Стена чемпионов', "Champions' Wall"),
 };
 
 /// What the dice of the Jungle Game have brought.

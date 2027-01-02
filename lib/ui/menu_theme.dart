@@ -465,6 +465,27 @@ class WorldMenuTheme {
     scenery: WorldId.lamp,
   );
 
+  /// The World of Fitness: violet rubber, hot pink and yellow.
+  static const fitness = WorldMenuTheme(
+    background: Color(0xFF3A1E68),
+    card: Color(0xFF552C96),
+    cardBorder: Color(0xFFFF6AA8),
+    ink: Color(0xFFFFFFFF),
+    muted: Color(0xFFCDB4F0),
+    title: Color(0xFFFFDC4C),
+    primary: Color(0xFFD02C74),
+    secondary: Color(0xFF0E8488),
+    accent: Color(0xFF3CD4C8),
+    choice: Color(0xFF462480),
+    choiceSelected: Color(0xFF7840C0),
+    choiceBorder: Color(0xFF9C64E8),
+    switchThumb: Color(0xFFFFDC4C),
+    switchTrack: Color(0xFFD02C74),
+    switchOff: Color(0xFF74589C),
+    titleFont: 'PressStart2P',
+    scenery: WorldId.fitness,
+  );
+
   static WorldMenuTheme of(WorldId world) => switch (world) {
     WorldId.home => home,
     WorldId.ice => ice,
@@ -484,6 +505,7 @@ class WorldMenuTheme {
     WorldId.winter => winter,
     WorldId.jungle => jungle,
     WorldId.lamp => lamp,
+    WorldId.fitness => fitness,
   };
 }
 

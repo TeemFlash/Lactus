@@ -583,6 +583,42 @@ class GameSession {
         GameConfig.heelMost;
   }
 
+  /// How fast the belt on [island] runs, in u/s, + to the right; zero where
+  /// there is none.
+  double beltOf(Island island) =>
+      (island.realm?.rules ?? _rules).belts && !island.end
+      ? (island.road.isEven ? 1 : -1) * GameConfig.beltSpeed
+      : 0;
+
+  /// How far the belts have run so far, in u.
+  double get beltRun => _beltRun;
+  double _beltRun = 0;
+
+  /// One tick of the belts: a ball that holds still is carried along, and
+  /// over the edge at last.
+  void _runBelts() {
+    final pace =
+        GameConfig.fixedDt *
+        (_state == GameState.aiming ? GameConfig.sweepAiming : 1);
+    _beltRun += GameConfig.beltSpeed * pace;
+    final island = standing;
+    if (island == null ||
+        _rollSpeed != 0 ||
+        _midAir ||
+        (_state != GameState.idle && _state != GameState.aiming)) {
+      return;
+    }
+    final belt = beltOf(island);
+    if (belt == 0) return;
+    final x = ball.position.x + belt * pace;
+    final y = _rest(x, ceiling: ball.position.y + 0.05);
+    if (y.isFinite) {
+      ball.position = Vec2(x, y);
+      _launchOrigin = ball.position;
+    }
+    if (!y.isFinite || _pastEdge(x)) _rollSpeed = belt;
+  }
+
   /// Seconds into the present round of the tower's beam; null where none is.
   double? get _watch => _rules.watched && _state != GameState.warping
       ? (_simulationTime - math.max(_worldSince, _realmSince)) %
@@ -1184,6 +1220,7 @@ class GameSession {
       } else if (_rules.heels && _state == GameState.idle) {
         _startRollingIfLoose();
       }
+      if (_rules.belts) _runBelts();
       if (_match != null) _playMatch();
       _gather();
       _hunted();

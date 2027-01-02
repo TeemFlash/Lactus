@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../game_core/worlds.dart';
+import 'fitness_skies.dart';
 import 'noise.dart';
 import 'tale_skies.dart';
 import 'world_skies.dart';
@@ -60,6 +61,11 @@ class MythArt {
     'winter': ['sky', 'far', 'land', 'near'],
     'jungle': ['sky', 'land', 'near'],
     'lamp': ['sky', 'far', 'land', 'near'],
+    'gym': ['sky', 'land', 'near'],
+    'track': ['sky', 'land', 'near'],
+    'bounce': ['sky', 'land', 'near'],
+    'pool': ['sky', 'land', 'near'],
+    'summit': ['sky', 'land', 'near'],
   };
 
   static const _sprites = [
@@ -197,6 +203,7 @@ abstract class MythSky extends WorldSky {
     WorldId.winter => WinterSky(),
     WorldId.jungle => JungleSky(),
     WorldId.lamp => LampSky(),
+    WorldId.fitness => GymSky(),
     _ => null,
   };
 
@@ -220,6 +227,11 @@ abstract class MythSky extends WorldSky {
     Realm.whitecity => WhitecitySky(),
     Realm.blackland => BlacklandSky(),
     Realm.doom => DoomSky(),
+    Realm.gym => GymSky(),
+    Realm.track => TrackSky(),
+    Realm.bounce => BounceSky(),
+    Realm.pool => PoolSky(),
+    Realm.summit => SummitSky(),
   };
 
   final WorldId world;
