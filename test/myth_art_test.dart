@@ -28,6 +28,10 @@ void main() {
       for (final MapEntry(key: world, value: layers)
           in MythArt.layers.entries) {
         expect(art.has(world), isFalse);
+        // The one before it is not needed any more.
+        art
+          ..beginFrame()
+          ..beginFrame();
         await art.want(world);
         expect(art.has(world), isTrue);
         for (final layer in layers) {
@@ -43,6 +47,60 @@ void main() {
         for (final world in MythArt.layers.keys)
           if (art.has(world)) world,
       ], MythArt.layers.keys.skip(MythArt.layers.length - MythArt.kept));
+      art.dispose();
+    });
+  });
+
+  testWidgets('worlds that are all needed at once are loaded only once', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final art = await MythArt.load(read);
+      // The purple realm, the city above it and four portals over that.
+      final needed = MythArt.layers.keys.take(MythArt.kept + 2).toList();
+      for (final world in needed) {
+        await art.want(world);
+      }
+      final loads = art.loads;
+      for (var frame = 0; frame < 20; frame++) {
+        art.beginFrame();
+        for (final world in needed) {
+          final there = art.want(world);
+          expect(art.has(world), isTrue, reason: '$world in frame $frame');
+          await there;
+        }
+      }
+      expect(art.loads, loads);
+      // Once they are not needed, only the last few stay.
+      art
+        ..beginFrame()
+        ..beginFrame();
+      await art.want(needed.last);
+      expect(needed.where(art.has), hasLength(MythArt.kept));
+      art.dispose();
+    });
+  });
+
+  testWidgets('pictures that would not load are tried again', (tester) async {
+    await tester.runAsync(() async {
+      var broken = false;
+      final art = await MythArt.load(
+        (path) => broken ? throw StateError('no memory') : read(path),
+      );
+      broken = true;
+      await art.want('alfheim');
+      expect(art.has('alfheim'), isFalse);
+      broken = false;
+      final loads = art.loads;
+      // Not at once: that would only make things worse.
+      art.beginFrame();
+      await art.want('alfheim');
+      expect(art.loads, loads);
+      for (var i = 0; i < MythArt.retryAfter; i++) {
+        art.beginFrame();
+      }
+      await art.want('alfheim');
+      expect(art.has('alfheim'), isTrue);
       art.dispose();
     });
   });

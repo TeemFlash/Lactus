@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../game_core/worlds.dart';
 import 'noise.dart';
 import 'tale_skies.dart';
@@ -11,13 +13,18 @@ import 'world_skies.dart';
 ///
 /// All of them together are too much for the memory of a phone, so the layers
 /// of a world are loaded when it is first wanted, and only those of the last
-/// few worlds are kept.
+/// few worlds are kept. What the present frame needs is never let go of, even
+/// if that is more than a few: it would be loaded anew on every frame and
+/// never be there to draw.
 class MythArt {
   MythArt._(this._load);
 
-  /// How many worlds are kept: the one the ball is in, the one it has just
-  /// left, and those it may come to next.
+  /// How many worlds are kept that are not needed just now: the one the ball
+  /// has just left, and those it may come back to.
   static const kept = 5;
+
+  /// How many frames pass before pictures that would not load are tried again.
+  static const retryAfter = 60;
 
   /// The layers of each world, the farthest first.
   static const layers = {
@@ -75,7 +82,21 @@ class MythArt {
   /// The worlds whose layers are here or on the way, the last wanted at the
   /// end.
   final _wanted = <String, Future<void>>{};
+
+  /// The frame each of them was last wanted in.
+  final _wantedAt = <String, int>{};
+
+  /// The frame in which the layers of a world would not load.
+  final _failedAt = <String, int>{};
+  int _frame = 0;
   bool _disposed = false;
+
+  /// How many pictures have been read and unpacked so far.
+  @visibleForTesting
+  int loads = 0;
+
+  /// A new frame begins: what it wants is kept until the one after it.
+  void beginFrame() => _frame++;
 
   /// What moves in the worlds is loaded at once; their layers are not.
   static Future<MythArt> load(Future<Image> Function(String) load) async {
@@ -85,9 +106,10 @@ class MythArt {
   }
 
   Future<void> _fetch(List<String> names, bool Function() wanted) async {
+    loads += names.length;
     final images = await Future.wait([
       for (final name in names) _load('assets/worlds/myth/$name.png'),
-    ]);
+    ], cleanUp: (image) => image.dispose());
     for (final (i, name) in names.indexed) {
       if (_disposed || !wanted() || _images.containsKey(name)) {
         images[i].dispose();
@@ -101,16 +123,39 @@ class MythArt {
     for (final layer in layers[world]!) '${world}_$layer',
   ];
 
+  /// The layers of [world], tried again later if they will not load: a phone
+  /// short of memory may have room for them then.
+  Future<void> _fetchWorld(String world) async {
+    try {
+      await _fetch(_namesOf(world), () => _wanted.containsKey(world));
+      _failedAt.remove(world);
+    } catch (_) {
+      _failedAt[world] = _frame;
+    }
+  }
+
   /// Sees to it that the layers of [world] are loaded, and lets go of those
-  /// that have not been wanted for longest. Done when they are here.
+  /// that have not been wanted for longest. Done when they are here, or when
+  /// they would not load.
   Future<void> want(String world) {
-    final loading =
-        _wanted.remove(world) ??
-        _fetch(_namesOf(world), () => _wanted.containsKey(world));
+    var loading = _wanted.remove(world);
+    if (_failedAt[world] case final failed?
+        when _frame - failed >= retryAfter) {
+      loading = null;
+    }
+    if (loading == null) {
+      _failedAt.remove(world);
+      loading = _fetchWorld(world);
+    }
     _wanted[world] = loading;
+    _wantedAt[world] = _frame;
     while (_wanted.length > kept) {
+      // The one wanted longest ago; if that was just now, all are needed.
       final oldest = _wanted.keys.first;
+      if (_wantedAt[oldest]! >= _frame - 1) break;
       _wanted.remove(oldest);
+      _wantedAt.remove(oldest);
+      _failedAt.remove(oldest);
       for (final name in _namesOf(oldest)) {
         _images.remove(name)?.dispose();
       }

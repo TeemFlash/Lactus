@@ -737,11 +737,72 @@ class HoopFlickGame extends FlameGame {
   @override
   void renderTree(Canvas canvas) {
     if (size.x <= 0 || size.y <= 0) return super.renderTree(canvas);
-    _paintBackdrop(canvas);
-    if (looking) return;
-    _paintIslands(canvas);
-    super.renderTree(canvas);
+    _mythArt?.beginFrame();
+    final depth = canvas.getSaveCount();
+    try {
+      _paintBackdrop(canvas);
+      if (looking) return;
+      _paintIslands(canvas);
+      super.renderTree(canvas);
+    } on PictureRasterizationException {
+      // A phone short of memory could not make one of the pictures drawn by
+      // the game. It would break off every frame from now on, and the islands
+      // and the ball with it, so they are all made anew.
+      canvas.restoreToCount(depth);
+      // Not on every frame, if there is still no room for them.
+      final now = DateTime.now();
+      if (now.difference(_droppedAt) >= _dropEvery) {
+        _droppedAt = now;
+        _dropDrawn();
+      }
+    }
   }
+
+  static const _dropEvery = Duration(milliseconds: 500);
+  DateTime _droppedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Lets go of every picture the game has drawn for itself; each is made
+  /// again when it is next needed.
+  void _dropDrawn() {
+    for (final sprite in _islandSprites.values) {
+      sprite.dispose();
+    }
+    _islandSprites.clear();
+    _dropPortalViews();
+    for (final image in _castaway) {
+      image.dispose();
+    }
+    _castaway.clear();
+    _groundImage?.dispose();
+    _groundImage = null;
+    _groundKey = null;
+    _hillFlag?.dispose();
+    _hillFlag = null;
+    _plantFlag();
+    _shade?.dispose();
+    _shade = null;
+    _lava.dispose();
+    _moonSky.dispose();
+  }
+
+  /// Puts [image] in place of every island, as if that had not worked out.
+  @visibleForTesting
+  void spoilIslands(Image Function() image) {
+    for (final MapEntry(:key, value: sprite)
+        in _islandSprites.entries.toList()) {
+      _islandSprites[key] = IslandSprite(
+        image(),
+        originX: sprite.originX,
+        surfaceY: sprite.surfaceY,
+        scale: sprite.scale,
+      );
+      sprite.dispose();
+    }
+  }
+
+  /// The pictures of the worlds of myth, once they have loaded.
+  @visibleForTesting
+  MythArt? get mythArt => _mythArt;
 
   /// The sky behind the ball now.
   WorldSky? get _skyNow => switch (core.realm) {
@@ -769,8 +830,14 @@ class HoopFlickGame extends FlameGame {
     final art = _mythArt;
     if (art == null) return;
     if (core.world == WorldId.moon) art.want(WorldId.moon.name);
-    if (core.realm?.next case final next?) art.want(next.name);
-    for (final portal in [...core.portals, ?core.strayPortal]) {
+    final next = core.realm?.next;
+    if (next != null) art.want(next.name);
+    for (final portal in [
+      // Those at the end of the road hang in its last realm.
+      if (next == null) ...core.portals,
+      ?core.strayPortal,
+      ?core.warpPortal,
+    ]) {
       final to = portal.destination;
       final name = Realm.of(to).firstOrNull?.name ?? to.name;
       if (MythArt.layers.containsKey(name)) art.want(name);
