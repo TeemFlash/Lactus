@@ -23,7 +23,7 @@ void main() {
   final myths = WorldId.values.where((world) => world.isMyth);
 
   test('every dimension of myth and tale has a rule that no other has', () {
-    expect(myths, hasLength(13));
+    expect(myths, hasLength(14));
     final rules = {
       for (final world in myths)
         (
@@ -40,9 +40,10 @@ void main() {
           world.rules.sticks,
           world.rules.wishes,
           world.rules.dice,
+          world.rules.belts,
         ),
     };
-    expect(rules, hasLength(13));
+    expect(rules, hasLength(14));
   });
 
   for (final world in myths) {

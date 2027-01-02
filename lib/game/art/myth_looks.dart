@@ -220,5 +220,20 @@ MythLook? mythLook(WorldId world) => switch (world) {
     ride: [0xFFFFD84A, 0xFFF07A9C, 0xFF8A4AA0, 0xFF3C2468, 0xFF5CD8D0],
     falling: true,
   ),
+  WorldId.fitness => const MythLook(
+    ground: [
+      0xFFB48CF0,
+      0xFF8C60D8,
+      0xFF7048BC,
+      0xFF5A3A9C,
+      0xFF48307C,
+      0xFF342260,
+    ],
+    dust: (0xFFFFDC4C, 0xFFFF6AA8),
+    ink: 0xFF34185C,
+    bar: 0xFF3A1E68,
+    ride: [0xFFFFDC4C, 0xFFFF6AA8, 0xFF3CD4C8, 0xFF4C8CF4, 0xFF7038B0],
+    falling: true,
+  ),
   _ => null,
 };

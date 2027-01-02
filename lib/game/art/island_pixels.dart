@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'moon_objects.dart';
 import 'myth_islands.dart';
+import 'fitness_islands.dart';
 import 'tale_islands.dart';
 import 'noise.dart';
 import 'pixel_image.dart';
@@ -212,6 +213,11 @@ enum IslandStyle {
   jungle,
   lamp,
   stadium,
+  gym,
+  track,
+  bounce,
+  pool,
+  summit,
 }
 
 /// One generated island: its pixels plus where the walkable top sits.
@@ -375,6 +381,11 @@ IslandPalette islandPalette(IslandStyle style) => switch (style) {
   IslandStyle.jungle => jungleIslands,
   IslandStyle.lamp => lampIslands,
   IslandStyle.stadium => stadiumIslands,
+  IslandStyle.gym => gymIslands,
+  IslandStyle.track => trackIslands,
+  IslandStyle.bounce => bounceIslands,
+  IslandStyle.pool => poolIslands,
+  IslandStyle.summit => summitIslands,
 };
 
 class _IslandBuilder {
@@ -1024,6 +1035,13 @@ class _IslandBuilder {
   // ── the worlds of myth ──────────────────────────────────────────────────
 
   void _paintMyth(IslandProps props) {
+    if (gearPaint(style) case final paint?) {
+      _paintGear(paint);
+      _paintSlab();
+      if (props.hanging case final thing?) _hang(thing);
+      _place(props);
+      return;
+    }
     _paintSoil();
     if (props.masonry != Masonry.earth) _stones(props.masonry);
     _carve(props.glyphs);
@@ -1063,6 +1081,30 @@ class _IslandBuilder {
       IslandStyle.stadium,
     }.contains(style)) {
       _grass();
+    }
+  }
+
+  /// A body of coloured plastic in flat shapes, lit along its upper edge and
+  /// dark towards its foot.
+  void _paintGear(int Function(int x, int y, int seed) paint) {
+    final seed = random.nextInt(1 << 16);
+    final distance = _distanceToAir(2);
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        if (_kind(x, y) != 2) continue;
+        final edge = distance[y * image.width + x];
+        final color = paint(x - x0, y - y0 - thickness, seed);
+        final below = _airBelow(x, y);
+        image.put(
+          x,
+          y,
+          edge == 1
+              ? p.soilOutline
+              : below > 0 && below <= 3
+              ? shadeOf(color, 0.72)
+              : color,
+        );
+      }
     }
   }
 

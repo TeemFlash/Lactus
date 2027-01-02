@@ -1177,6 +1177,9 @@ class HoopFlickGame extends FlameGame {
       } else {
         _paintHeeled(canvas, sprite, rect, heel);
       }
+      if (core.beltOf(island) case final belt when belt != 0) {
+        _paintBelt(canvas, island, belt > 0);
+      }
       if (island.paint case final paint?) {
         // It does not hang over the edge.
         canvas
@@ -1247,6 +1250,35 @@ class HoopFlickGame extends FlameGame {
         _sprite,
       );
       from = to;
+    }
+  }
+
+  /// The belt of a treadmill: arrows that run along the top of the island
+  /// and show which way it carries the ball.
+  void _paintBelt(Canvas canvas, Island island, bool toRight) {
+    const gap = 9;
+    final pixel = _pixel;
+    final half = (island.halfWidth * GameConfig.islandPixelsPerUnit).round();
+    final middle = (_screenX(island.x) / pixel).round();
+    final top = (_surfaces[island.id]! / pixel).round() + 2;
+    final run = (core.beltRun * GameConfig.islandPixelsPerUnit).floor() % gap;
+    final paint = Paint()
+      ..isAntiAlias = false
+      ..color = const Color(0xFFFFE04C);
+    for (var at = run - gap; at < 2 * half; at += gap) {
+      for (var row = 0; row < 3; row++) {
+        final x = at - (row - 1).abs();
+        if (x < 3 || x > 2 * half - 5) continue;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            (toRight ? middle - half + x : middle + half - x - 2) * pixel,
+            (top + row) * pixel,
+            2 * pixel,
+            pixel,
+          ),
+          paint,
+        );
+      }
     }
   }
 
@@ -2118,6 +2150,7 @@ class HoopFlickGame extends FlameGame {
           WorldId.winter => (0.5, 0.54, 0.6),
           WorldId.jungle => (0.5, 0.56, 0.7),
           WorldId.lamp => (0.5, 0.48, 0.8),
+          WorldId.fitness => (0.5, 0.58, 0.72),
           _ => (0.45, 0.36, 0.9),
         };
         frame(Offset(tall.width * x, tall.height * y), tall.width * across);

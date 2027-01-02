@@ -1,4 +1,5 @@
 import 'island_pixels.dart';
+import 'fitness_islands.dart';
 import 'tale_islands.dart';
 
 /// Palettes, carvings and the little things that stand on the islands of
@@ -1560,5 +1561,5 @@ IslandProps? islandProps(IslandStyle style) => switch (style) {
     glyphs: _elfMarks,
     masonry: Masonry.boulders,
   ),
-  _ => taleProps(style),
+  _ => taleProps(style) ?? fitnessProps(style),
 };

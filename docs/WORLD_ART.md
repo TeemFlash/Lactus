@@ -147,6 +147,12 @@ The Long Road, the Corsair Sea, the Winter behind the Door, the Jungle Game and 
 
 The Long Road is a road of realms like the climb to Asgard: `hills`, `oldwood`, `falls`, `halls`, `goldwood`, `plains`, `whitecity`, `blackland` and `doom`, each with a scene of that name. `tales.py` holds what the scenes share: the class `Tale` with its ground, trees, meadow and materials, and houses, horses, tents and domes. `tale_islands.dart` has the islands, `tale_skies.dart` what moves; a row in it is the row in the picture a scene writes to `SCENES_OUT`, less 100. Decks that heel over are drawn column by column (`_paintHeeled`), the beam of the tower by `_drawBeam`.
 
+### The World of Fitness
+
+![The World of Fitness](screenshots/fitness.png)
+
+Aerobics of the eighties: flat candy colours, bold shapes and stripes in the sky, toy-like gear as large as a house and athletes with faces. Its places are `gym`, `track`, `bounce`, `pool` and `summit`, each with a scene of that name; `fitness.py` holds what they share (the class `Fit`, its colours, athletes, crowds, gear). Each place has three layers, `sky`, `land` and `near`, and no `far`, to keep the memory they take low. `fitness_islands.dart` has the islands, `fitness_skies.dart` what moves, with rows as in the worlds of tales. The arrows that run on a treadmill are drawn by `_paintBelt`.
+
 ### The stadium all the way round
 
 `tool/stadium_ring.py` joins the owner's stadium picture into a ring, unmirrored, with its two ends in a double tower; `StadiumSky` turns it and flies small wizards far off over it. The ones who hunt the ball (`_drawHunters`) are four times as big, so that they are never mistaken for those. The islands (`IslandStyle.stadium`) are mown turf with tents, goal rings, cups, broom racks and chests of balls.
