@@ -48,6 +48,12 @@ Future<HoopFlickGame> bootGame(
   await tester.runAsync(() async {
     await game.toBeLoaded();
   });
+  // No stray portals in the way of a planned hop.
+  game.core.strayPortalChance = 0;
+  // On the hill, where the first island is one hop away.
+  game.core
+    ..caveStart = false
+    ..reset();
   await tester.pump();
   await startClassic(tester);
   expect(game.core.state, GameState.idle);

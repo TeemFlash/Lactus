@@ -35,7 +35,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'HapticFeedback.vibrate') {
-            haptics.add(call.arguments as String);
+            haptics.add(call.arguments as String? ?? 'vibrate');
           }
           return null;
         });
@@ -47,7 +47,7 @@ void main() {
   });
 
   test(
-    'unloaded basket never initializes audio inside the score callback',
+    'unloaded landing never initializes audio inside the landing callback',
     () async {
       var creations = 0;
       final feedback = GameFeedback(
@@ -56,55 +56,63 @@ void main() {
           return FakeAudioPool();
         },
       );
-      await feedback.playBasket(perfect: true);
+      await feedback.playLanding(scored: true, perfect: true);
       expect(creations, 0);
       expect(haptics, ['HapticFeedbackType.heavyImpact']);
       await feedback.dispose();
     },
   );
 
-  test('perfect and rim baskets use distinct preloaded recordings', () async {
+  test('every kind of landing and the portal have their own sound', () async {
     final pools = <String, FakeAudioPool>{};
     final feedback = GameFeedback(
       poolFactory: (sound) async => pools[sound] = FakeAudioPool(),
     );
     await feedback.load();
-    await feedback.playBasket(perfect: true);
-    await feedback.playBasket(perfect: false);
     expect(
       pools.keys,
-      unorderedEquals(['swish_recorded.wav', 'rim_recorded.wav']),
+      unorderedEquals(['land.wav', 'coin.wav', 'perfect.wav', 'warp.wav']),
     );
+    await feedback.playLanding(scored: true, perfect: true);
+    await feedback.playLanding(scored: true, perfect: false);
+    await feedback.playLanding(scored: false, perfect: false);
+    await feedback.playPortal();
     expect(pools.values.map((p) => p.starts), everyElement(1));
     expect(haptics, [
       'HapticFeedbackType.heavyImpact',
       'HapticFeedbackType.mediumImpact',
+      'HapticFeedbackType.lightImpact',
+      'vibrate',
     ]);
     await feedback.dispose();
   });
 
-  testWidgets('100 baskets reuse loaded pools and return low latency players', (
-    tester,
-  ) async {
-    final pools = <String, FakeAudioPool>{};
-    var creations = 0;
-    final feedback = GameFeedback(
-      vibrationEnabled: false,
-      poolFactory: (sound) async {
-        creations++;
-        return pools[sound] = FakeAudioPool();
-      },
-    );
-    await feedback.load();
-    for (var i = 0; i < 100; i++) {
-      await feedback.playBasket(perfect: i.isEven);
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(creations, 2);
-    expect(pools.values.map((p) => p.starts), everyElement(50));
-    expect(pools.values.map((p) => p.stops), everyElement(50));
-    await feedback.dispose();
-  });
+  testWidgets(
+    '100 landings reuse loaded pools and return low latency players',
+    (tester) async {
+      final pools = <String, FakeAudioPool>{};
+      var creations = 0;
+      final feedback = GameFeedback(
+        vibrationEnabled: false,
+        poolFactory: (sound) async {
+          creations++;
+          return pools[sound] = FakeAudioPool();
+        },
+      );
+      await feedback.load();
+      for (var i = 0; i < 100; i++) {
+        await feedback.playLanding(scored: true, perfect: i.isEven);
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(creations, 4);
+      for (final sound in ['perfect.wav', 'coin.wav']) {
+        expect(pools[sound]!.starts, 50);
+        expect(pools[sound]!.stops, 50);
+      }
+      expect(pools['land.wav']!.starts, 0);
+      await feedback.dispose();
+    },
+  );
 
   testWidgets('overlapping sounds cannot exhaust preloaded players', (
     tester,
@@ -116,13 +124,16 @@ void main() {
     );
     await feedback.load();
     await Future.wait(
-      List.generate(20, (_) => feedback.playBasket(perfect: true)),
+      List.generate(
+        20,
+        (_) => feedback.playLanding(scored: true, perfect: true),
+      ),
     );
-    expect(pools['swish_recorded.wav']!.starts, 2);
+    expect(pools['perfect.wav']!.starts, 2);
     await tester.pump(const Duration(milliseconds: 550));
-    expect(pools['swish_recorded.wav']!.stops, 2);
-    await feedback.playBasket(perfect: true);
-    expect(pools['swish_recorded.wav']!.starts, 3);
+    expect(pools['perfect.wav']!.stops, 2);
+    await feedback.playLanding(scored: true, perfect: true);
+    expect(pools['perfect.wav']!.starts, 3);
     await feedback.dispose();
   });
 
@@ -138,21 +149,21 @@ void main() {
       },
     );
     await feedback.load();
-    await feedback.playBasket(perfect: true);
+    await feedback.playLanding(scored: true, perfect: true);
     expect(creations, 0);
     expect(haptics, isEmpty);
     feedback.vibrationEnabled = true;
-    await feedback.playBasket(perfect: false);
+    await feedback.playLanding(scored: true, perfect: false);
     expect(creations, 0);
     expect(haptics, ['HapticFeedbackType.mediumImpact']);
     feedback.soundEnabled = true;
     feedback.vibrationEnabled = false;
     await feedback.load();
-    await feedback.playBasket(perfect: true);
-    expect(pools['swish_recorded.wav']!.starts, 1);
+    await feedback.playLanding(scored: true, perfect: true);
+    expect(pools['perfect.wav']!.starts, 1);
     feedback.soundEnabled = false;
-    await feedback.playBasket(perfect: true);
-    expect(pools['swish_recorded.wav']!.starts, 1);
+    await feedback.playLanding(scored: true, perfect: true);
+    expect(pools['perfect.wav']!.starts, 1);
     expect(haptics, hasLength(1));
     await feedback.dispose();
   });
@@ -167,7 +178,7 @@ void main() {
     final pool = FakeAudioPool();
     final feedback = GameFeedback(poolFactory: (_) async => pool);
     await feedback.load();
-    await feedback.playBasket(perfect: true);
+    await feedback.playLanding(scored: true, perfect: true);
     expect(pool.starts, 1);
     hapticCompletion.complete();
     await feedback.dispose();
@@ -181,7 +192,7 @@ void main() {
     final pool = FakeAudioPool();
     final feedback = GameFeedback(poolFactory: (_) async => pool);
     await feedback.load();
-    await feedback.playBasket(perfect: true);
+    await feedback.playLanding(scored: true, perfect: true);
     expect(pool.starts, 1);
     await feedback.dispose();
   });
@@ -192,46 +203,46 @@ void main() {
     final feedback = GameFeedback(
       vibrationEnabled: false,
       poolFactory: (sound) async {
-        if (sound == 'swish_recorded.wav' && attempts++ == 0) {
+        if (sound == 'perfect.wav' && attempts++ == 0) {
           throw StateError('temporary load failure');
         }
         return pool;
       },
     );
     await feedback.load();
-    await feedback.playBasket(perfect: true);
+    await feedback.playLanding(scored: true, perfect: true);
     expect(attempts, 1);
     expect(pool.starts, 0);
     await feedback.load();
-    await feedback.playBasket(perfect: true);
+    await feedback.playLanding(scored: true, perfect: true);
     expect(attempts, 2);
     expect(pool.starts, 1);
     await feedback.dispose();
   });
 
   test(
-    'playback failure never creates a new player on the next basket',
+    'playback failure never creates a new player on the next landing',
     () async {
       final broken = FakeAudioPool()..failPlayback = true;
       final healthy = FakeAudioPool();
-      var swishLoads = 0;
+      var perfectLoads = 0;
       final feedback = GameFeedback(
         vibrationEnabled: false,
         poolFactory: (sound) async {
-          if (sound == 'swish_recorded.wav') {
-            return swishLoads++ == 0 ? broken : healthy;
+          if (sound == 'perfect.wav') {
+            return perfectLoads++ == 0 ? broken : healthy;
           }
           return FakeAudioPool();
         },
       );
       await feedback.load();
-      await feedback.playBasket(perfect: true);
-      await feedback.playBasket(perfect: true);
+      await feedback.playLanding(scored: true, perfect: true);
+      await feedback.playLanding(scored: true, perfect: true);
       expect(broken.disposals, 1);
-      expect(swishLoads, 1);
+      expect(perfectLoads, 1);
       await feedback.load();
-      await feedback.playBasket(perfect: true);
-      expect(swishLoads, 2);
+      await feedback.playLanding(scored: true, perfect: true);
+      expect(perfectLoads, 2);
       expect(healthy.starts, 1);
       await feedback.dispose();
     },
@@ -249,8 +260,8 @@ void main() {
       },
     );
     await Future.wait([feedback.load(), feedback.load()]);
-    expect(pools, hasLength(2));
-    await feedback.playBasket(perfect: true);
+    expect(pools, hasLength(4));
+    await feedback.playLanding(scored: true, perfect: true);
     await feedback.dispose();
     await tester.pump(const Duration(seconds: 1));
     await feedback.dispose();
@@ -276,7 +287,7 @@ void main() {
       await Future.wait([loading, disposal]);
       expect(creations, 1);
       expect(pool.disposals, 1);
-      await feedback.playBasket(perfect: false);
+      await feedback.playLanding(scored: false, perfect: false);
       expect(pool.starts, 0);
       expect(haptics, isEmpty);
     },

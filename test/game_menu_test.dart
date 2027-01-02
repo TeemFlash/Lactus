@@ -5,7 +5,9 @@ import 'package:hoop_flick/data/app_language.dart';
 import 'package:hoop_flick/data/player_profile.dart';
 import 'package:hoop_flick/data/challenges.dart';
 import 'package:hoop_flick/data/customization_catalog.dart';
+import 'package:hoop_flick/game_core/worlds.dart';
 import 'package:hoop_flick/ui/game_menu.dart';
+import 'package:hoop_flick/ui/menu_theme.dart';
 
 Widget _menu({
   required PlayerProfile profile,
@@ -16,7 +18,9 @@ Widget _menu({
   ValueChanged<String>? onChallenge,
   VoidCallback? onPlay,
   VoidCallback? onResume,
+  VoidCallback? onRestart,
   VoidCallback? onPickPhoto,
+  WorldMenuTheme theme = WorldMenuTheme.classic,
 }) => MaterialApp(
   home: Scaffold(
     body: Builder(
@@ -34,6 +38,8 @@ Widget _menu({
           onPickPhoto: onPickPhoto ?? () {},
           onPage: onPage ?? (_) {},
           onChallenge: onChallenge ?? (_) {},
+          onRestart: onRestart,
+          theme: theme,
         ),
       ),
     ),
@@ -41,6 +47,61 @@ Widget _menu({
 );
 
 void main() {
+  testWidgets('pause and settings take the look of the world', (tester) async {
+    final profile = PlayerProfile();
+    addTearDown(profile.dispose);
+    for (final world in WorldId.values) {
+      final theme = WorldMenuTheme.of(world);
+      for (final page in [MenuPage.pause, MenuPage.settings]) {
+        await tester.pumpWidget(
+          _menu(profile: profile, page: page, score: 3, theme: theme),
+        );
+        final sheet = tester.widget<Material>(
+          find.byKey(Key('menu-${page.name}')),
+        );
+        expect(
+          sheet.color!.withValues(alpha: 1),
+          theme.background,
+          reason: '${world.name} ${page.name}',
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(Key('menu-${page.name}')),
+            matching: find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is MenuScenery,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.pumpWidget(
+        _menu(profile: profile, page: MenuPage.pause, theme: theme),
+      );
+      final resume = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('resume-game')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(resume.color, theme.primary, reason: world.name);
+    }
+    // The start screen keeps its own look in every world.
+    await tester.pumpWidget(
+      _menu(profile: profile, theme: WorldMenuTheme.moon),
+    );
+    final tile = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('open-backgrounds')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(tile.color, const Color(0xFF12AFEC));
+  });
+
   testWidgets('home exposes actual menu actions and starts play', (
     tester,
   ) async {
@@ -70,6 +131,8 @@ void main() {
     ]);
     expect(started, isFalse);
     expect(find.byKey(const Key('start-game')), findsNothing);
+    // One familiar instruction replaces a play button.
+    expect(find.text('НАЖМИ, ЧТОБЫ ИГРАТЬ'), findsOneWidget);
     await tester.tapAt(const Offset(20, 160));
     expect(started, isTrue);
     expect(find.text('LACTUS'), findsNWidgets(2));
@@ -125,16 +188,27 @@ void main() {
   ) async {
     final profile = PlayerProfile();
     addTearDown(profile.dispose);
+    await profile.recordScore(41);
     var resumed = false;
+    var restarted = false;
     await tester.pumpWidget(
       _menu(
         profile: profile,
         page: MenuPage.pause,
         score: 27,
         onResume: () => resumed = true,
+        onRestart: () => restarted = true,
       ),
     );
     expect(find.text('СЧЁТ  27'), findsOneWidget);
+    expect(find.text('РЕКОРД  41'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restart-game')));
+    await tester.tap(find.byKey(const Key('restart-game')));
+    expect(restarted, isTrue);
+    // Resume is the biggest control on the page.
+    final resume = tester.getSize(find.byKey(const Key('resume-game')));
+    final home = tester.getSize(find.byKey(const Key('go-home')));
+    expect(resume.height, greaterThan(home.height));
     for (final key in [
       'open-settings',
       'go-home',
@@ -155,6 +229,15 @@ void main() {
     addTearDown(profile.dispose);
     await tester.pumpWidget(_menu(profile: profile, page: MenuPage.balls));
     final style = ballStyles.last;
+    expect(find.text(style.power), findsOneWidget);
+    // It opens with its world.
+    expect(find.byKey(Key('ball-lock-${style.id}')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(Key('ball-${style.id}')));
+    await tester.tap(find.byKey(Key('ball-${style.id}')));
+    expect(profile.selectedBall, 'classic');
+    await profile.passWorld(style.world!);
+    await tester.pump();
+    expect(find.byKey(Key('ball-lock-${style.id}')), findsNothing);
     await tester.ensureVisible(find.byKey(Key('ball-${style.id}')));
     await tester.tap(find.byKey(Key('ball-${style.id}')));
     await tester.pump();

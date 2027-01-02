@@ -1,6 +1,6 @@
 # Assets
 
-Hoops and nets are drawn with geometric primitives on a Canvas. The realistic basketball is loaded once from `assets/images/basketball.png` and works offline. Recorded sound effects are included in `assets/audio/`. Asset sources are documented in [LICENSES.md](../LICENSES.md).
+The floating islands are generated in code (`lib/game/art/island_pixels.dart`) in the style of the Pixel Lands picture in `assets/worlds/`; see [WORLD_ART.md](../docs/WORLD_ART.md). The balls are pixel sprite sheets in `assets/images/pixel_balls/`, made by `tool/pixel_balls.py`; the four portals and their marks are in `assets/images/portals/`, made by `tool/pixel_portal.py`, and the turning Earth over the Moon is `assets/images/earth.png`, made by `tool/pixel_earth.py`. The 8-bit sound effects in `assets/audio/` are synthesized by `tool/synth_sounds.py`. Asset sources are documented in [LICENSES.md](../LICENSES.md).
 
 ## Lactus logo
 
@@ -10,6 +10,6 @@ The mark appears in the main menu. Android legacy/adaptive icons and iOS icons w
 
 ## Game ball
 
-The [image](images/basketball.png) is an original 1254×1254 PNG with a transparent background, created using the built-in imagegen tool. See the [prompt](images/basketball-prompt.txt). The image is loaded once, rotates in flight, and is drawn behind the net strands.
+The [image](images/basketball.png) is an original 1254×1254 PNG with a transparent background, created using the built-in imagegen tool. See the [prompt](images/basketball-prompt.txt). It is not bundled in the app: `tool/pixel_balls.py` traces it and the eight designs in `images/balls/` into 32-bit pixel sheets on the island grid. Each sheet holds 16 spin frames in three squash rows; see [BALL_ART.md](../docs/BALL_ART.md).
 
 The visual reference was found on [Pinterest](https://www.pinterest.com/pin/1108659633313960667/). The third-party PNG is not included in the project.

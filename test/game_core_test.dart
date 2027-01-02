@@ -6,8 +6,11 @@ void main() {
   late GameSession session;
 
   setUp(() {
-    session = GameSession()..resize(20);
+    session = GameSession(seed: 11)..resize(20);
   });
+
+  /// Where the ball rests at the start of a round: on the hill.
+  Vec2 seat() => session.launchOrigin;
 
   void launch([Vec2 drag = const Vec2(0, -3)]) {
     expect(session.beginAim(const Vec2(2, 8)), isTrue);
@@ -25,8 +28,12 @@ void main() {
       expect(session.drag.y, -GameConfig.maxDrag);
       expect(session.releaseAim(const Vec2(2, 2)), isTrue);
       expect(session.state, GameState.flying);
-      expect(session.ball.position.x, GameConfig.initialLaunchX);
-      expect(session.ball.position.y, 5);
+      expect(session.ball.position.x, GameConfig.startX);
+      expect(
+        session.ball.position.y,
+        groundHeight(pixelLandsGround, GameConfig.startX) +
+            GameConfig.ballRadius,
+      );
       expect(session.ball.velocity.x, 0);
       expect(session.ball.velocity.y, GameConfig.vMax);
     },
@@ -86,14 +93,18 @@ void main() {
     expect(session.updateCount, 2);
     expect(session.elapsedTime, closeTo(0.3, 1e-12));
     expect(session.state, GameState.idle);
-    expect(session.ball.position.y, 4.5);
+    expect(session.ball.position, seat());
   });
 
   test(
     'fixed steps use semiimplicit gravity independent of frame partitions',
     () {
+      final start = seat().y;
+      // Nothing overhead: the islands are solid.
+      session.islands.clear();
       launch();
-      final partitioned = GameSession()..resize(20);
+      final partitioned = GameSession(seed: 11)..resize(20);
+      partitioned.islands.clear();
       partitioned.beginAim(const Vec2.zero());
       partitioned.releaseAim(const Vec2(0, -3));
       session.update(0.5);
@@ -112,7 +123,7 @@ void main() {
       expect(
         session.ball.position.y,
         closeTo(
-          5 +
+          start +
               22 * 0.5 -
               28 * GameConfig.fixedDt * GameConfig.fixedDt * 60 * 61 / 2,
           1e-12,
@@ -122,30 +133,31 @@ void main() {
   );
 
   test('partial frame waits for a complete physics tick', () {
+    final start = seat().y;
     launch();
     session.update(GameConfig.fixedDt / 2);
-    expect(session.ball.position.y, 5);
+    expect(session.ball.position.y, start);
     session.update(GameConfig.fixedDt / 2);
-    expect(session.ball.position.y, greaterThan(5));
+    expect(session.ball.position.y, greaterThan(start));
   });
 
   for (final left in [true, false]) {
     test(
-      '${left ? 'left' : 'right'} wall reflects overshoot and restitution',
+      'there is no wall at the ${left ? 'left' : 'right'} of the screen',
       () {
+        session.islands.clear();
         launch();
-        final start = left ? 0.41 : 9.59;
         final speed = left ? -GameConfig.vMax : GameConfig.vMax;
-        final edge = left ? GameConfig.ballRadius : 10 - GameConfig.ballRadius;
-        session.ball.position = Vec2(start, 5);
+        final start = left ? 0.1 : 9.9;
+        session.ball.position = Vec2(start, 12);
         session.ball.velocity = Vec2(speed, 0);
-        session.update(GameConfig.fixedDt);
+        session.update(GameConfig.fixedDt * 6);
         expect(
           session.ball.position.x,
-          closeTo(2 * edge - (start + speed * GameConfig.fixedDt), 1e-12),
+          closeTo(start + speed * GameConfig.fixedDt * 6, 1e-9),
         );
-        expect(session.ball.velocity.x, -speed * GameConfig.wallRestitution);
-        expect(session.wallBounces, 1);
+        expect(session.ball.velocity.x, speed);
+        expect(session.wallBounces, 0);
       },
     );
   }
@@ -153,6 +165,7 @@ void main() {
   test(
     'all preview dots match actual flight at their fixed simulation ticks',
     () {
+      session.islands.clear();
       session.beginAim(const Vec2.zero());
       session.moveAim(const Vec2(0.3, -3));
       final preview = session.previewTrajectory();
@@ -169,34 +182,25 @@ void main() {
     },
   );
 
-  for (final left in [true, false]) {
-    test(
-      'preview matches flight through a ${left ? 'left' : 'right'} wall bounce',
-      () {
-        final drag = Vec2(left ? 2.4 : -2.4, -1.8);
-        session.beginAim(const Vec2.zero());
-        session.moveAim(drag);
-        final preview = session.previewTrajectory();
-        expect(preview, hasLength(GameConfig.previewDots));
-        session.releaseAim(drag);
-
-        for (final point in preview) {
-          session.update(GameConfig.previewStep);
-          expect(
-            point.x,
-            inInclusiveRange(
-              GameConfig.ballRadius,
-              GameConfig.worldWidth - GameConfig.ballRadius,
-            ),
-          );
-          expect(session.ball.position.x, closeTo(point.x, 1e-10));
-          expect(session.ball.position.y, closeTo(point.y, 1e-10));
-        }
-        expect(session.wallBounces, 1);
-        expect(session.state, GameState.flying);
-      },
-    );
-  }
+  test('preview matches a flight out over the side of the screen', () {
+    for (final side in [-1, 1]) {
+      session
+        ..reset()
+        ..islands.clear();
+      final drag = Vec2(side * 2.4, -1.8);
+      session.beginAim(const Vec2.zero());
+      session.moveAim(drag);
+      final preview = session.previewTrajectory();
+      expect(preview, hasLength(GameConfig.previewDots));
+      session.releaseAim(drag);
+      for (final point in preview) {
+        session.update(GameConfig.previewStep);
+        expect(session.ball.position.x, closeTo(point.x, 1e-10));
+        expect(session.ball.position.y, closeTo(point.y, 1e-10));
+      }
+      expect(session.wallBounces, 0);
+    }
+  });
 
   test('resize cancels aiming and preserves an existing flight', () {
     session.beginAim(const Vec2.zero());
@@ -205,7 +209,7 @@ void main() {
     expect(session.state, GameState.aiming);
     session.resize(24);
     expect(session.state, GameState.idle);
-    expect(session.ball.position.y, 5.5);
+    expect(session.ball.position, seat());
     launch();
     session.update(GameConfig.fixedDt);
     final position = session.ball.position;
@@ -215,11 +219,14 @@ void main() {
     expect(session.ball.position, same(position));
     expect(session.ball.velocity, same(velocity));
     session.reset();
-    expect(session.ball.position.y, 7);
+    expect(session.state, GameState.idle);
+    expect(session.ball.position, seat());
+    expect(seat().x, GameConfig.startX);
   });
 
   test('falling below the camera ends flight and reset restores the seat', () {
     launch(const Vec2(-2, -2));
+    // Under the hill, so nothing can catch it on the way down.
     session.ball.position = const Vec2(1, 0);
     session.ball.velocity = const Vec2(0, -4);
     session.update(2);
@@ -228,7 +235,8 @@ void main() {
     expect(session.beginAim(const Vec2.zero()), isFalse);
     session.reset();
     expect(session.state, GameState.idle);
-    expect(session.ball.position.y, 4.5);
+    expect(session.ball.position, seat());
+    expect(seat().x, GameConfig.startX);
     expect(session.ball.velocity.length, 0);
     expect(session.elapsedTime, 2);
     expect(session.updateCount, 1);
